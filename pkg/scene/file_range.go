@@ -27,7 +27,9 @@ func HasRange(s *models.Scene) bool {
 
 // usesWholeFile reports whether the scene uses the whole of the file.
 func usesWholeFile(s *models.Scene, fileID models.FileID) bool {
-	return s.PrimaryFileID == nil || *s.PrimaryFileID != fileID || !HasRange(s)
+    // A scene uses the whole file when its primary file matches the given fileID
+    // and it does not have a start or end time (i.e., no range).
+    return s.PrimaryFileID != nil && *s.PrimaryFileID == fileID && !HasRange(s)
 }
 
 // allScenes returns a context that sees every scene. The rules about which scenes share
