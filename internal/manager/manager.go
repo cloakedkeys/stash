@@ -78,6 +78,10 @@ type Manager struct {
 	GroupService   GroupService
 	UserService    UserService
 
+	// Only active jobs for the same user and endpoint can be shared.
+	fingerprintJobs      map[fingerprintJobKey]int
+	fingerprintJobsMutex sync.Mutex
+
 	UserServiceObservers utils.Observer[UserService]
 
 	scanSubs *subscriptionManager
