@@ -185,7 +185,11 @@ jsonScrapers:
 	}
 	for i, w := range want {
 		verifyField(t, w[0], scene.Performers[i].Name, "Name")
-		verifyField(t, w[1], scene.Performers[i].Gender, "Gender")
+		if w[1] == "" {
+			assert.Nil(t, scene.Performers[i].Gender)
+		} else {
+			verifyField(t, w[1], scene.Performers[i].Gender, "Gender")
+		}
 	}
 
 	if len(scene.Tags) != 2 || scene.Tags[0].Name != "a" || scene.Tags[1].Name != "b" {
