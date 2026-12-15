@@ -18,10 +18,15 @@ type TaskQueue struct {
 	done  chan struct{}
 }
 
-// NewTaskQueue returns a queue that runs its tasks concurrently. A task runs
+// NewTaskQueue creates an independent worker pool for a single queue.
+func NewTaskQueue(ctx context.Context, p *Progress, queueSize int, workers int) *TaskQueue {
+	return NewTaskQueueWithSlots(ctx, p, queueSize, make(chan struct{}, max(1, workers)))
+}
+
+// NewTaskQueueWithSlots returns a queue that runs its tasks concurrently. A task runs
 // only while it holds a slot in slots, so queues that share slots never run
 // more than cap(slots) tasks at once between them.
-func NewTaskQueue(ctx context.Context, p *Progress, queueSize int, slots chan struct{}) *TaskQueue {
+func NewTaskQueueWithSlots(ctx context.Context, p *Progress, queueSize int, slots chan struct{}) *TaskQueue {
 	ret := &TaskQueue{
 		p:     p,
 		slots: slots,

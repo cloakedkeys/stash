@@ -277,14 +277,14 @@ func (s *Manager) Scan(ctx context.Context, input ScanMetadataInput) (int, error
 func (s *Manager) startGenerateJob(ctx context.Context, description string) *job.TaskQueue {
 	taskQueueChan := make(chan *job.TaskQueue)
 
-	// shortcut: sized from parallelTasks on first use, so a later change needs a restart; make it resizable if that matters
+	// All scans share the worker limit chosen when the first scan starts.
 	s.generateSlotsOnce.Do(func() {
 		s.generateSlots = make(chan struct{}, s.Config.GetParallelTasksWithAutoDetection())
 	})
 
 	s.JobManager.Start(ctx, description, job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
 		const taskQueueSize = 200000
-		taskQueue := job.NewTaskQueue(ctx, progress, taskQueueSize, s.generateSlots)
+		taskQueue := job.NewTaskQueueWithSlots(ctx, progress, taskQueueSize, s.generateSlots)
 
 		taskQueueChan <- taskQueue
 

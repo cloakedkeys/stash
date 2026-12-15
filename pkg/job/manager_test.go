@@ -183,7 +183,7 @@ func TestTaskQueueProgress(t *testing.T) {
 	j := &Job{}
 	p := m.newProgress(j)
 
-	tq := NewTaskQueue(context.Background(), p, 10, make(chan struct{}, 2))
+	tq := NewTaskQueue(context.Background(), p, 10, 2)
 	for range 3 {
 		tq.Add("task", func(ctx context.Context) {})
 	}
@@ -217,7 +217,7 @@ func TestTaskQueueSharedSlots(t *testing.T) {
 
 	var queues []*TaskQueue
 	for range 3 {
-		tq := NewTaskQueue(context.Background(), m.newProgress(&Job{}), 10, slots)
+		tq := NewTaskQueueWithSlots(context.Background(), m.newProgress(&Job{}), 10, slots)
 		for range 4 {
 			tq.Add("task", task)
 		}
