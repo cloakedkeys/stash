@@ -868,7 +868,7 @@ func (qb *FileStore) Find(ctx context.Context, ids ...models.FileID) ([]models.F
 	for i, id := range ids {
 		f, ok := byID[id]
 		if !ok {
-			return nil, fmt.Errorf("file with id %d not found: %w", id, sql.ErrNoRows)
+			return nil, &models.FileNotFoundError{ID: id}
 		}
 
 		ret[i] = f

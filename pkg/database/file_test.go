@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -544,6 +545,7 @@ func Test_fileStore_FindMultiple(t *testing.T) {
 			got, err := qb.Find(ctx, tt.ids...)
 			if tt.wantErr {
 				assert.True(errors.Is(err, sql.ErrNoRows), "want sql.ErrNoRows, got %v", err)
+				assert.EqualError(err, fmt.Sprintf("file with id %d not found", models.FileID(invalidID)))
 				assert.Nil(got)
 				return
 			}
