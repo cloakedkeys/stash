@@ -54,7 +54,7 @@ func (s mappedScraper) scrapePerformer(ctx context.Context, q mappedQuery) (*mod
 
 	if performerTagsMap != nil {
 		logger.Debug(`Processing performer tags:`)
-		tagResults = performerTagsMap.process(ctx, q, s.Common, nil)
+		tagResults = performerTagsMap.processObjects(ctx, q, s.Common)
 	}
 
 	if len(results) == 0 {
@@ -95,7 +95,7 @@ func (s mappedScraper) processSceneRelationships(ctx context.Context, q mappedQu
 	if sceneTagsMap != nil {
 		logger.Debug(`Processing scene tags:`)
 
-		ret.Tags = sceneTagsMap.process(ctx, q, s.Common, nil).scrapedTags()
+		ret.Tags = sceneTagsMap.processObjects(ctx, q, s.Common).scrapedTags()
 	}
 
 	if sceneStudioMap != nil {
@@ -135,7 +135,7 @@ func (s mappedScraper) processPerformers(ctx context.Context, performersMap mapp
 		// process performer tags once
 		var performerTagResults mappedResults
 		if scenePerformerTagsMap != nil {
-			performerTagResults = scenePerformerTagsMap.process(ctx, q, s.Common, nil)
+			performerTagResults = scenePerformerTagsMap.processObjects(ctx, q, s.Common)
 		}
 
 		for _, p := range performerResults {
@@ -235,7 +235,7 @@ func (s mappedScraper) scrapeImage(ctx context.Context, q mappedQuery) (*models.
 
 	if imageTagsMap != nil {
 		logger.Debug(`Processing image tags:`)
-		ret.Tags = imageTagsMap.process(ctx, q, s.Common, nil).scrapedTags()
+		ret.Tags = imageTagsMap.processObjects(ctx, q, s.Common).scrapedTags()
 	}
 
 	if imageStudioMap != nil {
@@ -286,7 +286,7 @@ func (s mappedScraper) scrapeGallery(ctx context.Context, q mappedQuery) (*model
 
 	if galleryTagsMap != nil {
 		logger.Debug(`Processing gallery tags:`)
-		tagResults := galleryTagsMap.process(ctx, q, s.Common, nil)
+		tagResults := galleryTagsMap.processObjects(ctx, q, s.Common)
 		ret.Tags = tagResults.scrapedTags()
 	}
 
@@ -343,7 +343,7 @@ func (s mappedScraper) scrapeGroup(ctx context.Context, q mappedQuery) (*models.
 	// now apply the tags
 	if groupTagsMap != nil {
 		logger.Debug(`Processing group tags:`)
-		tagResults := groupTagsMap.process(ctx, q, s.Common, nil)
+		tagResults := groupTagsMap.processObjects(ctx, q, s.Common)
 
 		ret.Tags = tagResults.scrapedTags()
 	}
