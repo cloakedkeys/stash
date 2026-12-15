@@ -1,4 +1,8 @@
 import { Criterion } from "src/models/list-filter/criteria/criterion";
+import {
+  GroupPerformersCriterionOption,
+  PerformersCriterion,
+} from "src/models/list-filter/criteria/performers";
 import { useListOperationShortcuts } from "../List/keyboardShortcuts";
 import { useCanModify } from "src/hooks/CurrentUser";
 import cloneDeep from "lodash-es/cloneDeep";
@@ -212,12 +216,24 @@ const performerSortColumnMap = reverseMap(performerColumnSortMap);
 
 function criteriaToFilter<T>(
   mode: GQL.FilterMode,
-  criteria?: Criterion[]
+  criteria?: Criterion[],
+  performer?: IPerformerCardExtraCriteria["performer"]
 ): T | undefined {
-  if (!criteria?.length) return undefined;
+  if (!criteria?.length && !performer) return undefined;
 
   const filter = new ListFilterModel(mode, undefined);
-  filter.criteria = criteria;
+  if (performer) {
+    // The resolver already restricts the count to the performer on the card.
+    // The Appears With panel also requires the performer whose page is open.
+    const criterion = new PerformersCriterion(
+      mode === GQL.FilterMode.Groups
+        ? GroupPerformersCriterionOption
+        : undefined
+    );
+    criterion.value.items = [performer];
+    filter.criteria.push(criterion);
+  }
+  if (criteria) filter.criteria.push(...criteria);
   return filter.makeFilter() as T;
 }
 
@@ -228,14 +244,16 @@ function makeCountFilters(
 ): IPerformerCountFilters | undefined {
   if (!extraCriteria) return undefined;
 
+  const { scenes, images, galleries, groups, performer } = extraCriteria;
   const countFilters: IPerformerCountFilters = {
-    scene_filter: criteriaToFilter(GQL.FilterMode.Scenes, extraCriteria.scenes),
-    image_filter: criteriaToFilter(GQL.FilterMode.Images, extraCriteria.images),
+    scene_filter: criteriaToFilter(GQL.FilterMode.Scenes, scenes, performer),
+    image_filter: criteriaToFilter(GQL.FilterMode.Images, images, performer),
     gallery_filter: criteriaToFilter(
       GQL.FilterMode.Galleries,
-      extraCriteria.galleries
+      galleries,
+      performer
     ),
-    group_filter: criteriaToFilter(GQL.FilterMode.Groups, extraCriteria.groups),
+    group_filter: criteriaToFilter(GQL.FilterMode.Groups, groups, performer),
   };
 
   if (Object.values(countFilters).every((f) => f === undefined)) {
