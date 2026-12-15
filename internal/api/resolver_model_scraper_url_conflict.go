@@ -2,23 +2,15 @@ package api
 
 import (
 	"context"
-	"path/filepath"
-	"strings"
+	"slices"
 
+	"github.com/stashapp/stash/pkg/pkg"
 	"github.com/stashapp/stash/pkg/scraper"
 )
 
-func (r *scraperURLConflictResolver) ScraperPackage(ctx context.Context, obj *scraper.ScraperURLConflict) (*ScraperURLConflictPackage, error) {
-	return findInstalledScraperPackage(ctx, obj.ScraperID)
-}
-
-func (r *scraperURLConflictResolver) OtherScraperPackage(ctx context.Context, obj *scraper.ScraperURLConflict) (*ScraperURLConflictPackage, error) {
-	return findInstalledScraperPackage(ctx, obj.OtherScraperID)
-}
-
-// ASSUMPTION: the scraper name is the same as the package name
-// if this assumption is not true, we safely return nil and leave it up to the user
-func findInstalledScraperPackage(ctx context.Context, scraperID string) (*ScraperURLConflictPackage, error) {
+// scraperPackagesByID maps each scraper ID to the installed package containing
+// its definition file, with the IDs of the other scrapers in that package
+func scraperPackagesByID(ctx context.Context) (map[string]*ScraperURLConflictPackage, error) {
 	pm, err := getPackageManager(PackageTypeScraper)
 	if err != nil {
 		return nil, err
@@ -29,28 +21,41 @@ func findInstalledScraperPackage(ctx context.Context, scraperID string) (*Scrape
 		return nil, err
 	}
 
-	for spec, manifest := range installed {
-		if spec.ID != scraperID {
-			continue
+	return indexScraperPackages(installed), nil
+}
+
+func indexScraperPackages(installed pkg.LocalPackageIndex) map[string]*ScraperURLConflictPackage {
+	ret := make(map[string]*ScraperURLConflictPackage)
+	for _, manifest := range installed {
+		var ids []string
+		for _, f := range manifest.Files {
+			if id, ok := scraper.IDFromFile(f); ok {
+				ids = append(ids, id)
+			}
 		}
 
-		var siblings []string
-		for _, f := range manifest.Files {
-			if filepath.Ext(f) != ".yml" {
+		p := manifestToPackage(manifest)
+		for _, id := range ids {
+			if _, ambiguous := ret[id]; ambiguous {
+				// Never offer to remove a package if several provide this scraper ID.
+				ret[id] = nil
 				continue
 			}
-
-			id := strings.TrimSuffix(filepath.Base(f), ".yml")
-			if id != scraperID {
-				siblings = append(siblings, id)
+			ret[id] = &ScraperURLConflictPackage{
+				Package:           p,
+				SiblingScraperIds: slices.DeleteFunc(slices.Clone(ids), func(o string) bool { return o == id }),
 			}
 		}
-
-		return &ScraperURLConflictPackage{
-			Package:           manifestToPackage(manifest),
-			SiblingScraperIds: siblings,
-		}, nil
 	}
 
-	return nil, nil
+	return ret
+}
+
+func urlConflictSide(s scraper.URLPatternSource, packages map[string]*ScraperURLConflictPackage) *ScraperURLConflictSide {
+	return &ScraperURLConflictSide{
+		ScraperID:   s.ScraperID,
+		ScraperName: s.ScraperName,
+		Pattern:     s.Pattern,
+		Package:     packages[s.ScraperID],
+	}
 }

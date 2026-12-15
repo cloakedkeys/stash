@@ -48,7 +48,9 @@ Installed scrapers can be updated or uninstalled from the `Installed Scrapers` s
 
 URL scrapers declare the URL patterns they can handle. If two installed scrapers declare overlapping patterns, Stash cannot reliably determine which one to use when scraping by URL, and the choice becomes effectively random. This commonly happens when a scraper is replaced or consolidated into another scraper upstream, leaving the old one still installed.
 
-When this happens, a warning icon is shown next to the affected URL patterns in the `Scrapers` section of `Settings > Metadata Providers`. Clicking the icon opens a dialog explaining the conflict and offering to uninstall one of the scrapers. The dialog highlights the scraper with the older package as the more likely candidate for removal, but this is only a suggestion, the correct choice depends on which scraper you still want to use.
+In `Settings > Metadata Providers > Scrapers`, click the warning icon to see every scraper with a conflicting URL pattern. When every package has a publication date, the dialog marks versions older than the newest one. Check the other scrapers in each package before uninstalling it. Removing a package also removes those scrapers.
+
+Stash warns when one pattern contains another. It cannot detect all pairs that match some of the same URLs.
 
 ### Source URLs
 

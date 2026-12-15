@@ -330,3 +330,15 @@ fragment ScrapedStoryData on ScrapedStory {
     ...ScrapedSceneTagData
   }
 }
+
+fragment ScraperURLConflictSideData on ScraperURLConflictSide {
+  scraper_id
+  scraper_name
+  pattern
+  package {
+    package {
+      ...PackageData
+    }
+    sibling_scraper_ids
+  }
+}
