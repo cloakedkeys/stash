@@ -383,21 +383,21 @@ export const LightboxImage: React.FC<IProps> = ({
       // genuinely new image / display option
       viewKey.current = key;
       resetToInitial();
-    } else if (boxResized) {
-      if (Math.abs(zoom - 1) < 0.05) {
-        // viewing at fit: refit + recentre for the new orientation
-        resetToInitial();
-      } else {
-        // CSS keeps the wrapper centered through rotation. Preserve the
-        // current scale and pan, clamping only if a new edge is exposed.
-        const applied = defaultZoom * zoom;
-        const [minX, maxX] = minMaxX(applied);
-        const [minY, maxY] = minMaxY(applied);
-        setPositionX((px) => Math.min(Math.max(px, minX), maxX));
-        setPositionY((py) => Math.min(Math.max(py, minY), maxY));
-      }
-    } else if (zoom === 1) {
-      setDefaultZoom(newZoom);
+    } else if (boxResized && Math.abs(zoom - 1) < 0.05) {
+      resetToInitial();
+    } else {
+      // A wheel zoom can leave the old pan outside the new bounds. Pinch
+      // and double-tap can also move the focal point past an edge. Clamp
+      // before paint, using the new fit scale when returning to 1x.
+      const baseline = zoom === 1 ? newZoom : defaultZoom;
+      if (baseline !== defaultZoom) setDefaultZoom(baseline);
+      const applied = baseline * zoom;
+      const [minX, maxX] = minMaxX(applied);
+      const [minY, maxY] = minMaxY(applied);
+      const x = Math.min(Math.max(positionX, minX), maxX);
+      const y = Math.min(Math.max(positionY, minY), maxY);
+      if (x !== positionX) setPositionX(x);
+      if (y !== positionY) setPositionY(y);
     }
   }, [
     ready,
@@ -411,6 +411,8 @@ export const LightboxImage: React.FC<IProps> = ({
     alignBottom,
     zoom,
     defaultZoom,
+    positionX,
+    positionY,
     calculateInitialPosition,
     minMaxX,
     minMaxY,

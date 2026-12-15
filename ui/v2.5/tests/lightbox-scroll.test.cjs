@@ -23,7 +23,15 @@ const handlers = new Set([
   "onImageScroll",
 ]);
 const snippets = [];
+let layout;
 function visit(node) {
+  if (
+    ts.isCallExpression(node) &&
+    node.expression.getText(ast) === "useLayoutEffect" &&
+    node.arguments[0].getText(ast).includes("viewKey.current")
+  ) {
+    layout = node.arguments[0].getText(ast);
+  }
   if (ts.isFunctionDeclaration(node) && handlers.has(node.name?.text)) {
     snippets.push(node.getText(ast));
   }
@@ -185,4 +193,45 @@ test("infinite scrolling still waits for a new scroll group", () => {
   wheel(-3);
   wheel(-8);
   assert.equal(calls.left, 1);
+});
+
+test("zooming out from a panned corner keeps the image in the viewport", () => {
+  const { state } = setup({
+    ready: true,
+    src: "photo",
+    imageWidth: 3200,
+    imageHeight: 2400,
+    boxWidth: 800,
+    boxHeight: 600,
+    displayMode: "FIT_XY",
+    scaleUp: false,
+    alignBottom: false,
+    defaultZoom: 0.25,
+    viewKey: { current: "" },
+    prevBox: { current: { w: 0, h: 0 } },
+    calculateDefaultZoom: () => 0.25,
+    calculateInitialPosition: () => [0, 0],
+    setDefaultZoom: (v) => {
+      state.defaultZoom = v;
+    },
+    setPositionX: (v) => {
+      state.positionX = v;
+    },
+    minMaxX: (scale) => [400 - 1600 * scale, 1600 * scale - 400],
+    minMaxY: (scale) => [300 - 1200 * scale, 1200 * scale - 300],
+  });
+  const update = vm.runInContext(`(${layout})`, state);
+  update();
+  state.zoom = 4;
+  state.positionX = 1200;
+  state.positionY = -900;
+  update();
+  assert.deepEqual([state.positionX, state.positionY], [1200, -900]);
+
+  state.zoom = 2;
+  update();
+  assert.deepEqual([state.positionX, state.positionY], [400, -300]);
+  state.zoom = 1;
+  update();
+  assert.deepEqual([state.positionX, state.positionY], [0, 0]);
 });
