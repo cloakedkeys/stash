@@ -1734,6 +1734,105 @@ func (qb *SceneStore) GetStashIDs(ctx context.Context, sceneID int) ([]models.St
 	return sceneRepository.stashIDs.get(ctx, sceneID)
 }
 
+// QueueFingerprintSubmissions marks the fingerprints of sceneIDs as pending
+// submission to endpoint. Scenes without a stash ID for endpoint are ignored.
+func (qb *SceneStore) QueueFingerprintSubmissions(ctx context.Context, endpoint string, sceneIDs []int) error {
+	if len(sceneIDs) == 0 {
+		return nil
+	}
+	userID, ok := models.UserIDFromContext(ctx)
+	if !ok {
+		return errNoCurrentUser
+	}
+
+	t := scenesStashIDsJoinTable
+	return batchExec(sceneIDs, defaultBatchSize, func(batch []int) error {
+		matches := dialect.From(t).Select(goqu.V(userID), t.Col("endpoint"), t.Col(sceneIDColumn)).
+			Where(t.Col("endpoint").Eq(endpoint), t.Col(sceneIDColumn).In(batch))
+		if where, limited := librarylimit.Where(ctx, librarylimit.Scenes); limited {
+			visible := dialect.From(sceneTable).Select(idColumn).Where(goqu.L(where))
+			matches = matches.Where(t.Col(sceneIDColumn).In(visible))
+		}
+
+		q := dialect.Insert("pending_fingerprint_submissions").
+			Cols(userIDColumn, "endpoint", sceneIDColumn).
+			FromQuery(matches).OnConflict(goqu.DoNothing()).Prepared(true)
+		if _, err := exec(ctx, q); err != nil {
+			return fmt.Errorf("queueing fingerprint submissions: %w", err)
+		}
+		return nil
+	})
+}
+
+// Clear only rows still linked to the match that was submitted. The user may
+// have re-matched this scene and queued it again while the job was running.
+func (qb *SceneStore) ClearFingerprintSubmissions(ctx context.Context, endpoint string, stashIDs map[int]string) error {
+	userID, ok := models.UserIDFromContext(ctx)
+	if !ok {
+		return errNoCurrentUser
+	}
+
+	t := scenesStashIDsJoinTable
+	p := goqu.T("pending_fingerprint_submissions")
+	for sceneID, stashID := range stashIDs {
+		current := dialect.From(t).Select(t.Col(sceneIDColumn)).Where(
+			t.Col("endpoint").Eq(endpoint),
+			t.Col(sceneIDColumn).Eq(sceneID),
+			t.Col("stash_id").Eq(stashID),
+		)
+		q := dialect.Delete(p).Prepared(true).Where(
+			p.Col(userIDColumn).Eq(userID),
+			p.Col("endpoint").Eq(endpoint),
+			p.Col(sceneIDColumn).In(current),
+		)
+		if _, err := exec(ctx, q); err != nil {
+			return fmt.Errorf("clearing fingerprint submissions: %w", err)
+		}
+	}
+	return nil
+}
+
+func (qb *SceneStore) pendingFingerprintsQuery(ctx context.Context, endpoint string) *goqu.SelectDataset {
+	p := goqu.T("pending_fingerprint_submissions")
+	q := dialect.From(p).Prepared(true).Where(
+		p.Col(userIDColumn).Eq(currentUserID(ctx)),
+		p.Col("endpoint").Eq(endpoint),
+	)
+	if where, limited := librarylimit.Where(ctx, librarylimit.Scenes); limited {
+		visible := dialect.From(sceneTable).Select(idColumn).Where(goqu.L(where))
+		q = q.Where(p.Col(sceneIDColumn).In(visible))
+	}
+	return q
+}
+
+// FindPendingFingerprintSubmissions returns each queued scene ID and its current stash-box match.
+func (qb *SceneStore) FindPendingFingerprintSubmissions(ctx context.Context, endpoint string) (map[int]string, error) {
+	p := goqu.T("pending_fingerprint_submissions")
+	t := scenesStashIDsJoinTable
+	q := qb.pendingFingerprintsQuery(ctx, endpoint).
+		Join(t, goqu.On(t.Col(sceneIDColumn).Eq(p.Col(sceneIDColumn)), t.Col("endpoint").Eq(p.Col("endpoint")))).
+		Select(p.Col(sceneIDColumn), t.Col("stash_id"))
+	const single = false
+	ret := make(map[int]string)
+	if err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
+		var id int
+		var stashID string
+		if err := rows.Scan(&id, &stashID); err != nil {
+			return err
+		}
+		ret[id] = stashID
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("finding pending fingerprint submissions: %w", err)
+	}
+	return ret, nil
+}
+
+// CountPendingFingerprintSubmissions returns the number of scenes with fingerprints pending submission to endpoint.
+func (qb *SceneStore) CountPendingFingerprintSubmissions(ctx context.Context, endpoint string) (int, error) {
+	return count(ctx, qb.pendingFingerprintsQuery(ctx, endpoint).Select(goqu.COUNT("*")))
+}
+
 func (qb *SceneStore) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool) ([][]*models.Scene, error) {
 	if stashID {
 		return qb.findDuplicatesByStashID(ctx, filter)

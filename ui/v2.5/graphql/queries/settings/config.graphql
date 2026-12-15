@@ -25,3 +25,7 @@ query ValidateCDP($path: String) {
     status
   }
 }
+
+query PendingStashBoxFingerprintCount($stash_box_endpoint: String!) {
+  pendingStashBoxFingerprintCount(stash_box_endpoint: $stash_box_endpoint)
+}

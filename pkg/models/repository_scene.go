@@ -116,6 +116,9 @@ type SceneReader interface {
 	PlayDuration(ctx context.Context) (float64, error)
 	GetCover(ctx context.Context, sceneID int) ([]byte, error)
 	HasCover(ctx context.Context, sceneID int) (bool, error)
+
+	FindPendingFingerprintSubmissions(ctx context.Context, endpoint string) (map[int]string, error)
+	CountPendingFingerprintSubmissions(ctx context.Context, endpoint string) (int, error)
 }
 
 type OHistoryWriter interface {
@@ -147,6 +150,9 @@ type SceneWriter interface {
 	// MergeUserData moves the per-user data of all users from the source scenes to the destination scene.
 	MergeUserData(ctx context.Context, destinationID int, sourceIDs []int, includeViewHistory bool, includeOHistory bool) error
 	CustomFieldsWriter
+
+	QueueFingerprintSubmissions(ctx context.Context, endpoint string, sceneIDs []int) error
+	ClearFingerprintSubmissions(ctx context.Context, endpoint string, stashIDs map[int]string) error
 }
 
 // SceneReaderWriter provides all scene methods.

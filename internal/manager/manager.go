@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/remeh/sizedwaitgroup"
@@ -76,6 +77,10 @@ type Manager struct {
 	GalleryService GalleryService
 	GroupService   GroupService
 	UserService    UserService
+
+	// Only active jobs for the same user and endpoint can be shared.
+	fingerprintJobs      map[fingerprintJobKey]int
+	fingerprintJobsMutex sync.Mutex
 
 	UserServiceObservers utils.Observer[UserService]
 

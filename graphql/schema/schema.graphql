@@ -281,6 +281,9 @@ type Query {
     locale: String = "en"
   ): Directory! @hasRole(role: MODIFY)
   validateStashBoxCredentials(input: StashBoxInput!): StashBoxValidationResult! @hasRole(role: ADMIN)
+  "Number of scenes in the current user's queue for this stash-box"
+  pendingStashBoxFingerprintCount(stash_box_endpoint: String!): Int!
+    @hasRole(role: MODIFY)
 
   # Checks a Chrome CDP path. Tests the saved scraper CDP path when path is omitted.
   validateCDPPath(path: String): CDPValidationResult! @hasRole(role: ADMIN)
@@ -748,6 +751,15 @@ type Mutation {
   submitStashBoxFingerprints(
     input: StashBoxFingerprintSubmissionInput!
   ): ID! @hasRole(role: MODIFY)
+    @deprecated(
+      reason: "use queueStashBoxFingerprints and submitStashBoxPendingFingerprints"
+    )
+  "Queue matched scenes for the current user. Unmatched scenes are ignored."
+  queueStashBoxFingerprints(input: StashBoxFingerprintSubmissionInput!): Boolean!
+    @hasRole(role: MODIFY)
+  "Submit the current user's queue for this stash-box. Returns the job ID."
+  submitStashBoxPendingFingerprints(stash_box_endpoint: String!): ID!
+    @hasRole(role: MODIFY)
 
   "Submit scene as draft to stash-box instance"
   submitStashBoxSceneDraft(input: StashBoxDraftSubmissionInput!): ID
