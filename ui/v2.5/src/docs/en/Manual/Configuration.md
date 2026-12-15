@@ -217,7 +217,7 @@ These options are typically not exposed in the UI and must be changed manually i
 | `trusted_proxies` | A list of trusted proxy IPs or CIDR ranges. If a request comes from a trusted proxy or if the request IP address is a local address, the `X-FORWARDED-FOR` header will be used to determine the client's real IP address. Default is empty (no trusted proxies). |
 | `trusted_origins` | A list of browser origins allowed to read responses, make changes, and open GraphQL websockets from another site. Default is empty. Use exact origins, including scheme and port, without a path or trailing slash. Restart Stash after editing. Invalid entries prevent startup. See below. |
 | `public_access` | By default, stash rejects any request from a public IP address. Setting this to true will allow requests from public IP addresses. Cannot be enabled when running in single-user mode. |
-| `public_whitelist` | A list of public IP addresses or subnets (in CIDR range format eg: `192.168.1.0/24`) that are allowed to access the system when `public_access` is disabled. |
+| `public_whitelist` | A list of public IP addresses or subnets allowed when `public_access` is disabled. See [Public whitelist](#public-whitelist). |
 | `signed_url_expiry` | The expiry time for signed URLs, in seconds. Signed URLs are used when authentication is required. Defaults to 4 hours to accommodate long video playback sessions. |
 | `user_graphql_rate_limit` | The maximum number of API requests per user allowed within the `user_graphql_rate_limit_window_seconds` time window. |
 | `user_graphql_rate_limit_window_seconds` | The time window in seconds for GraphQL API user-based rate limiting. Only applies if `user_graphql_rate_limit` is set. Default is 60 (1 minute). |
@@ -253,6 +253,17 @@ If a site stops working because its browser requests cannot read Stash responses
 Stash's own pages, plugin pages, and JavaScript plugins served by Stash use the same origin and continue to work. Ordinary `<img>` and `<video>` embeds on other sites can still load without CORS. Reading those images or video frames through a canvas, or fetching them with cross-origin JavaScript, requires a trusted origin or a valid API key. An untrusted image drawn without CORS makes the canvas unreadable; an image or video explicitly loaded in CORS mode needs permission to load at all.
 
 Behind a reverse proxy, browsers sending `Sec-Fetch-Site: same-origin` work even if the proxy changes `Host`. Preserve this header. For older clients without it, preserve the original `Host` or add the public browser origin to `trusted_origins`. Stash does not infer trusted origins from forwarded headers.
+
+### Public whitelist
+
+With public access disabled, Stash accepts local addresses and addresses in `public_whitelist`. Enter individual addresses or subnets in CIDR format. Restart Stash after changing the list. Account permissions still apply.
+
+```yaml
+public_whitelist:
+  - 203.0.113.45
+  - 203.0.113.0/24
+  - 2001:db8::/56
+```
 
 ### Custom favicon
 
