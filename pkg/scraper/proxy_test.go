@@ -80,7 +80,8 @@ func TestScraperSOCKSProxy(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			if mode == "image" {
-				got, err := getImage(ctx, url, client, gc)
+				getter := newImageGetter(client, gc, nil)
+				got, err := getter.getImage(ctx, url)
 				if err != nil || got == nil || *got != "data:image/png;base64,c2NyYXBlZCBjb250ZW50" {
 					t.Fatalf("getImage = %v, %v", got, err)
 				}
