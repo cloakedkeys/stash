@@ -157,6 +157,12 @@ func (db *Database) Ready() error {
 // ready is called with resetMu held.
 func (db *Database) ready() error {
 	if db.readDB == nil || db.writeDB == nil {
+		if db.schemaVersion != 0 && db.needsMigration() {
+			return &database.MigrationNeededError{
+				CurrentSchemaVersion:  db.schemaVersion,
+				RequiredSchemaVersion: appSchemaVersion,
+			}
+		}
 		return database.ErrDatabaseNotInitialized
 	}
 
