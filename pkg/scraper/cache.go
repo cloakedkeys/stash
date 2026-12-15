@@ -181,9 +181,7 @@ func (c *Cache) ReloadScrapers() {
 	scrapers := make(map[string]scraper)
 
 	// Add built-in scrapers
-	freeOnes := getFreeonesScraper(c.globalConfig)
 	autoTag := getAutoTagScraper(c.repository, c.globalConfig)
-	scrapers[freeOnes.spec().ID] = freeOnes
 	literotica := getLiteroticaScraper(c.globalConfig)
 	scrapers[literotica.spec().ID] = literotica
 	scrapers[autoTag.spec().ID] = autoTag
