@@ -39,6 +39,7 @@ type Performer {
   favorite: Boolean!
   tags: [Tag!]!
   ignore_auto_tag: Boolean!
+  organized: Boolean!
 
   image_path: String # Resolver
   "Other portraits, in display order. Loaded only when requested."
@@ -121,6 +122,7 @@ input PerformerCreateInput {
   hair_color: String
   weight: Int
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  organized: Boolean @hasRole(role: ADMIN)
 
   custom_fields: Map
 }
@@ -167,6 +169,7 @@ input PerformerUpdateInput {
   hair_color: String
   weight: Int
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  organized: Boolean @hasRole(role: ADMIN)
 
   custom_fields: CustomFieldsInput
 }
@@ -210,6 +213,7 @@ input BulkPerformerUpdateInput {
   hair_color: String
   weight: Int
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  organized: Boolean @hasRole(role: ADMIN)
 
   custom_fields: CustomFieldsInput
 }

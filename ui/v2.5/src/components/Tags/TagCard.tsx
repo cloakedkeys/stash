@@ -7,6 +7,7 @@ import NavUtils from "src/utils/navigation";
 import { FormattedMessage } from "react-intl";
 import { TruncatedText } from "../Shared/TruncatedText";
 import { GridCard } from "../Shared/GridCard/GridCard";
+import { OrganizedBadge } from "../Shared/GridCard/OrganizedBadge";
 import { PopoverCountButton } from "../Shared/PopoverCountButton";
 import { Icon } from "../Shared/Icon";
 import { faHeart } from "@fortawesome/free-solid-svg-icons";
@@ -86,6 +87,7 @@ const TagCardPopovers: React.FC<IProps> = PatchComponent(
             url={NavUtils.makeTagStudiosUrl(tag)}
             showZero={false}
           />
+          {tag.organized && <OrganizedBadge />}
         </ButtonGroup>
       </>
     );
