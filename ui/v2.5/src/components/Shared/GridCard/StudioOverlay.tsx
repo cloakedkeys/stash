@@ -41,7 +41,12 @@ export const StudioOverlay: React.FC<{
   return (
     // this class name is incorrect
     <div className="studio-overlay">
-      <Link to={`/studios/${studio.id}`} onClick={onClick}>
+      <Link
+        to={`/studios/${studio.id}`}
+        onClick={onClick}
+        className={showStudioAsText ? "mw-100 text-truncate" : undefined}
+        title={showStudioAsText ? studio.name : undefined}
+      >
         {showStudioAsText ? (
           studio.name
         ) : (
