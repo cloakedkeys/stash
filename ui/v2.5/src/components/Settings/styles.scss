@@ -384,18 +384,38 @@
   padding: 0;
 }
 
+.selected-directory-path {
+  overflow-wrap: anywhere;
+}
+
 .scraper-conflict-sides {
   display: flex;
   gap: 1.5rem;
+
+  @include media-breakpoint-down(xs) {
+    flex-direction: column;
+  }
 }
 
 .scraper-conflict-side {
   flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  @include media-breakpoint-down(xs) {
+    flex: auto;
+  }
+
+  // Bootstrap sets its own wrapping rule on code.
+  code {
+    overflow-wrap: anywhere;
+  }
 }
 
 .scraper-conflict-side-heading {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
