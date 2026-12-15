@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 
@@ -100,10 +101,8 @@ func (m *Manager) add(ctx context.Context, description string, e JobExec, comple
 
 	m.queue = append(m.queue, &j)
 
-	if len(m.queue) == 1 {
-		// notify that there is now a job in the queue
-		m.notEmpty.Broadcast()
-	}
+	// always notify: jobs added via Start can occupy the queue while the dispatcher is idle
+	m.notEmpty.Broadcast()
 
 	m.notifyNewJob(&j)
 
@@ -344,8 +343,8 @@ func (m *Manager) CancelAll() {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
-	// call cancel on all
-	for _, j := range m.queue {
+	// call cancel on all - range over a copy since removeJob modifies the queue
+	for _, j := range slices.Clone(m.queue) {
 		j.cancel()
 
 		if j.Status == StatusCancelled {
