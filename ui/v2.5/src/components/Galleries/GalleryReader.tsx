@@ -147,13 +147,11 @@ export const GalleryReader: React.FC<{ galleryId: string }> = ({
   const state = useSyncExternalStore(reader.subscribe, reader.getSnapshot);
   const sizes = state.images.map((image) => {
     const file = image.visual_files[0];
-    return (
-      dimensions[image.id] ?? {
-        isVideo: isVideo(file ?? {}),
-        width: file && "width" in file ? file.width : 0,
-        height: file && "height" in file ? file.height : 0,
-      }
-    );
+    const size = dimensions[image.id] ?? {
+      width: file && "width" in file ? file.width : 0,
+      height: file && "height" in file ? file.height : 0,
+    };
+    return { ...size, isVideo: isVideo(file ?? {}) };
   });
   const layout = readerLayout(
     sizes,

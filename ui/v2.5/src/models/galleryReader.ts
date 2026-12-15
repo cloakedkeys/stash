@@ -97,9 +97,10 @@ export function readerLayout(
       width *
       (page.width > 0 && page.height > 0 ? page.height / page.width : 1.5);
     // Use the space below the reader toolbar for both the video and its placeholder.
-    const height = page.isVideo
-      ? Math.min(naturalHeight, viewportHeight)
-      : naturalHeight;
+    const height =
+      page.isVideo && viewportHeight > 0
+        ? Math.min(naturalHeight, viewportHeight)
+        : naturalHeight;
     const mounted =
       top + height >= scrollTop - viewportHeight * 2 &&
       top <= scrollTop + viewportHeight * 3;
