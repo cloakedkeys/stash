@@ -11,6 +11,7 @@ import (
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/stashapp/stash/pkg/database"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/sliceutil"
@@ -78,12 +79,18 @@ func (r *savedFilterRow) resolve() *models.SavedFilter {
 		decodeJSON(r.FindFilter, &ret.FindFilter)
 	}
 	if r.ObjectFilter != "" {
-		ret.ObjectFilter = make(map[string]interface{})
-		decodeJSON(r.ObjectFilter, &ret.ObjectFilter)
+		var err error
+		ret.ObjectFilter, err = database.DecodeSavedFilterMap(r.ObjectFilter)
+		if err != nil {
+			logger.Errorf("error decoding saved filter ObjectFilter: %v", err)
+		}
 	}
 	if r.UIOptions != "" {
-		ret.UIOptions = make(map[string]interface{})
-		decodeJSON(r.UIOptions, &ret.UIOptions)
+		var err error
+		ret.UIOptions, err = database.DecodeSavedFilterMap(r.UIOptions)
+		if err != nil {
+			logger.Errorf("error decoding saved filter UIOptions: %v", err)
+		}
 	}
 
 	return ret
