@@ -918,7 +918,7 @@ button.btn.favorite-button {
   .sidebar {
     bottom: 0;
     left: 0;
-    margin-top: $navbar-height;
+    margin-top: calc($navbar-height + env(safe-area-inset-top));
     overflow-y: auto;
     padding-top: 0.5rem;
     position: fixed;
@@ -961,8 +961,11 @@ button.btn.favorite-button {
     }
   }
   @include media-breakpoint-down(xs) {
-    .sidebar {
-      margin-top: 0;
+    @media (orientation: portrait) {
+      .sidebar {
+        bottom: calc($navbar-height + env(safe-area-inset-bottom));
+        margin-top: 0;
+      }
     }
   }
 
@@ -997,11 +1000,13 @@ button.btn.favorite-button {
     margin-left: -15px;
     opacity: 0.5;
     position: sticky;
-    top: calc($navbar-height + 0.5rem);
+    top: calc($navbar-height + env(safe-area-inset-top) + 0.5rem);
     z-index: 10;
 
-    @include media-breakpoint-down(sm) {
-      top: 0.5rem;
+    @include media-breakpoint-down(xs) {
+      @media (orientation: portrait) {
+        top: calc(0.5rem + env(safe-area-inset-top));
+      }
     }
   }
 }
@@ -1060,12 +1065,10 @@ button.btn.favorite-button {
 
 $sticky-header-height: calc(50px + 3.3rem);
 
-// special case for sidebar in details view
-.detail-body .sidebar-toggle-button-container .sidebar-toggle-button {
-  top: calc($sticky-header-height + 0.5rem);
-
-  @include media-breakpoint-down(sm) {
-    top: 0.5rem;
+// Detail pages only show a sticky header above 576px.
+@media (min-width: 577px) {
+  .detail-body .sidebar-toggle-button-container .sidebar-toggle-button {
+    top: calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top) + 0.5rem);
   }
 }
 
@@ -1125,15 +1128,20 @@ $sticky-header-height: calc(50px + 3.3rem);
     }
   }
   @include media-breakpoint-down(xs) {
-    .sidebar-pane {
-      top: 0;
+    .sidebar-pane,
+    .sidebar {
+      top: calc($navbar-height + env(safe-area-inset-top));
+
+      @media (orientation: portrait) {
+        top: env(safe-area-inset-top);
+      }
     }
 
     .sidebar {
-      // flex: 100% 0 0;
-      height: calc(100vh - $navbar-height);
+      // This panel scrolls with the detail page instead of being fixed.
+      bottom: auto;
       max-height: calc(100vh - $navbar-height);
-      top: 0;
+      max-height: calc(100dvh - $navbar-height - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     }
   }
   @include media-breakpoint-up(md) {
