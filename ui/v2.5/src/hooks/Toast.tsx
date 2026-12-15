@@ -171,7 +171,7 @@ export const ToastProvider: React.FC<React.PropsWithChildren<unknown>> = ({
           })}
         </ModalComponent>
       )}
-      <div className={cx("toast-container row", { hidden: !toast || hiding })}>
+      <div className={cx("toast-container", { hidden: !toast || hiding })}>
         {toastItem}
       </div>
     </ToastContext.Provider>
