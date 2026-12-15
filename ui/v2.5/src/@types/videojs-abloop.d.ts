@@ -26,11 +26,7 @@ declare module "videojs-abloop" {
       setOptions(o: Options): void;
       // assignable by callers to be notified whenever the loop options
       // change, whether via setOptions() or any other API method
-      onOptionsChange?: (
-        details: unknown,
-        api: Plugin,
-        player: Player
-      ) => void;
+      onOptionsChange?: (details: unknown, api: Plugin, player: Player) => void;
     }
   }
 
