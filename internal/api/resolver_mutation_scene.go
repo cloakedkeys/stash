@@ -57,6 +57,7 @@ func (r *mutationResolver) SceneCreate(ctx context.Context, input models.SceneCr
 	newScene.StartTime = input.StartTime
 	newScene.EndTime = input.EndTime
 	newScene.StashIDs = models.NewRelatedStashIDs(models.StashIDInputs(input.StashIds).ToStashIDs())
+	newScene.LockedFields = models.NewRelatedValues(sliceutil.Unique(input.LockedFields))
 
 	newScene.Date, err = translator.datePtr(input.Date)
 	if err != nil {
@@ -245,6 +246,13 @@ func scenePartialFromInput(input models.SceneUpdateInput, translator changesetTr
 
 	updatedScene.URLs = translator.optionalURLs(input.Urls, input.URL)
 
+	if translator.hasField("locked_fields") {
+		updatedScene.LockedFields = &models.UpdateValues[models.SceneLockableField]{
+			Values: sliceutil.Unique(input.LockedFields),
+			Mode:   models.RelationshipUpdateModeSet,
+		}
+	}
+
 	updatedScene.StartTime = translator.optionalFloat64(input.StartTime, "start_time")
 	updatedScene.EndTime = translator.optionalFloat64(input.EndTime, "end_time")
 
@@ -307,6 +315,13 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 	if err := r.linkedStudioExists(ctx, updatedScene.StudioID); err != nil {
 		return nil, err
 	}
+
+	if err := originalScene.LoadLockState(ctx, qb); err != nil {
+		return nil, err
+	}
+
+	// locked fields are skipped, the rest of the update still applies
+	scene.SkipLockedFields(originalScene, updatedScene, "Scene update")
 
 	// ensure that title is set where scene has no file
 	if updatedScene.Title.Set && updatedScene.Title.Value == "" {
@@ -507,22 +522,34 @@ func (r *mutationResolver) BulkSceneUpdate(ctx context.Context, input BulkSceneU
 		}
 
 		for _, sceneID := range sceneIDs {
-			if err := userDataObjectExists(ctx, qb.Find, "scene", sceneID); err != nil {
+			original, err := qb.Find(ctx, sceneID)
+			if err != nil {
+				return err
+			}
+			if original == nil {
+				return fmt.Errorf("scene with id %d not found", sceneID)
+			}
+
+			if err := original.LoadLockState(ctx, qb); err != nil {
 				return err
 			}
 
-			scene, err := qb.UpdatePartial(ctx, sceneID, updatedScene)
+			// A field can be locked on just one of the selected scenes.
+			partial := updatedScene
+			scene.SkipLockedFields(original, &partial, "Bulk update")
+
+			updated, err := qb.UpdatePartial(ctx, sceneID, partial)
 			if err != nil {
 				return err
 			}
 
 			if customFields != nil {
-				if err := qb.SetCustomFields(ctx, scene.ID, *customFields); err != nil {
+				if err := qb.SetCustomFields(ctx, updated.ID, *customFields); err != nil {
 					return err
 				}
 			}
 
-			ret = append(ret, scene)
+			ret = append(ret, updated)
 		}
 
 		return nil

@@ -26,6 +26,7 @@ var (
 )
 
 type ScanCreatorUpdater interface {
+	models.LockedFieldLoader
 	FindByFileID(ctx context.Context, fileID models.FileID) ([]*models.Scene, error)
 	FindByFingerprints(ctx context.Context, fp []models.Fingerprint) ([]*models.Scene, error)
 	GetFiles(ctx context.Context, relatedID int) ([]*models.VideoFile, error)
@@ -252,9 +253,20 @@ func (h *ScanHandler) hashStillUsed(ctx context.Context, hash, key string) (bool
 }
 
 func (h *ScanHandler) associateGallery(ctx context.Context, existing []*models.Scene, f models.File) error {
-	sceneIDs := make([]int, len(existing))
-	for i, s := range existing {
-		sceneIDs[i] = s.ID
+	var sceneIDs []int
+	for _, s := range existing {
+		locked, err := s.LoadIsLocked(ctx, h.CreatorUpdater, models.SceneLockableFieldGalleries)
+		if err != nil {
+			return err
+		}
+		if locked {
+			continue
+		}
+		sceneIDs = append(sceneIDs, s.ID)
+	}
+
+	if len(sceneIDs) == 0 {
+		return nil
 	}
 
 	path := f.Base().Path

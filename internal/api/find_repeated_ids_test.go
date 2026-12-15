@@ -71,6 +71,8 @@ func TestSceneUpdateVoiceActorIDsWrittenDifferently(t *testing.T) {
 
 	scene := &models.Scene{ID: 1}
 	db.Scene.On("Find", mock.Anything, 1).Return(scene, nil).Once()
+	db.Scene.On("GetLockedFields", mock.Anything, 1).Return(nil, nil).Once()
+	db.Scene.On("GetURLs", mock.Anything, 1).Return(nil, nil).Once()
 	db.Scene.On("UpdatePartial", mock.Anything, 1, mock.Anything).Return(scene, nil).Once()
 
 	ids := []string{"1", "01"}

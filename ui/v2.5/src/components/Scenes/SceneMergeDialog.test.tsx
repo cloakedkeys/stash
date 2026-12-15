@@ -157,6 +157,7 @@ const scenes = [
   ...scene,
   code: scene.id === "1" ? "destination code" : "source code",
   urls: [],
+  locked_fields: [],
   paths: { screenshot: scene.id },
   performers: [],
   groups: [],
