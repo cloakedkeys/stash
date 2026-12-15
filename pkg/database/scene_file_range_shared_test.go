@@ -631,8 +631,8 @@ func TestSceneWholeFileAtOnce(t *testing.T) {
 	select {
 	case err := <-secondDone:
 		close(release)
-		<-firstDone
-		t.Fatalf("the second change finished while the first was still open: %v", err)
+		firstErr := <-firstDone
+		t.Fatalf("the second change finished while the first was still open: %v (first change: %v)", err, firstErr)
 	case <-time.After(time.Second):
 	}
 
