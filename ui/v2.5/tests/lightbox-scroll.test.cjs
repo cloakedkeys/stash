@@ -21,22 +21,46 @@ const handlers = new Set([
   "onRightScroll",
   "onImageScrollPanY",
   "onImageScroll",
+  "onTouchStart",
+  "onTouchMove",
+  "onTouchEnd",
 ]);
 const snippets = [];
+const layoutEffects = [];
+let touchStartProp;
 function visit(node) {
+  if (ts.isJsxAttribute(node) && node.name.getText(ast) === "onTouchStart") {
+    const prop = node.initializer.expression.getText(ast);
+    touchStartProp = ts.transpileModule(`(${prop})`, {}).outputText;
+  }
+  if (
+    ts.isCallExpression(node) &&
+    node.expression.getText(ast) === "useLayoutEffect" &&
+    /viewKey\.current|resetPositionRef\.current/.test(
+      node.arguments[0].getText(ast)
+    )
+  ) {
+    const callback = node.arguments[0].getText(ast);
+    layoutEffects.push(ts.transpileModule(`(${callback})`, {}).outputText);
+  }
   if (ts.isFunctionDeclaration(node) && handlers.has(node.name?.text)) {
     snippets.push(node.getText(ast));
   }
   if (ts.isVariableStatement(node)) {
     const name = node.declarationList.declarations[0].name.getText(ast);
-    if (name.startsWith("SCROLL_") || name.startsWith("ZOOM_")) {
+    if (
+      name.startsWith("SCROLL_") ||
+      name.startsWith("ZOOM_") ||
+      name.startsWith("SWIPE_") ||
+      ["TAP_MAX_MOVE", "PANNABLE_EPSILON", "AXIS_LOCK_THRESHOLD"].includes(name)
+    ) {
       snippets.push(node.getText(ast));
     }
   }
   ts.forEachChild(node, visit);
 }
 visit(ast);
-// Execute the real wheel handlers with their closure state supplied by the
+// Execute the real wheel and touch handlers with their closure state supplied by the
 // fixture. No browser is needed, and production code stays in place.
 const compiled = ts.transpileModule(snippets.join("\n"), {}).outputText;
 
@@ -185,4 +209,139 @@ test("infinite scrolling still waits for a new scroll group", () => {
   wheel(-3);
   wheel(-8);
   assert.equal(calls.left, 1);
+});
+
+function setupLayout(displayMode = "FIT_XY") {
+  // React doesn't expose state updates to other effects in the same render.
+  let nextZoom = 0.25;
+  const { state } = setup({
+    ready: true,
+    src: "photo",
+    imageWidth: 3200,
+    imageHeight: 2400,
+    boxWidth: 800,
+    boxHeight: 600,
+    displayMode,
+    resetPosition: false,
+    resetPositionRef: { current: false },
+    scaleUp: false,
+    alignBottom: false,
+    defaultZoom: 0.25,
+    viewKey: { current: "" },
+    prevBox: { current: { w: 0, h: 0 } },
+    calculateDefaultZoom: () => state.boxWidth / state.imageWidth,
+    calculateInitialPosition: (scale) => [
+      0,
+      displayMode === "FIT_X" ? state.minMaxY(scale)[1] : 0,
+    ],
+    setDefaultZoom: (v) => {
+      nextZoom = v;
+    },
+    setPositionX: (v) => {
+      state.positionX = v;
+    },
+    minMaxX: (scale) => bounds(state.imageWidth, state.boxWidth, scale),
+    minMaxY: (scale) => bounds(state.imageHeight, state.boxHeight, scale),
+  });
+
+  function bounds(length, viewport, scale) {
+    const limit = (length * scale - viewport) / 2;
+    return limit > 0 ? [-limit, limit] : [0, 0];
+  }
+  const effects = layoutEffects.map((effect) => vm.runInContext(effect, state));
+  function update() {
+    for (const effect of effects) effect();
+    state.defaultZoom = nextZoom;
+  }
+  update();
+  return { state, update };
+}
+
+test("zooming out from a panned corner keeps the image in the viewport", () => {
+  const { state, update } = setupLayout();
+  state.zoom = 4;
+  state.positionX = 1200;
+  state.positionY = -900;
+  update();
+  assert.deepEqual([state.positionX, state.positionY], [1200, -900]);
+
+  state.zoom = 2;
+  update();
+  assert.deepEqual([state.positionX, state.positionY], [400, -300]);
+  state.zoom = 1;
+  update();
+  assert.deepEqual([state.positionX, state.positionY], [0, 0]);
+});
+
+test("resetting fit-width after a zoomed resize aligns to the new top edge", () => {
+  const { state, update } = setupLayout("FIT_X");
+  state.zoom = 3;
+  state.boxWidth = 1600;
+  update();
+  assert.equal(state.defaultZoom, 0.25);
+
+  state.zoom = 1;
+  state.resetPosition = true;
+  update();
+  update();
+  assert.equal(state.defaultZoom, 0.5);
+  assert.equal(state.positionY, 300);
+});
+
+test("zooming below the fit size recenters both axes", () => {
+  const { state, update } = setupLayout();
+  state.positionX = 45;
+  state.positionY = -30;
+  state.zoom = 0.5;
+  update();
+  assert.deepEqual([state.positionX, state.positionY], [0, 0]);
+});
+
+test("a video waiting for playback accepts swipes but leaves taps and scrubbing to the browser", () => {
+  const { state, calls } = setup({
+    waitingForVideo: true,
+    moving: false,
+    navigationEnabled: true,
+    imageWidth: 0,
+    imageHeight: 0,
+    boxWidth: 320,
+    boxHeight: 480,
+    pointerCache: { current: [] },
+    touchStart: { current: null },
+    lastTouchEnd: { current: 0 },
+    gestureAxis: { current: "none" },
+    startPoints: { current: [0, 0] },
+    setMoving: (v) => {
+      state.moving = v;
+    },
+    handleTap: () => assert.fail("a native tap should not zoom the slide"),
+  });
+  const startTouch = vm.runInContext(touchStartProp, state);
+  function touch(y, dx, type = "touchend") {
+    const start = { pageX: 160, pageY: y, clientY: y };
+    const end = { ...start, pageX: 160 + dx };
+    startTouch?.({
+      currentTarget: {
+        getBoundingClientRect: () => ({ bottom: 315, height: 150 }),
+      },
+      touches: [start],
+      timeStamp: 1000,
+      preventDefault: () =>
+        assert.fail("native controls must receive the gesture"),
+    });
+    state.onTouchMove({ touches: [end] });
+    state.onTouchEnd({ type, changedTouches: [end], timeStamp: 1200 });
+  }
+
+  touch(240, 0);
+  touch(300, 100);
+  touch(240, 100, "touchcancel");
+  assert.equal(calls.left + calls.right, 0);
+  touch(240, -100);
+  // Metadata has arrived, but the browser still blocks autoplay.
+  state.imageWidth = 640;
+  state.imageHeight = 480;
+  touch(240, 100);
+  assert.equal(calls.left, 1);
+  assert.equal(calls.right, 1);
 });
