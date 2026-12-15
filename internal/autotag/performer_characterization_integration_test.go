@@ -52,7 +52,7 @@ func TestPerformerDirections_Characterization(t *testing.T) {
 
 				fromPerformer := false
 				tt := getPerformerTaggers(p, nil)[0]
-				if err := tt.tagScenes(ctx, nil, r.Scene, func(candidate *models.Scene) (bool, error) {
+				if err := tt.tagScenes(ctx, nil, r.Scene, models.SceneLockableFieldPerformers, func(candidate *models.Scene) (bool, error) {
 					if candidate.ID == s.ID {
 						fromPerformer = true
 					}
