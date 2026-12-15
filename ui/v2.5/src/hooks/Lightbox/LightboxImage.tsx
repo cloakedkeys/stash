@@ -635,7 +635,7 @@ export const LightboxImage: React.FC<IProps> = ({
   }
 
   function onTouchStart(ev: React.TouchEvent) {
-    ev.preventDefault();
+    if (!waitingForVideo) ev.preventDefault();
 
     // a second finger means a pinch, which is driven by the pointer handlers;
     // abandon any single-finger gesture so the two don't fight
@@ -647,6 +647,12 @@ export const LightboxImage: React.FC<IProps> = ({
     }
 
     const t = ev.touches[0];
+    if (waitingForVideo) {
+      // Native media controls share the video's event target. Reserve the
+      // bottom strip for scrubbing, leaving a swipe area even on short clips.
+      const { bottom, height } = ev.currentTarget.getBoundingClientRect();
+      if (t.clientY > bottom - Math.min(64, height / 2)) return;
+    }
     touchStart.current = { x: t.pageX, y: t.pageY, t: ev.timeStamp };
     startPoints.current = [t.pageX, t.pageY];
     gestureAxis.current = "none";
@@ -671,6 +677,7 @@ export const LightboxImage: React.FC<IProps> = ({
       const appliedZoom = defaultZoom * zoom;
       if (Math.abs(dx) > Math.abs(dy)) {
         const horizPannable =
+          !waitingForVideo &&
           imageWidth * appliedZoom > boxWidth + PANNABLE_EPSILON;
         gestureAxis.current = horizPannable ? "pan" : "horizontal";
       } else {
@@ -705,7 +712,8 @@ export const LightboxImage: React.FC<IProps> = ({
     gestureAxis.current = "none";
 
     // pinch end, or a gesture we never started tracking
-    if (!start || pointerCache.current.length >= 2) return;
+    if (!start || ev.type === "touchcancel" || pointerCache.current.length >= 2)
+      return;
     // a pan already applied its movement during touchmove
     if (axis === "pan") return;
 
@@ -720,7 +728,7 @@ export const LightboxImage: React.FC<IProps> = ({
     // Pass client coords - the double-tap focal zoom anchors on them and matches
     // them against the container's getBoundingClientRect (also client-space).
     if (Math.hypot(dx, dy) < TAP_MAX_MOVE) {
-      handleTap(t.clientX, t.clientY, ev.timeStamp);
+      if (!waitingForVideo) handleTap(t.clientX, t.clientY, ev.timeStamp);
       return;
     }
 
@@ -956,7 +964,7 @@ export const LightboxImage: React.FC<IProps> = ({
             onPlaying={isVideo ? () => setBlockedVideo(undefined) : undefined}
             onWheel={current ? (e) => onImageScroll(e) : undefined}
             onMouseDown={waitingForVideo ? undefined : onImageMouseDown}
-            onTouchStart={waitingForVideo ? undefined : onTouchStart}
+            onTouchStart={onTouchStart}
             onTouchMove={onTouchMove}
             onTouchEnd={onTouchEnd}
             onTouchCancel={onTouchEnd}

@@ -21,10 +21,18 @@ const handlers = new Set([
   "onRightScroll",
   "onImageScrollPanY",
   "onImageScroll",
+  "onTouchStart",
+  "onTouchMove",
+  "onTouchEnd",
 ]);
 const snippets = [];
 const layoutEffects = [];
+let touchStartProp;
 function visit(node) {
+  if (ts.isJsxAttribute(node) && node.name.getText(ast) === "onTouchStart") {
+    const prop = node.initializer.expression.getText(ast);
+    touchStartProp = ts.transpileModule(`(${prop})`, {}).outputText;
+  }
   if (
     ts.isCallExpression(node) &&
     node.expression.getText(ast) === "useLayoutEffect" &&
@@ -40,14 +48,19 @@ function visit(node) {
   }
   if (ts.isVariableStatement(node)) {
     const name = node.declarationList.declarations[0].name.getText(ast);
-    if (name.startsWith("SCROLL_") || name.startsWith("ZOOM_")) {
+    if (
+      name.startsWith("SCROLL_") ||
+      name.startsWith("ZOOM_") ||
+      name.startsWith("SWIPE_") ||
+      ["TAP_MAX_MOVE", "PANNABLE_EPSILON", "AXIS_LOCK_THRESHOLD"].includes(name)
+    ) {
       snippets.push(node.getText(ast));
     }
   }
   ts.forEachChild(node, visit);
 }
 visit(ast);
-// Execute the real wheel handlers with their closure state supplied by the
+// Execute the real wheel and touch handlers with their closure state supplied by the
 // fixture. No browser is needed, and production code stays in place.
 const compiled = ts.transpileModule(snippets.join("\n"), {}).outputText;
 
@@ -282,4 +295,53 @@ test("zooming below the fit size recenters both axes", () => {
   state.zoom = 0.5;
   update();
   assert.deepEqual([state.positionX, state.positionY], [0, 0]);
+});
+
+test("a video waiting for playback accepts swipes but leaves taps and scrubbing to the browser", () => {
+  const { state, calls } = setup({
+    waitingForVideo: true,
+    moving: false,
+    navigationEnabled: true,
+    imageWidth: 0,
+    imageHeight: 0,
+    boxWidth: 320,
+    boxHeight: 480,
+    pointerCache: { current: [] },
+    touchStart: { current: null },
+    lastTouchEnd: { current: 0 },
+    gestureAxis: { current: "none" },
+    startPoints: { current: [0, 0] },
+    setMoving: (v) => {
+      state.moving = v;
+    },
+    handleTap: () => assert.fail("a native tap should not zoom the slide"),
+  });
+  const startTouch = vm.runInContext(touchStartProp, state);
+  function touch(y, dx, type = "touchend") {
+    const start = { pageX: 160, pageY: y, clientY: y };
+    const end = { ...start, pageX: 160 + dx };
+    startTouch?.({
+      currentTarget: {
+        getBoundingClientRect: () => ({ bottom: 315, height: 150 }),
+      },
+      touches: [start],
+      timeStamp: 1000,
+      preventDefault: () =>
+        assert.fail("native controls must receive the gesture"),
+    });
+    state.onTouchMove({ touches: [end] });
+    state.onTouchEnd({ type, changedTouches: [end], timeStamp: 1200 });
+  }
+
+  touch(240, 0);
+  touch(300, 100);
+  touch(240, 100, "touchcancel");
+  assert.equal(calls.left + calls.right, 0);
+  touch(240, -100);
+  // Metadata has arrived, but the browser still blocks autoplay.
+  state.imageWidth = 640;
+  state.imageHeight = 480;
+  touch(240, 100);
+  assert.equal(calls.left, 1);
+  assert.equal(calls.right, 1);
 });
