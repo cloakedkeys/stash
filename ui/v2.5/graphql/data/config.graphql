@@ -20,6 +20,7 @@ fragment ConfigGeneralData on ConfigGeneralResult {
   ffprobePath
   calculateMD5
   videoFileNamingAlgorithm
+  generationThreads
   parallelTasks
   previewAudio
   previewSegments
@@ -27,11 +28,15 @@ fragment ConfigGeneralData on ConfigGeneralResult {
   previewExcludeStart
   previewExcludeEnd
   previewPreset
+  previewCodec
+  transcodeCodec
+  availableVideoCodecs
   maxMarkerPreviewDuration
   defaultMarkerPreviewDuration
   transcodeHardwareAcceleration
   generationHardwareAcceleration
   maxTranscodeSize
+  transcodeSkipCodecs
   maxStreamingTranscodeSize
   writeImageThumbnails
   createImageClipsFromVideos
@@ -200,6 +205,7 @@ fragment ConfigDefaultSettingsData on ConfigDefaultSettingsResult {
   }
 
   autoTag {
+    longest_match_only
     performers
     studios
     tags

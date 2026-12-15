@@ -45,7 +45,7 @@ const (
 	stampBusyTimeout = time.Second
 )
 
-var appSchemaVersion uint = 111
+var appSchemaVersion uint = 113
 
 //go:embed migrations/*.sql
 var migrationsBox embed.FS
@@ -157,6 +157,12 @@ func (db *Database) Ready() error {
 // ready is called with resetMu held.
 func (db *Database) ready() error {
 	if db.readDB == nil || db.writeDB == nil {
+		if db.schemaVersion != 0 && db.schemaVersion < appSchemaVersion {
+			return &database.MigrationNeededError{
+				CurrentSchemaVersion:  db.schemaVersion,
+				RequiredSchemaVersion: appSchemaVersion,
+			}
+		}
 		return database.ErrDatabaseNotInitialized
 	}
 

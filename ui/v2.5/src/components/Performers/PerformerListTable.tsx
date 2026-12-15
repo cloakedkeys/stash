@@ -21,8 +21,10 @@ import {
 import TextUtils from "src/utils/text";
 import { getCountryByISO } from "src/utils/country";
 import { IColumn, ListTable } from "../List/ListTable";
+import { IPerformerCardExtraCriteria } from "./PerformerCard";
 
 interface IPerformerListTableProps {
+  extraCriteria?: IPerformerCardExtraCriteria;
   performers: GQL.PerformerDataFragment[];
   selectedIds: Set<string>;
   onSelectChange: (id: string, selected: boolean, shiftKey: boolean) => void;
@@ -37,6 +39,7 @@ export const PerformerListTable: React.FC<IPerformerListTableProps> = (
   props: IPerformerListTableProps
 ) => {
   const intl = useIntl();
+  const { extraCriteria } = props;
 
   const [setPerformerUserData] = usePerformerUserDataUpdate();
 
@@ -195,19 +198,37 @@ export const PerformerListTable: React.FC<IPerformerListTableProps> = (
   );
 
   const SceneCountCell = (performer: GQL.PerformerDataFragment) => (
-    <Link to={NavUtils.makePerformerScenesUrl(performer)}>
+    <Link
+      to={NavUtils.makePerformerScenesUrl(
+        performer,
+        extraCriteria?.performer,
+        extraCriteria?.scenes
+      )}
+    >
       <span>{performer.scene_count}</span>
     </Link>
   );
 
   const GalleryCountCell = (performer: GQL.PerformerDataFragment) => (
-    <Link to={NavUtils.makePerformerGalleriesUrl(performer)}>
+    <Link
+      to={NavUtils.makePerformerGalleriesUrl(
+        performer,
+        extraCriteria?.performer,
+        extraCriteria?.galleries
+      )}
+    >
       <span>{performer.gallery_count}</span>
     </Link>
   );
 
   const ImageCountCell = (performer: GQL.PerformerDataFragment) => (
-    <Link to={NavUtils.makePerformerImagesUrl(performer)}>
+    <Link
+      to={NavUtils.makePerformerImagesUrl(
+        performer,
+        extraCriteria?.performer,
+        extraCriteria?.images
+      )}
+    >
       <span>{performer.image_count}</span>
     </Link>
   );

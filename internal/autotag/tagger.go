@@ -24,16 +24,21 @@ import (
 )
 
 type Tagger struct {
-	TxnManager txn.Manager
-	Cache      *match.Cache
+	LongestMatchOnly bool
+	// PerformerReader supplies competing matches for performer-based longest matching.
+	PerformerReader models.PerformerAutoTagQueryer
+	TxnManager      txn.Manager
+	Cache           *match.Cache
 }
 
 type tagger struct {
-	ID      int
-	Type    string
-	Name    string
-	Path    string
-	trimExt bool
+	longestMatchOnly bool
+	performerReader  models.PerformerAutoTagQueryer
+	ID               int
+	Type             string
+	Name             string
+	Path             string
+	trimExt          bool
 
 	cache *match.Cache
 }
@@ -53,7 +58,11 @@ func (t *tagger) addLog(otherType, otherName string) {
 }
 
 func (t *tagger) tagPerformers(ctx context.Context, performerReader models.PerformerAutoTagQueryer, addFunc addLinkFunc) error {
-	others, err := match.PathToPerformers(ctx, t.Path, performerReader, t.cache, t.trimExt)
+	find := match.PathToPerformers
+	if t.longestMatchOnly {
+		find = match.PathToLongestPerformers
+	}
+	others, err := find(ctx, t.Path, performerReader, t.cache, t.trimExt)
 	if err != nil {
 		return err
 	}
@@ -115,8 +124,36 @@ func (t *tagger) tagTags(ctx context.Context, tagReader models.TagAutoTagQueryer
 	return nil
 }
 
-func (t *tagger) tagScenes(ctx context.Context, paths []string, sceneReader models.SceneQueryer, addFunc addSceneLinkFunc) error {
-	return match.PathToScenesFn(ctx, t.Name, paths, sceneReader, func(ctx context.Context, p *models.Scene) error {
+type lockedSceneQueryer interface {
+	models.SceneQueryer
+	models.LockedFieldLoader
+}
+
+// tagScenes calls addFunc for each matching scene, skipping scenes that have
+// field locked.
+func (t *tagger) tagScenes(ctx context.Context, paths []string, sceneReader lockedSceneQueryer, field models.SceneLockableField, addFunc addSceneLinkFunc) error {
+	find := match.PathToScenesFn
+	if t.Type == "performer" {
+		find = match.PathToScenesCandidatesFn
+	}
+	return find(ctx, t.Name, paths, sceneReader, func(ctx context.Context, p *models.Scene) error {
+		if t.Type == "performer" {
+			matched, err := t.performerMatchesPathWithOptions(ctx, p.Path, false)
+			if err != nil {
+				return err
+			}
+			if !matched {
+				return nil
+			}
+		}
+		locked, err := p.LoadIsLocked(ctx, sceneReader, field)
+		if err != nil {
+			return t.addError("scene", p.DisplayName(), err)
+		}
+		if locked {
+			return nil
+		}
+
 		added, err := addFunc(p)
 
 		if err != nil {
@@ -132,7 +169,20 @@ func (t *tagger) tagScenes(ctx context.Context, paths []string, sceneReader mode
 }
 
 func (t *tagger) tagAudios(ctx context.Context, paths []string, audioReader models.AudioQueryer, addFunc addAudioLinkFunc) error {
-	return match.PathToAudiosFn(ctx, t.Name, paths, audioReader, func(ctx context.Context, p *models.Audio) error {
+	find := match.PathToAudiosFn
+	if t.Type == "performer" {
+		find = match.PathToAudiosCandidatesFn
+	}
+	return find(ctx, t.Name, paths, audioReader, func(ctx context.Context, p *models.Audio) error {
+		if t.Type == "performer" {
+			matched, err := t.performerMatchesPathWithOptions(ctx, p.Path, false)
+			if err != nil {
+				return err
+			}
+			if !matched {
+				return nil
+			}
+		}
 		added, err := addFunc(p)
 
 		if err != nil {
@@ -148,7 +198,20 @@ func (t *tagger) tagAudios(ctx context.Context, paths []string, audioReader mode
 }
 
 func (t *tagger) tagImages(ctx context.Context, paths []string, imageReader models.ImageQueryer, addFunc addImageLinkFunc) error {
-	return match.PathToImagesFn(ctx, t.Name, paths, imageReader, func(ctx context.Context, p *models.Image) error {
+	find := match.PathToImagesFn
+	if t.Type == "performer" {
+		find = match.PathToImagesCandidatesFn
+	}
+	return find(ctx, t.Name, paths, imageReader, func(ctx context.Context, p *models.Image) error {
+		if t.Type == "performer" {
+			matched, err := t.performerMatchesPathWithOptions(ctx, p.Path, false)
+			if err != nil {
+				return err
+			}
+			if !matched {
+				return nil
+			}
+		}
 		added, err := addFunc(p)
 
 		if err != nil {
@@ -164,7 +227,20 @@ func (t *tagger) tagImages(ctx context.Context, paths []string, imageReader mode
 }
 
 func (t *tagger) tagGalleries(ctx context.Context, paths []string, galleryReader models.GalleryQueryer, addFunc addGalleryLinkFunc) error {
-	return match.PathToGalleriesFn(ctx, t.Name, paths, galleryReader, func(ctx context.Context, p *models.Gallery) error {
+	find := match.PathToGalleriesFn
+	if t.Type == "performer" {
+		find = match.PathToGalleriesCandidatesFn
+	}
+	return find(ctx, t.Name, paths, galleryReader, func(ctx context.Context, p *models.Gallery) error {
+		if t.Type == "performer" {
+			matched, err := t.performerMatchesPathWithOptions(ctx, p.Path, p.PrimaryFileID != nil)
+			if err != nil {
+				return err
+			}
+			if !matched {
+				return nil
+			}
+		}
 		added, err := addFunc(p)
 
 		if err != nil {
@@ -177,4 +253,31 @@ func (t *tagger) tagGalleries(ctx context.Context, paths []string, galleryReader
 
 		return nil
 	})
+}
+
+// performerMatchesPath delegates the final decision to the same matcher as file-based tagging.
+func (t *tagger) performerMatchesPath(path string) bool {
+	performers := []*models.Performer{{ID: t.ID, Name: t.Name}}
+	for _, m := range match.PerformersForPath(path, performers, t.cache) {
+		if m.Performer.ID == t.ID {
+			return true
+		}
+	}
+	return false
+}
+
+func (t *tagger) performerMatchesPathWithOptions(ctx context.Context, path string, trimExt bool) (bool, error) {
+	if !t.longestMatchOnly {
+		return t.performerMatchesPath(path), nil
+	}
+	performers, err := match.PathToLongestPerformers(ctx, path, t.performerReader, t.cache, trimExt)
+	if err != nil {
+		return false, err
+	}
+	for _, p := range performers {
+		if p.ID == t.ID {
+			return true, nil
+		}
+	}
+	return false, nil
 }

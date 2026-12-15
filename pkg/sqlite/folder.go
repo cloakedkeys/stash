@@ -158,22 +158,9 @@ func (qb *FolderStore) SetMissing(ctx context.Context, id models.FolderID, missi
 		return err
 	}
 
-	table := qb.tableMgr.table
-
-	var timestampValue NullTimestamp
-	if missingSince != nil {
-		timestampValue = NullTimestamp{Timestamp: *missingSince, Valid: true}
-	}
-
-	q := dialect.Update(table).Set(goqu.Record{
-		"missing_since": timestampValue,
-	}).Where(qb.tableMgr.byID(id))
-
-	if _, err := exec(ctx, q); err != nil {
-		return fmt.Errorf("updating %s: %w", table.GetTable(), err)
-	}
-
-	return nil
+	return qb.tableMgr.updateByID(ctx, id, goqu.Record{
+		"missing_since": NullTimestampFromTimePtr(missingSince),
+	})
 }
 
 func (qb *FolderStore) Destroy(ctx context.Context, id models.FolderID) error {
@@ -527,14 +514,9 @@ func (qb *FolderStore) FindMissingInPaths(ctx context.Context, p []string, missi
 	q := qb.selectDataset().Prepared(true)
 	q = qb.allInPaths(q, p)
 
-	if missingSinceBefore != nil {
-		v := missingSinceBefore.Format(time.RFC3339)
-		q = q.Where(qb.table().Col("missing_since").Lt(v))
-	} else {
-		q = q.Where(qb.table().Col("missing_since").IsNotNull())
-	}
+	q = q.Where(missingSinceCondition(qb.table().Col("missing_since"), missingSinceBefore))
 
-	// stable order so that callers can page through the results
+	// stable order: purge pages past rows that failed to delete
 	q = q.Order(qb.table().Col(idColumn).Asc())
 
 	if limit > -1 {
@@ -555,12 +537,7 @@ func (qb *FolderStore) CountMissingInPaths(ctx context.Context, p []string, miss
 	q := qb.countDataset().Prepared(true)
 	q = qb.allInPaths(q, p)
 
-	if missingSinceBefore != nil {
-		v := missingSinceBefore.Format(time.RFC3339)
-		q = q.Where(qb.table().Col("missing_since").Lt(v))
-	} else {
-		q = q.Where(qb.table().Col("missing_since").IsNotNull())
-	}
+	q = q.Where(missingSinceCondition(qb.table().Col("missing_since"), missingSinceBefore))
 
 	return count(ctx, q)
 }

@@ -45,11 +45,13 @@ export const defaultMaxOptionsShown = 200;
 export const defaultPreviewVolume = 25;
 
 export interface IUIConfig {
+  scrapeMergeDefaults?: Record<string, Record<string, boolean>>;
   // unknown to prevent direct access - use getFrontPageContent
   frontPageContent?: unknown;
 
   showChildTagContent?: boolean;
   showChildStudioContent?: boolean;
+  showChildGroupContent?: boolean;
   showLinksOnPerformerCard?: boolean;
   // show a random one of the performer's images on each card
   performerCardRandomImage?: boolean;
@@ -118,6 +120,8 @@ export interface IUIConfig {
 
   vrTag?: string;
 
+  recentImageGalleries?: string[];
+  pinnedScrapers?: string[];
   pinnedFilters?: Record<string, string[]>;
   savedFilterMenuItems?: ISavedFilterMenuItem[];
   tableColumns?: Record<string, string[]>;

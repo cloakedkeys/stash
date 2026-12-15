@@ -21,7 +21,7 @@ func TestDF6Migration(t *testing.T) {
 	m, err := NewMigrator(db)
 	require.NoError(t, err)
 	defer m.Close()
-	for version := uint(1); version < 111; version++ {
+	for version := uint(1); version < 113; version++ {
 		require.NoErrorf(t, m.RunMigration(ctx, version), "schema %d", version)
 	}
 	for _, q := range []string{
@@ -33,7 +33,7 @@ func TestDF6Migration(t *testing.T) {
 		_, err = m.conn.Exec(q)
 		require.NoError(t, err)
 	}
-	require.NoError(t, m.RunMigration(ctx, 111))
+	require.NoError(t, m.RunMigration(ctx, 113))
 	var performer struct {
 		Name      string
 		Organized bool

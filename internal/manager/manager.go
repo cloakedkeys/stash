@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/remeh/sizedwaitgroup"
@@ -77,9 +78,17 @@ type Manager struct {
 	GroupService   GroupService
 	UserService    UserService
 
+	// Only active jobs for the same user and endpoint can be shared.
+	fingerprintJobs      map[fingerprintJobKey]int
+	fingerprintJobsMutex sync.Mutex
+
 	UserServiceObservers utils.Observer[UserService]
 
 	scanSubs *subscriptionManager
+
+	// Shared across all generation jobs started by scans.
+	generateSlots     chan struct{}
+	generateSlotsOnce sync.Once
 }
 
 var instance *Manager

@@ -19,6 +19,7 @@ import (
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	scenePkg "github.com/stashapp/stash/pkg/scene"
 	"github.com/stashapp/stash/pkg/utils"
 )
 
@@ -90,6 +91,9 @@ func (rs sceneRoutes) Routes() chi.Router {
 	})
 	r.Get("/{sceneHash}_thumbs.vtt", rs.VttThumbs)
 	r.Get("/{sceneHash}_sprite.jpg", rs.VttSprite)
+	// Chi stops parameters at the first underscore, so ranges need their own parameter.
+	r.Get("/{sceneHash}_{sceneRange}_thumbs.vtt", rs.VttThumbs)
+	r.Get("/{sceneHash}_{sceneRange}_sprite.jpg", rs.VttSprite)
 
 	return r
 }
@@ -184,6 +188,7 @@ func (rs sceneRoutes) streamTranscode(w http.ResponseWriter, r *http.Request, st
 		VideoFile:  f,
 		Resolution: resolution,
 		StartTime:  ss,
+		Range:      ffmpeg.StreamRange{Start: scene.StartTime, End: scene.EndTime},
 	}
 
 	logger.Debugf("[transcode] streaming scene %d as %s", scene.ID, streamType.MimeType)
@@ -219,7 +224,7 @@ func (rs sceneRoutes) streamManifest(w http.ResponseWriter, r *http.Request, str
 	resolution := r.Form.Get("resolution")
 
 	logger.Debugf("[transcode] returning %s manifest for scene %d", logName, scene.ID)
-	streamManager.ServeManifest(w, r, streamType, f, resolution)
+	streamManager.ServeManifest(w, r, streamType, f, resolution, ffmpeg.StreamRange{Start: scene.StartTime, End: scene.EndTime})
 }
 
 func (rs sceneRoutes) StreamHLSSegment(w http.ResponseWriter, r *http.Request) {
@@ -252,7 +257,7 @@ func (rs sceneRoutes) streamSegment(w http.ResponseWriter, r *http.Request, stre
 		logger.Warnf("[transcode] error parsing query form: %v", err)
 	}
 
-	sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+	sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 
 	segment := chi.URLParam(r, "segment")
 	resolution := r.Form.Get("resolution")
@@ -263,6 +268,7 @@ func (rs sceneRoutes) streamSegment(w http.ResponseWriter, r *http.Request, stre
 		Resolution: resolution,
 		Hash:       sceneHash,
 		Segment:    segment,
+		Range:      ffmpeg.StreamRange{Start: scene.StartTime, End: scene.EndTime},
 	}
 
 	streamManager.ServeSegment(w, r, options)
@@ -286,7 +292,7 @@ func (rs sceneRoutes) Screenshot(w http.ResponseWriter, r *http.Request) {
 
 func (rs sceneRoutes) Preview(w http.ResponseWriter, r *http.Request) {
 	scene := r.Context().Value(sceneKey).(*models.Scene)
-	sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+	sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 	filepath := manager.GetInstance().Paths.Scene.GetVideoPreviewPath(sceneHash)
 
 	utils.ServeStaticFile(w, r, filepath)
@@ -294,7 +300,7 @@ func (rs sceneRoutes) Preview(w http.ResponseWriter, r *http.Request) {
 
 func (rs sceneRoutes) Webp(w http.ResponseWriter, r *http.Request) {
 	scene := r.Context().Value(sceneKey).(*models.Scene)
-	sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+	sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 	filepath := manager.GetInstance().Paths.Scene.GetWebpPreviewPath(sceneHash)
 
 	utils.ServeStaticFile(w, r, filepath)
@@ -377,24 +383,38 @@ func (rs sceneRoutes) VttChapter(w http.ResponseWriter, r *http.Request) {
 // hashAllowed reports whether generated files can be served for a hash given in the
 // URL. These are found without loading a scene, so an account with a library limit
 // has to be able to see a scene with that hash.
+func generatedKeyParam(r *http.Request) string {
+	key := chi.URLParam(r, "sceneHash")
+	if sceneRange := chi.URLParam(r, "sceneRange"); sceneRange != "" {
+		key += "_" + sceneRange
+	}
+	return key
+}
+
 func (rs sceneRoutes) hashAllowed(r *http.Request, hash string) bool {
-	if models.LibraryLimitFromContext(r.Context()) == nil {
-		return true
+	baseHash, valid := scenePkg.GeneratedKeyHash(hash)
+	if !valid {
+		return false
 	}
 
 	allowed := false
 	if err := rs.withReadTxn(r, func(ctx context.Context) error {
-		scenes, err := rs.sceneFinder.FindByOSHash(ctx, hash)
+		scenes, err := rs.sceneFinder.FindByOSHash(ctx, baseHash)
 		if err != nil {
 			return err
 		}
 		if len(scenes) == 0 {
-			scenes, err = rs.sceneFinder.FindByChecksum(ctx, hash)
+			scenes, err = rs.sceneFinder.FindByChecksum(ctx, baseHash)
 			if err != nil {
 				return err
 			}
 		}
-		allowed = len(scenes) > 0
+		for _, s := range scenes {
+			if scenePkg.GeneratedKey(s, models.HashAlgorithmOshash) == hash || scenePkg.GeneratedKey(s, models.HashAlgorithmMd5) == hash {
+				allowed = true
+				break
+			}
+		}
 		return nil
 	}); err != nil {
 		logger.Warnf("read transaction error checking scene hash: %v", err)
@@ -408,9 +428,9 @@ func (rs sceneRoutes) VttThumbs(w http.ResponseWriter, r *http.Request) {
 	scene, ok := r.Context().Value(sceneKey).(*models.Scene)
 	var sceneHash string
 	if ok && scene != nil {
-		sceneHash = scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+		sceneHash = scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 	} else {
-		sceneHash = chi.URLParam(r, "sceneHash")
+		sceneHash = generatedKeyParam(r)
 		if !rs.hashAllowed(r, sceneHash) {
 			http.NotFound(w, r)
 			return
@@ -426,9 +446,9 @@ func (rs sceneRoutes) VttSprite(w http.ResponseWriter, r *http.Request) {
 	scene, ok := r.Context().Value(sceneKey).(*models.Scene)
 	var sceneHash string
 	if ok && scene != nil {
-		sceneHash = scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+		sceneHash = scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 	} else {
-		sceneHash = chi.URLParam(r, "sceneHash")
+		sceneHash = generatedKeyParam(r)
 		if !rs.hashAllowed(r, sceneHash) {
 			http.NotFound(w, r)
 			return
@@ -441,6 +461,10 @@ func (rs sceneRoutes) VttSprite(w http.ResponseWriter, r *http.Request) {
 
 func (rs sceneRoutes) Funscript(w http.ResponseWriter, r *http.Request) {
 	s := r.Context().Value(sceneKey).(*models.Scene)
+	if scenePkg.HasRange(s) {
+		http.NotFound(w, r)
+		return
+	}
 	filepath := video.GetFunscriptPath(s.Path)
 
 	utils.ServeStaticFile(w, r, filepath)
@@ -448,6 +472,10 @@ func (rs sceneRoutes) Funscript(w http.ResponseWriter, r *http.Request) {
 
 func (rs sceneRoutes) InteractiveCSV(w http.ResponseWriter, r *http.Request) {
 	s := r.Context().Value(sceneKey).(*models.Scene)
+	if scenePkg.HasRange(s) {
+		http.NotFound(w, r)
+		return
+	}
 	filepath := video.GetFunscriptPath(s.Path)
 
 	// TheHandy directly only accepts interactive CSVs
@@ -462,7 +490,11 @@ func (rs sceneRoutes) InteractiveCSV(w http.ResponseWriter, r *http.Request) {
 
 func (rs sceneRoutes) InteractiveHeatmap(w http.ResponseWriter, r *http.Request) {
 	scene := r.Context().Value(sceneKey).(*models.Scene)
-	sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+	if scenePkg.HasRange(scene) {
+		http.NotFound(w, r)
+		return
+	}
+	sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 	filepath := manager.GetInstance().Paths.Scene.GetInteractiveHeatmapPath(sceneHash)
 
 	utils.ServeStaticFile(w, r, filepath)
@@ -470,6 +502,10 @@ func (rs sceneRoutes) InteractiveHeatmap(w http.ResponseWriter, r *http.Request)
 
 func (rs sceneRoutes) Caption(w http.ResponseWriter, r *http.Request, lang string, ext string) {
 	s := r.Context().Value(sceneKey).(*models.Scene)
+	if scenePkg.HasRange(s) {
+		http.NotFound(w, r)
+		return
+	}
 
 	var captions []*models.VideoCaption
 	readTxnErr := rs.withReadTxn(r, func(ctx context.Context) error {
@@ -519,6 +555,10 @@ func (rs sceneRoutes) Caption(w http.ResponseWriter, r *http.Request, lang strin
 }
 
 func (rs sceneRoutes) CaptionLang(w http.ResponseWriter, r *http.Request) {
+	if scenePkg.HasRange(r.Context().Value(sceneKey).(*models.Scene)) {
+		http.NotFound(w, r)
+		return
+	}
 	if values, ok := r.URL.Query()["stream"]; ok {
 		if len(values) != 1 {
 			http.Error(w, "invalid stream index", http.StatusBadRequest)
@@ -539,7 +579,7 @@ func (rs sceneRoutes) CaptionLang(w http.ResponseWriter, r *http.Request) {
 
 func (rs sceneRoutes) SceneMarkerStream(w http.ResponseWriter, r *http.Request) {
 	scene := r.Context().Value(sceneKey).(*models.Scene)
-	sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+	sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 	sceneMarkerID, _ := strconv.Atoi(chi.URLParam(r, "sceneMarkerId"))
 	var sceneMarker *models.SceneMarker
 	readTxnErr := rs.withReadTxn(r, func(ctx context.Context) error {
@@ -567,7 +607,7 @@ func (rs sceneRoutes) SceneMarkerStream(w http.ResponseWriter, r *http.Request) 
 
 func (rs sceneRoutes) SceneMarkerPreview(w http.ResponseWriter, r *http.Request) {
 	scene := r.Context().Value(sceneKey).(*models.Scene)
-	sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+	sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 	sceneMarkerID, _ := strconv.Atoi(chi.URLParam(r, "sceneMarkerId"))
 	var sceneMarker *models.SceneMarker
 	readTxnErr := rs.withReadTxn(r, func(ctx context.Context) error {
@@ -603,7 +643,7 @@ func (rs sceneRoutes) SceneMarkerPreview(w http.ResponseWriter, r *http.Request)
 
 func (rs sceneRoutes) SceneMarkerScreenshot(w http.ResponseWriter, r *http.Request) {
 	scene := r.Context().Value(sceneKey).(*models.Scene)
-	sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+	sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 	sceneMarkerID, _ := strconv.Atoi(chi.URLParam(r, "sceneMarkerId"))
 	var sceneMarker *models.SceneMarker
 	readTxnErr := rs.withReadTxn(r, func(ctx context.Context) error {

@@ -43,8 +43,8 @@ type Query {
   findScenesByPathRegex(filter: FindFilterType): FindScenesResultType!
 
   """
-  Returns any groups of scenes that are perceptual duplicates within the queried distance
-  and the difference between their duration is smaller than durationDiff
+  Returns groups of scenes that are perceptual duplicates within the queried distance
+  and duration difference, or share an endpoint and Stash ID when stash_id is true.
   """
   findDuplicateScenes(
     distance: Int
@@ -54,6 +54,8 @@ type Query {
     """
     duration_diff: Float
     scene_filter: SceneFilterType
+    "Match scenes by the same endpoint and Stash ID instead of phash. Ignores distance and duration_diff."
+    stash_id: Boolean
   ): [[Scene!]!]!
 
   "Groups of images with generated perceptual hashes within the given distance (default 0), comparing all attached files including ZIP entries. MD5 and oshash are not compared."
@@ -279,6 +281,9 @@ type Query {
     locale: String = "en"
   ): Directory! @hasRole(role: MODIFY)
   validateStashBoxCredentials(input: StashBoxInput!): StashBoxValidationResult! @hasRole(role: ADMIN)
+  "Number of scenes in the current user's queue for this stash-box"
+  pendingStashBoxFingerprintCount(stash_box_endpoint: String!): Int!
+    @hasRole(role: MODIFY)
 
   # Checks a Chrome CDP path. Tests the saved scraper CDP path when path is omitted.
   validateCDPPath(path: String): CDPValidationResult! @hasRole(role: ADMIN)
@@ -746,6 +751,15 @@ type Mutation {
   submitStashBoxFingerprints(
     input: StashBoxFingerprintSubmissionInput!
   ): ID! @hasRole(role: MODIFY)
+    @deprecated(
+      reason: "use queueStashBoxFingerprints and submitStashBoxPendingFingerprints"
+    )
+  "Queue matched scenes for the current user. Unmatched scenes are ignored."
+  queueStashBoxFingerprints(input: StashBoxFingerprintSubmissionInput!): Boolean!
+    @hasRole(role: MODIFY)
+  "Submit the current user's queue for this stash-box. Returns the job ID."
+  submitStashBoxPendingFingerprints(stash_box_endpoint: String!): ID!
+    @hasRole(role: MODIFY)
 
   "Submit scene as draft to stash-box instance"
   submitStashBoxSceneDraft(input: StashBoxDraftSubmissionInput!): ID

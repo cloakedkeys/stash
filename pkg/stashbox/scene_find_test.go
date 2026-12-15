@@ -76,8 +76,8 @@ func fakeSceneJSON(id string) string {
 	return fmt.Sprintf(`{"id":%q,"title":%q,"urls":[],"images":[],"studio":null,"tags":[],"performers":[],"fingerprints":[]}`, id, id)
 }
 
-func md5Fingerprints(hash string) models.Fingerprints {
-	return models.Fingerprints{{Type: models.FingerprintTypeMD5, Fingerprint: hash}}
+func oshashFingerprints(hash string) models.Fingerprints {
+	return models.Fingerprints{{Type: models.FingerprintTypeOshash, Fingerprint: hash}}
 }
 
 // findAll runs FindScenesByFingerprints against the fake, turning a panic into
@@ -138,7 +138,7 @@ func numberedFingerprints(n int) ([]models.Fingerprints, []string) {
 	ids := make([]string, n)
 	for i := range fps {
 		ids[i] = fmt.Sprintf("h%d", i)
-		fps[i] = md5Fingerprints(ids[i])
+		fps[i] = oshashFingerprints(ids[i])
 	}
 	return fps, ids
 }
@@ -148,7 +148,7 @@ func numberedFingerprints(n int) ([]models.Fingerprints, []string) {
 func TestFindScenesByFingerprints_ShortResults(t *testing.T) {
 	t.Run("single scene, empty response", func(t *testing.T) {
 		fake := &fakeFingerprintStashBox{shortBy: 1}
-		ret := findAll(t, fake, []models.Fingerprints{md5Fingerprints("h0")})
+		ret := findAll(t, fake, []models.Fingerprints{oshashFingerprints("h0")})
 		assertIDs(t, resultIDs(t, ret), []string{""})
 	})
 
@@ -167,7 +167,7 @@ func TestFindScenesByFingerprints_ShortResults(t *testing.T) {
 					t.Fatalf("FindSceneByFingerprints panicked: %v", r)
 				}
 			}()
-			ret, err = client.FindSceneByFingerprints(context.Background(), md5Fingerprints("h0"))
+			ret, err = client.FindSceneByFingerprints(context.Background(), oshashFingerprints("h0"))
 		}()
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -204,7 +204,7 @@ func TestFindScenesByFingerprints_ShortResults(t *testing.T) {
 
 	t.Run("scene without fingerprints keeps its place", func(t *testing.T) {
 		fake := &fakeFingerprintStashBox{shortBy: 1}
-		fps := []models.Fingerprints{md5Fingerprints("h0"), nil, md5Fingerprints("h2")}
+		fps := []models.Fingerprints{oshashFingerprints("h0"), nil, oshashFingerprints("h2")}
 		ret := findAll(t, fake, fps)
 		assertIDs(t, resultIDs(t, ret), []string{"", "", ""})
 	})
@@ -239,7 +239,7 @@ func TestFindScenesByFingerprints_FullResults(t *testing.T) {
 
 	t.Run("scene without fingerprints is not sent and has no match", func(t *testing.T) {
 		fake := &fakeFingerprintStashBox{}
-		fps := []models.Fingerprints{md5Fingerprints("h0"), nil, md5Fingerprints("h2")}
+		fps := []models.Fingerprints{oshashFingerprints("h0"), nil, oshashFingerprints("h2")}
 		ret := findAll(t, fake, fps)
 		assertIDs(t, resultIDs(t, ret), []string{"h0", "", "h2"})
 

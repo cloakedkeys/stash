@@ -59,7 +59,27 @@ func TestPerformerStudioScopedCountError(t *testing.T) {
 	db := mocks.NewDatabase()
 	r := newResolver(db)
 	db.Scene.On("QueryCount", mock.Anything, mock.Anything, mock.Anything).Return(0, context.Canceled).Once()
-	_, err := r.Performer().SceneCount(context.Background(), &models.Performer{ID: 1}, &models.StudioScopeInput{ID: "7"})
+	_, err := r.Performer().SceneCount(context.Background(), &models.Performer{ID: 1}, &models.StudioScopeInput{ID: "7"}, nil)
 	require.ErrorIs(t, err, context.Canceled)
+	db.AssertExpectations(t)
+}
+
+func TestPerformerCountCombinesScopeAndFilter(t *testing.T) {
+	db := mocks.NewDatabase()
+	r := newResolver(db)
+	db.Performer.On("Query", mock.Anything, mock.Anything, mock.Anything).Return([]*models.Performer{{ID: 1}}, 1, nil).Once()
+	db.Scene.On("QueryCount", mock.Anything, mock.MatchedBy(func(f *models.SceneFilterType) bool {
+		return f.Studios != nil && len(f.Studios.Value) == 1 && f.Studios.Value[0] == "7" &&
+			f.Performers != nil && len(f.Performers.Value) == 1 && f.Performers.Value[0] == "1" &&
+			f.And != nil && f.And.Performers != nil && len(f.And.Performers.Value) == 1 && f.And.Performers.Value[0] == "2"
+	}), mock.Anything).Return(3, nil).Once()
+	result := performerImageQuery(t, newTestGraphQLServer(r), `{
+		findPerformers {
+			performers {
+				scene_count(studio_scope: {id: "7"}, filter: {performers: {value: ["2"], modifier: INCLUDES}})
+			}
+		}
+	}`, models.RoleEnumRead)
+	require.JSONEq(t, `{"data":{"findPerformers":{"performers":[{"scene_count":3}]}}}`, result)
 	db.AssertExpectations(t)
 }

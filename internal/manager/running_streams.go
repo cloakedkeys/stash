@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/disintegration/imaging"
 	_ "golang.org/x/image/webp"
@@ -20,6 +21,7 @@ import (
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	scenePkg "github.com/stashapp/stash/pkg/scene"
 	"github.com/stashapp/stash/pkg/txn"
 	"github.com/stashapp/stash/pkg/utils"
 )
@@ -27,7 +29,7 @@ import (
 func KillRunningStreams(scene *models.Scene, fileNamingAlgo models.HashAlgorithm) {
 	instance.ReadLockManager.Cancel(scene.Path)
 
-	sceneHash := scene.GetHash(fileNamingAlgo)
+	sceneHash := scenePkg.GeneratedKey(scene, fileNamingAlgo)
 
 	if sceneHash == "" {
 		return
@@ -57,7 +59,29 @@ func (s *SceneServer) StreamSceneDirect(scene *models.Scene, w http.ResponseWrit
 		return
 	}
 
-	sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+	// All scene addresses, including DLNA and named/download links, must honor
+	// the range. A byte-range response cannot represent a time range.
+	if scenePkg.HasRange(scene) {
+		m := GetInstance()
+		if m.StreamManager == nil {
+			http.Error(w, "Live transcoding disabled", http.StatusServiceUnavailable)
+			return
+		}
+		f := scene.Files.Primary()
+		if f == nil {
+			http.NotFound(w, r)
+			return
+		}
+		seek, _ := strconv.ParseFloat(r.URL.Query().Get("start"), 64)
+		m.StreamManager.ServeTranscode(w, r, ffmpeg.TranscodeOptions{
+			StreamType: ffmpeg.StreamTypeMP4, VideoFile: f, StartTime: seek,
+			Resolution: r.URL.Query().Get("resolution"),
+			Range:      ffmpeg.StreamRange{Start: scene.StartTime, End: scene.EndTime},
+		})
+		return
+	}
+
+	sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 
 	fp := GetInstance().Paths.Scene.GetStreamPath(scene.Path, sceneHash)
 	streamRequestCtx := ffmpeg.NewStreamRequestContext(w, r)
@@ -89,7 +113,7 @@ func (s *SceneServer) ServeScreenshot(scene *models.Scene, w http.ResponseWriter
 	if cover == nil {
 		// fallback to legacy image if present
 		if scene.Path != "" {
-			sceneHash := scene.GetHash(config.GetInstance().GetVideoFileNamingAlgorithm())
+			sceneHash := scenePkg.GeneratedKey(scene, config.GetInstance().GetVideoFileNamingAlgorithm())
 			filepath := GetInstance().Paths.Scene.GetLegacyScreenshotPath(sceneHash)
 
 			// fall back to the scene image blob if the file isn't present

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/match"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/scraper"
@@ -23,12 +24,34 @@ func (r *queryResolver) ListScrapers(ctx context.Context, types []scraper.Scrape
 	return r.scraperCache().ListScrapers(types), nil
 }
 
-func (r *queryResolver) ScraperURLConflicts(ctx context.Context) ([]*scraper.ScraperURLConflict, error) {
+func (r *queryResolver) ScraperURLConflicts(ctx context.Context) ([]*ScraperURLConflict, error) {
 	conflicts := r.scraperCache().FindURLConflicts()
+	if len(conflicts) == 0 {
+		return []*ScraperURLConflict{}, nil
+	}
 
-	ret := make([]*scraper.ScraperURLConflict, len(conflicts))
-	for i := range conflicts {
-		ret[i] = &conflicts[i]
+	// package details are only a hint; still report conflicts without them
+	packages, err := scraperPackagesByID(ctx)
+	if err != nil {
+		logger.Warnf("listing installed scraper packages: %v", err)
+	}
+
+	ret := make([]*ScraperURLConflict, len(conflicts))
+	for i, c := range conflicts {
+		first := urlConflictSide(c.Scraper, packages)
+		other := urlConflictSide(c.Other, packages)
+		ret[i] = &ScraperURLConflict{
+			Type:    c.Type,
+			Scraper: first,
+			Other:   other,
+			// Keep the original fields available to existing clients.
+			ScraperID:           first.ScraperID,
+			Pattern:             first.Pattern,
+			ScraperPackage:      first.Package,
+			OtherScraperID:      other.ScraperID,
+			OtherPattern:        other.Pattern,
+			OtherScraperPackage: other.Package,
+		}
 	}
 
 	return ret, nil
@@ -38,6 +61,11 @@ func (r *queryResolver) ScrapePerformerURL(ctx context.Context, url string) (*mo
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypePerformer)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	return marshalScrapedPerformer(content)
@@ -67,6 +95,11 @@ func (r *queryResolver) ScrapeSceneURL(ctx context.Context, url string) (*models
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	ret, err := marshalScrapedScene(content)
 	if err != nil {
 		return nil, err
@@ -81,6 +114,11 @@ func (r *queryResolver) ScrapeGalleryURL(ctx context.Context, url string) (*mode
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	ret, err := marshalScrapedGallery(content)
 	if err != nil {
 		return nil, err
@@ -93,6 +131,11 @@ func (r *queryResolver) ScrapeImageURL(ctx context.Context, url string) (*models
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypeImage)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	return marshalScrapedImage(content)
@@ -113,6 +156,11 @@ func (r *queryResolver) ScrapeMovieURL(ctx context.Context, url string) (*models
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	ret, err := marshalScrapedMovie(content)
 	if err != nil {
 		return nil, err
@@ -125,6 +173,11 @@ func (r *queryResolver) ScrapeGroupURL(ctx context.Context, url string) (*models
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypeGroup)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	ret, err := marshalScrapedGroup(content)

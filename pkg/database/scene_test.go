@@ -61,6 +61,10 @@ func loadSceneRelationships(ctx context.Context, expected models.Scene, actual *
 		}
 	}
 
+	// Clear transient file metadata not specified by the expected scene.
+	if expected.PrimaryFileDuration == 0 {
+		actual.PrimaryFileDuration = 0
+	}
 	// clear Path, Checksum, PrimaryFileID
 	if expected.Path == "" {
 		actual.Path = ""
@@ -2718,6 +2722,56 @@ func TestSceneQueryPathAndRating(t *testing.T) {
 	})
 }
 
+// mirrors how the performer scene_count resolver scopes its count: the
+// performer criterion is combined with the surrounding list's filter
+func TestSceneQueryCountPerformerAndStudio(t *testing.T) {
+	performerCriterion := models.MultiCriterionInput{
+		Value:    []string{strconv.Itoa(performerIDs[performerIdxWithTwoSceneStudio])},
+		Modifier: models.CriterionModifierIncludes,
+	}
+
+	runTxn(t, func(ctx context.Context) error {
+		sqb := db.Scene()
+
+		// the performer has one scene in each of two different studios
+		unscoped, err := sqb.QueryCount(ctx, &models.SceneFilterType{
+			Performers: &performerCriterion,
+		}, nil)
+		if err != nil {
+			t.Errorf("Error querying scene count: %s", err.Error())
+			return nil
+		}
+		assert.Equal(t, 2, unscoped)
+
+		scoped, err := sqb.QueryCount(ctx, &models.SceneFilterType{
+			OperatorFilter: models.OperatorFilter[models.SceneFilterType]{
+				And: &models.SceneFilterType{
+					Studios: &models.HierarchicalMultiCriterionInput{
+						Value:    []string{strconv.Itoa(studioIDs[studioIdx1WithTwoScenePerformer])},
+						Modifier: models.CriterionModifierIncludes,
+					},
+				},
+			},
+			Performers: &performerCriterion,
+		}, nil)
+		if err != nil {
+			t.Errorf("Error querying scene count: %s", err.Error())
+			return nil
+		}
+		assert.Equal(t, 1, scoped)
+
+		limited := models.WithLibraryLimit(ctx, &models.LibraryLimit{})
+		hidden, err := sqb.QueryCount(limited, &models.SceneFilterType{
+			OperatorFilter: models.OperatorFilter[models.SceneFilterType]{And: &models.SceneFilterType{}},
+			Performers:     &performerCriterion,
+		}, nil)
+		require.NoError(t, err)
+		assert.Zero(t, hidden)
+
+		return nil
+	})
+}
+
 func TestSceneQueryPathNotRating(t *testing.T) {
 	const sceneIdx = 1
 
@@ -4306,10 +4360,9 @@ func TestSceneQueryMovies(t *testing.T) {
 func TestSceneQueryPhashDuplicated(t *testing.T) {
 	runTxn(t, func(ctx context.Context) error {
 		sqb := db.Scene()
-		duplicated := true
-		phashCriterion := models.DuplicationCriterionInput{
-			Duplicated: &duplicated,
-		}
+		// Exercise the legacy field as it appears in saved filters.
+		var phashCriterion models.DuplicationCriterionInput
+		require.NoError(t, json.Unmarshal([]byte(`{"duplicated":true}`), &phashCriterion))
 
 		sceneFilter := models.SceneFilterType{
 			Duplicated: &phashCriterion,
@@ -4319,7 +4372,7 @@ func TestSceneQueryPhashDuplicated(t *testing.T) {
 
 		assert.Len(t, scenes, dupeScenePhashes*2)
 
-		duplicated = false
+		require.NoError(t, json.Unmarshal([]byte(`{"duplicated":false}`), &phashCriterion))
 
 		findFilter := models.FindFilterType{
 			PerPage: ptr(-1),
@@ -4841,7 +4894,7 @@ func TestSceneStore_FindDuplicates(t *testing.T) {
 	runRollbackTxn(t, func(ctx context.Context) error {
 		distance := 0
 		durationDiff := -1.
-		got, err := qb.FindDuplicates(ctx, distance, durationDiff, nil)
+		got, err := qb.FindDuplicates(ctx, distance, durationDiff, nil, false)
 		if err != nil {
 			t.Errorf("SceneStore.FindDuplicates() error = %v", err)
 			return nil
@@ -4851,7 +4904,7 @@ func TestSceneStore_FindDuplicates(t *testing.T) {
 
 		distance = 1
 		durationDiff = -1.
-		got, err = qb.FindDuplicates(ctx, distance, durationDiff, nil)
+		got, err = qb.FindDuplicates(ctx, distance, durationDiff, nil, false)
 		if err != nil {
 			t.Errorf("SceneStore.FindDuplicates() error = %v", err)
 			return nil
@@ -4980,7 +5033,7 @@ func TestSceneStore_FindDuplicatesWithFilter(t *testing.T) {
 		// Test 1: No filter - should find all duplicates (2 pairs: original + our new ones)
 		distance := 0
 		durationDiff := -1.0
-		got, err := qb.FindDuplicates(ctx, distance, durationDiff, nil)
+		got, err := qb.FindDuplicates(ctx, distance, durationDiff, nil, false)
 		if err != nil {
 			t.Errorf("FindDuplicates(nil filter) error = %v", err)
 			return nil
@@ -4994,7 +5047,7 @@ func TestSceneStore_FindDuplicatesWithFilter(t *testing.T) {
 				Value:    []string{strconv.Itoa(testTagID)},
 				Modifier: models.CriterionModifierIncludes,
 			},
-		})
+		}, false)
 		if err != nil {
 			t.Errorf("FindDuplicates(tag filter) error = %v", err)
 			return nil
@@ -5045,7 +5098,7 @@ func TestSceneStore_FindDuplicatesWithFilter(t *testing.T) {
 				Value:    []string{strconv.Itoa(nonExistentTagID)},
 				Modifier: models.CriterionModifierIncludes,
 			},
-		})
+		}, false)
 		if err != nil {
 			t.Errorf("FindDuplicates(non-existent tag filter) error = %v", err)
 			return nil
@@ -5059,7 +5112,7 @@ func TestSceneStore_FindDuplicatesWithFilter(t *testing.T) {
 				Value:    []string{strconv.Itoa(testTagID)},
 				Modifier: models.CriterionModifierIncludes,
 			},
-		})
+		}, false)
 		if err != nil {
 			t.Errorf("FindDuplicates(fuzzy + tag filter) error = %v", err)
 			return nil

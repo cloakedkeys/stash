@@ -504,22 +504,9 @@ func (qb *FileStore) SetMissing(ctx context.Context, id models.FileID, missingSi
 		return err
 	}
 
-	table := qb.tableMgr.table
-
-	var timestampValue NullTimestamp
-	if missingSince != nil {
-		timestampValue = NullTimestamp{Timestamp: *missingSince, Valid: true}
-	}
-
-	q := dialect.Update(table).Set(goqu.Record{
-		"missing_since": timestampValue,
-	}).Where(qb.tableMgr.byID(id))
-
-	if _, err := exec(ctx, q); err != nil {
-		return fmt.Errorf("updating %s: %w", table.GetTable(), err)
-	}
-
-	return nil
+	return qb.tableMgr.updateByID(ctx, id, goqu.Record{
+		"missing_since": NullTimestampFromTimePtr(missingSince),
+	})
 }
 
 // ModifyFingerprints updates existing fingerprints and adds new ones.
@@ -813,19 +800,6 @@ func (qb *FileStore) countDataset() *goqu.SelectDataset {
 	)
 }
 
-func (qb *FileStore) get(ctx context.Context, q *goqu.SelectDataset) (models.File, error) {
-	ret, err := qb.getMany(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(ret) == 0 {
-		return nil, sql.ErrNoRows
-	}
-
-	return ret[0], nil
-}
-
 func (qb *FileStore) getMany(ctx context.Context, q *goqu.SelectDataset) ([]models.File, error) {
 	const single = false
 	var rows fileQueryRows
@@ -844,34 +818,45 @@ func (qb *FileStore) getMany(ctx context.Context, q *goqu.SelectDataset) ([]mode
 	return rows.resolve(), nil
 }
 
+// Find returns the files with the given IDs, in the same order as ids.
+// Returns an error wrapping sql.ErrNoRows if any of the IDs does not exist.
 func (qb *FileStore) Find(ctx context.Context, ids ...models.FileID) ([]models.File, error) {
-	var files []models.File
-	for _, id := range ids {
-		file, err := qb.find(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-
-		if file == nil {
-			return nil, fmt.Errorf("file with id %d not found", id)
-		}
-
-		files = append(files, file)
-	}
-
-	return files, nil
-}
-
-func (qb *FileStore) find(ctx context.Context, id models.FileID) (models.File, error) {
-	q := qb.selectDataset().Where(qb.tableMgr.byID(id))
-
-	ret, err := qb.get(ctx, q)
-	if errors.Is(err, sql.ErrNoRows) {
-		// Find says which file isn't there
+	if len(ids) == 0 {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("getting file by id %d: %w", id, err)
+
+	byID := make(map[models.FileID]models.File, len(ids))
+
+	table := qb.table()
+	if err := batchExec(ids, defaultBatchSize, func(batch []models.FileID) error {
+		// Ordered by id so that the rows for each file (one per fingerprint)
+		// are adjacent, as fileQueryRows.resolve requires.
+		q := qb.selectDataset().Prepared(true).
+			Where(table.Col(idColumn).In(batch)).
+			Order(table.Col(idColumn).Asc())
+
+		found, err := qb.getMany(ctx, q)
+		if err != nil {
+			return err
+		}
+
+		for _, f := range found {
+			byID[f.Base().ID] = f
+		}
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("getting files by id: %w", err)
+	}
+
+	ret := make([]models.File, len(ids))
+	for i, id := range ids {
+		f, ok := byID[id]
+		if !ok {
+			return nil, &models.FileNotFoundError{ID: id}
+		}
+
+		ret[i] = f
 	}
 
 	return ret, nil
@@ -988,6 +973,15 @@ func (qb *FileStore) CountAllInPaths(ctx context.Context, p []string) (int, erro
 	return count(ctx, q)
 }
 
+// missingSinceCondition matches rows marked missing, optionally only before the given time.
+func missingSinceCondition(col exp.IdentifierExpression, before *time.Time) exp.Expression {
+	if before == nil {
+		return col.IsNotNull()
+	}
+	// stored values carry the local offset; datetime() normalises both sides to UTC
+	return goqu.L("datetime(?) < datetime(?)", col, before.Format(time.RFC3339))
+}
+
 func (qb *FileStore) FindMissingInPaths(ctx context.Context, p []string, missingSinceBefore *time.Time, limit, offset int) ([]models.File, error) {
 	table := qb.table()
 	folderTable := folderTableMgr.table
@@ -999,14 +993,9 @@ func (qb *FileStore) FindMissingInPaths(ctx context.Context, p []string, missing
 
 	q = qb.allInPaths(q, p)
 
-	if missingSinceBefore != nil {
-		v := missingSinceBefore.Format(time.RFC3339)
-		q = q.Where(qb.table().Col("missing_since").Lt(v))
-	} else {
-		q = q.Where(qb.table().Col("missing_since").IsNotNull())
-	}
+	q = q.Where(missingSinceCondition(qb.table().Col("missing_since"), missingSinceBefore))
 
-	// stable order so that callers can page through the results
+	// stable order: purge pages past rows that failed to delete
 	q = q.Order(table.Col(idColumn).Asc())
 
 	if limit > -1 {
@@ -1027,12 +1016,7 @@ func (qb *FileStore) CountMissingInPaths(ctx context.Context, p []string, missin
 	q := qb.countDataset().Prepared(true)
 	q = qb.allInPaths(q, p)
 
-	if missingSinceBefore != nil {
-		v := missingSinceBefore.Format(time.RFC3339)
-		q = q.Where(qb.table().Col("missing_since").Lt(v))
-	} else {
-		q = q.Where(qb.table().Col("missing_since").IsNotNull())
-	}
+	q = q.Where(missingSinceCondition(qb.table().Col("missing_since"), missingSinceBefore))
 
 	return count(ctx, q)
 }

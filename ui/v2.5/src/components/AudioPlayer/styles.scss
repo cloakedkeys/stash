@@ -76,7 +76,8 @@ $audioPlayerSize: 520px;
   }
 }
 @media (max-width: 380px) {
-  .AudioPlayer .vjs-control-bar .vjs-seek-button {
+  .AudioPlayer .vjs-control-bar .vjs-skip-backward-10,
+  .AudioPlayer .vjs-control-bar .vjs-skip-forward-10 {
     display: none;
   }
 }

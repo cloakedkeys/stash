@@ -148,6 +148,16 @@ The ffmpeg arguments configuration is split into `Input` and `Output` arguments.
 
 Arguments are accepted as a list of strings. Each string is a separate argument. For example, a single argument of `-foo bar` would be treated as a single argument `"-foo bar"`. The correct way to pass this argument would be to split it into two separate arguments: `"-foo", "bar"`.
 
+## Generated video codecs
+
+The video codec used for generated previews, marker previews and transcodes can be set to H.264 (the default), HEVC (H.265) or AV1. `Preview codec` under `Settings → System → Preview Generation` applies to both previews and marker previews; `Transcode codec` under `Settings → System → Transcoding` applies to transcodes. HEVC and AV1 produce smaller files than H.264, but are slower to encode.
+
+Hardware acceleration for generation applies to H.264. HEVC and AV1 use the software encoders libx265 and libsvtav1. Only codecs that the configured ffmpeg can encode can be selected. If the selected codec cannot be encoded, the affected generated assets are skipped and an error is logged.
+
+Not every browser can play HEVC or AV1, and the settings page shows a warning when the current browser cannot play the selected codec. Take particular care with transcodes: they exist so that browsers can play files they otherwise could not, so a transcode in a codec the browser cannot decode will not play.
+
+Changing a codec only applies to newly generated files. To regenerate existing files in the new codec, run Generate with `Overwrite` enabled.
+
 ## Library limits
 
 An administrator can limit what a read-only account can see, under Settings > Security. API keys and signed links of the account follow the same limit, and a change applies from the account's next request.
@@ -211,16 +221,20 @@ These options are typically not exposed in the UI and must be changed manually i
 | `theme_color` | Sets the `theme-color` property in the UI. |
 | `gallery_cover_regex` | The regex responsible for selecting images as gallery covers |
 | `guest_account_enabled` | If true, allows read-only access to the system without authentication. Cannot be enabled when running in single-user mode. |
-| `proxy` | The url of a HTTP(S) proxy to be used when stash makes calls to online services. Example: https://user:password@my.proxy:8080. Note: SOCKS5 proxies are unsupported. |
+| `proxy` | The URL of an HTTP(S) or SOCKS5 proxy used when Stash calls online services, including scrapers, scraped images and stash-box. Examples: `https://user:password@my.proxy:8080` or `socks5://127.0.0.1:1080`. Go HTTP clients also accept `socks5h://` and resolve target hostnames through the proxy for both SOCKS5 schemes. Restart Stash after changing this setting. |
 | `no_proxy` | A list of domains for which the proxy must not be used. Default is all local LAN: localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 |
 | `sequential_scanning` | Modifies behaviour of the scanning functionality to generate support files (previews/sprites/phash) at the same time as fingerprinting/screenshotting. Useful when scanning cached remote files. |
 | `trusted_proxies` | A list of trusted proxy IPs or CIDR ranges. If a request comes from a trusted proxy or if the request IP address is a local address, the `X-FORWARDED-FOR` header will be used to determine the client's real IP address. Default is empty (no trusted proxies). |
 | `trusted_origins` | A list of browser origins allowed to read responses, make changes, and open GraphQL websockets from another site. Default is empty. Use exact origins, including scheme and port, without a path or trailing slash. Restart Stash after editing. Invalid entries prevent startup. See below. |
 | `public_access` | By default, stash rejects any request from a public IP address. Setting this to true will allow requests from public IP addresses. Cannot be enabled when running in single-user mode. |
-| `public_whitelist` | A list of public IP addresses or subnets (in CIDR range format eg: `192.168.1.0/24`) that are allowed to access the system when `public_access` is disabled. |
+| `public_whitelist` | A list of public IP addresses or subnets allowed when `public_access` is disabled. See [Public whitelist](#public-whitelist). |
 | `signed_url_expiry` | The expiry time for signed URLs, in seconds. Signed URLs are used when authentication is required. Defaults to 4 hours to accommodate long video playback sessions. |
 | `user_graphql_rate_limit` | The maximum number of API requests per user allowed within the `user_graphql_rate_limit_window_seconds` time window. |
 | `user_graphql_rate_limit_window_seconds` | The time window in seconds for GraphQL API user-based rate limiting. Only applies if `user_graphql_rate_limit` is set. Default is 60 (1 minute). |
+
+Local Chrome scrapers receive the proxy as a `--proxy-server` argument, including when Chrome is found automatically. Stash translates `socks5h://` to Chrome's `socks5://` scheme. Chrome does not support SOCKS5 username/password authentication. For a remote Chrome instance, configure the proxy on that instance when starting it; Stash cannot change its launch arguments.
+
+Script scrapers inherit `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` from Stash. Their HTTP libraries must support SOCKS5. Python scrapers using Requests need its SOCKS dependency installed in the same Python environment (for example, `python -m pip install "requests[socks]"`). Stash does not install Python dependencies. The `no_proxy` setting applies to Go's environment-based HTTP clients; Chrome and script libraries use their own bypass rules.
 
 The following environment variables are also supported:
 
@@ -249,6 +263,17 @@ If a site stops working because its browser requests cannot read Stash responses
 Stash's own pages, plugin pages, and JavaScript plugins served by Stash use the same origin and continue to work. Ordinary `<img>` and `<video>` embeds on other sites can still load without CORS. Reading those images or video frames through a canvas, or fetching them with cross-origin JavaScript, requires a trusted origin or a valid API key. An untrusted image drawn without CORS makes the canvas unreadable; an image or video explicitly loaded in CORS mode needs permission to load at all.
 
 Behind a reverse proxy, browsers sending `Sec-Fetch-Site: same-origin` work even if the proxy changes `Host`. Preserve this header. For older clients without it, preserve the original `Host` or add the public browser origin to `trusted_origins`. Stash does not infer trusted origins from forwarded headers.
+
+### Public whitelist
+
+With public access disabled, Stash accepts local addresses and addresses in `public_whitelist`. Enter individual addresses or subnets in CIDR format. Restart Stash after changing the list. Account permissions still apply.
+
+```yaml
+public_whitelist:
+  - 203.0.113.45
+  - 203.0.113.0/24
+  - 2001:db8::/56
+```
 
 ### Custom favicon
 

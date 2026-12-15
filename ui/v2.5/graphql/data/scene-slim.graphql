@@ -6,6 +6,7 @@ fragment SlimSceneData on Scene {
   details
   director
   urls
+  locked_fields
   date
   production_date
   rating100
@@ -66,6 +67,7 @@ fragment SlimSceneData on Scene {
       id
       name
       front_image_path
+      scene_count
     }
     scene_index
   }

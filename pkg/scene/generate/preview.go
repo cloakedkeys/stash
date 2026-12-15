@@ -13,6 +13,7 @@ import (
 	"github.com/stashapp/stash/pkg/ffmpeg/transcoder"
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
+	"github.com/stashapp/stash/pkg/models"
 )
 
 const (
@@ -33,6 +34,7 @@ type PreviewOptions struct {
 	ExcludeEnd      string
 
 	Preset string
+	Codec  models.GeneratedVideoCodec
 
 	Audio bool
 }
@@ -93,6 +95,13 @@ func (g Generator) PreviewVideo(ctx context.Context, path string, width, height 
 }
 
 func (g *Generator) previewVideo(path string, width, height int, videoStreamDuration float64, options PreviewOptions, fallback bool, useVsync2 bool) generateFn {
+	if g.Range.IsPart() {
+		if g.Range.End == nil {
+			end := videoStreamDuration
+			g.Range.End = &end
+		}
+		videoStreamDuration = g.Range.Duration(videoStreamDuration)
+	}
 	// #2496 - generate a single preview video for videos shorter than segments * segment duration
 	if videoStreamDuration < options.SegmentDuration*float64(options.Segments) {
 		return g.previewVideoSingle(path, width, height, videoStreamDuration, options, fallback, useVsync2)
@@ -109,7 +118,7 @@ func (g *Generator) previewVideo(path string, width, height int, videoStreamDura
 
 		displayWidth, displayHeight := ffmpeg.SquarePixelDimensions(width, height, g.SampleAspectRatio)
 		targetHeight := ffmpeg.ScaledShortSide(displayWidth, displayHeight, scenePreviewWidth)
-		codec, fullhw := g.DetermineCodecAndHW(lockCtx, path, width, height, targetHeight)
+		codec, fullhw := g.DetermineGeneratedCodec(lockCtx, options.Codec, path, width, height, targetHeight)
 
 		segmentDuration := options.SegmentDuration
 		// TODO - move this out into calling function
@@ -160,7 +169,7 @@ func (g *Generator) previewVideoSingle(path string, width, height int, videoStre
 	return func(lockCtx *fsutil.LockContext, tmpFn string) error {
 		displayWidth, displayHeight := ffmpeg.SquarePixelDimensions(width, height, g.SampleAspectRatio)
 		targetHeight := ffmpeg.ScaledShortSide(displayWidth, displayHeight, scenePreviewWidth)
-		codec, fullhw := g.DetermineCodecAndHW(lockCtx, path, width, height, targetHeight)
+		codec, fullhw := g.DetermineGeneratedCodec(lockCtx, options.Codec, path, width, height, targetHeight)
 
 		chunkOptions := previewChunkOptions{
 			StartTime:  0,
@@ -183,9 +192,12 @@ type previewChunkOptions struct {
 }
 
 func (g Generator) previewVideoChunk(lockCtx *fsutil.LockContext, path string, width, height int, options previewChunkOptions, fallback bool, useVsync2 bool, codec ffmpeg.VideoCodec, fullhw bool) error {
+	if g.Range.IsPart() {
+		options.StartTime, options.Duration = g.rangeSegment(options.StartTime, options.Duration)
+	}
 	videoFilter, fullhw := g.previewVideoFilter(codec, width, height, scenePreviewWidth, fullhw)
 
-	videoArgs := codec.ExtraArgsHQ(options.Preset, scenePreviewCRF)
+	videoArgs := videoEncoderArgs(codec, options.Preset, scenePreviewCRF, g.FFMpegConfig.GetGenerationThreads())
 	videoArgs = videoArgs.VideoFilter(videoFilter)
 	videoArgs = append(videoArgs, "-strict", "-2")
 	videoArgs = videoArgs.MovieTimescale(g.Encoder.Version())
@@ -326,7 +338,7 @@ func (g Generator) previewVideoToImage(input string) generateFn {
 			"-compression_level", "6",
 			"-preset", "default",
 			"-loop", "0",
-			"-threads", "4",
+			"-threads", strconv.Itoa(g.FFMpegConfig.GetGenerationThreads()),
 		)
 
 		encodeOptions := transcoder.TranscodeOptions{

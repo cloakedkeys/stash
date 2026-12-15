@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/stashapp/stash/internal/manager"
 	"github.com/stashapp/stash/internal/manager/config"
 	"github.com/stashapp/stash/pkg/database"
 	"github.com/stashapp/stash/pkg/fsutil"
@@ -155,6 +156,7 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 		FfprobePath:                    config.GetFFProbePath(),
 		CalculateMd5:                   config.IsCalculateMD5(),
 		VideoFileNamingAlgorithm:       config.GetVideoFileNamingAlgorithm(),
+		GenerationThreads:              config.GetGenerationThreads(),
 		ParallelTasks:                  config.GetParallelTasks(),
 		UseCustomSpriteInterval:        config.GetUseCustomSpriteInterval(),
 		SpriteInterval:                 config.GetSpriteInterval(),
@@ -169,6 +171,9 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 		PreviewExcludeStart:            config.GetPreviewExcludeStart(),
 		PreviewExcludeEnd:              config.GetPreviewExcludeEnd(),
 		PreviewPreset:                  config.GetPreviewPreset(),
+		PreviewCodec:                   config.GetPreviewCodec(),
+		TranscodeCodec:                 config.GetTranscodeCodec(),
+		AvailableVideoCodecs:           manager.SupportedGeneratedVideoCodecs(),
 		TranscodeHardwareAcceleration:  config.GetTranscodeHardwareAcceleration(),
 		GenerationHardwareAcceleration: config.GetGenerationHardwareAcceleration(),
 		MaxTranscodeSize:               &maxTranscodeSize,
@@ -199,6 +204,7 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 		CustomPerformerImageLocation:   &customPerformerImageLocation,
 		StashBoxes:                     config.GetStashBoxes(),
 		PythonPath:                     config.GetPythonPath(),
+		TranscodeSkipCodecs:            config.GetTranscodeSkipCodecs(),
 		TranscodeInputArgs:             config.GetTranscodeInputArgs(),
 		TranscodeOutputArgs:            config.GetTranscodeOutputArgs(),
 		LiveTranscodeInputArgs:         config.GetLiveTranscodeInputArgs(),
@@ -369,4 +375,20 @@ func (r *queryResolver) ValidateCDPPath(ctx context.Context, path *string) (*CDP
 		Valid:  true,
 		Status: status,
 	}, nil
+}
+
+func (r *queryResolver) PendingStashBoxFingerprintCount(ctx context.Context, stashBoxEndpoint string) (ret int, err error) {
+	b, err := resolveStashBox(nil, &stashBoxEndpoint)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := r.withReadTxn(ctx, func(ctx context.Context) error {
+		ret, err = r.repository.Scene.CountPendingFingerprintSubmissions(ctx, b.Endpoint)
+		return err
+	}); err != nil {
+		return 0, err
+	}
+
+	return ret, nil
 }

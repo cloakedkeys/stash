@@ -49,6 +49,7 @@ type ScenePaths interface {
 }
 
 type FFMpegConfig interface {
+	GetGenerationThreads() int
 	GetTranscodeInputArgs() []string
 	GetTranscodeOutputArgs() []string
 	GetGenerationHardwareAcceleration() bool
@@ -66,6 +67,9 @@ type Generator struct {
 	MarkerPaths  MarkerPaths
 	ScenePaths   ScenePaths
 	Overwrite    bool
+
+	// Range limits generation to a scene within its source file.
+	Range ffmpeg.StreamRange
 
 	// SampleAspectRatio is the source pixel ratio after automatic rotation.
 	SampleAspectRatio float64

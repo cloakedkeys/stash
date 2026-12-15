@@ -127,6 +127,20 @@ func (_m *SceneReaderWriter) AssignFiles(ctx context.Context, sceneID int, fileI
 	return r0
 }
 
+// ClearFingerprintSubmissions provides a mock function with given fields: ctx, endpoint, stashIDs
+func (_m *SceneReaderWriter) ClearFingerprintSubmissions(ctx context.Context, endpoint string, stashIDs map[int]string) error {
+	ret := _m.Called(ctx, endpoint, stashIDs)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, map[int]string) error); ok {
+		r0 = rf(ctx, endpoint, stashIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // Count provides a mock function with given fields: ctx
 func (_m *SceneReaderWriter) Count(ctx context.Context) (int, error) {
 	ret := _m.Called(ctx)
@@ -246,6 +260,27 @@ func (_m *SceneReaderWriter) CountMissingOSHash(ctx context.Context) (int, error
 	var r1 error
 	if rf, ok := ret.Get(1).(func(context.Context) error); ok {
 		r1 = rf(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// CountPendingFingerprintSubmissions provides a mock function with given fields: ctx, endpoint
+func (_m *SceneReaderWriter) CountPendingFingerprintSubmissions(ctx context.Context, endpoint string) (int, error) {
+	ret := _m.Called(ctx, endpoint)
+
+	var r0 int
+	if rf, ok := ret.Get(0).(func(context.Context, string) int); ok {
+		r0 = rf(ctx, endpoint)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = rf(ctx, endpoint)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -664,13 +699,13 @@ func (_m *SceneReaderWriter) FindByPrimaryFileID(ctx context.Context, fileID mod
 	return r0, r1
 }
 
-// FindDuplicates provides a mock function with given fields: ctx, distance, durationDiff, filter
-func (_m *SceneReaderWriter) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType) ([][]*models.Scene, error) {
-	ret := _m.Called(ctx, distance, durationDiff, filter)
+// FindDuplicates provides a mock function with given fields: ctx, distance, durationDiff, filter, stashID
+func (_m *SceneReaderWriter) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool) ([][]*models.Scene, error) {
+	ret := _m.Called(ctx, distance, durationDiff, filter, stashID)
 
 	var r0 [][]*models.Scene
-	if rf, ok := ret.Get(0).(func(context.Context, int, float64, *models.SceneFilterType) [][]*models.Scene); ok {
-		r0 = rf(ctx, distance, durationDiff, filter)
+	if rf, ok := ret.Get(0).(func(context.Context, int, float64, *models.SceneFilterType, bool) [][]*models.Scene); ok {
+		r0 = rf(ctx, distance, durationDiff, filter, stashID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([][]*models.Scene)
@@ -678,8 +713,8 @@ func (_m *SceneReaderWriter) FindDuplicates(ctx context.Context, distance int, d
 	}
 
 	var r1 error
-	if rf, ok := ret.Get(1).(func(context.Context, int, float64, *models.SceneFilterType) error); ok {
-		r1 = rf(ctx, distance, durationDiff, filter)
+	if rf, ok := ret.Get(1).(func(context.Context, int, float64, *models.SceneFilterType, bool) error); ok {
+		r1 = rf(ctx, distance, durationDiff, filter, stashID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -703,6 +738,29 @@ func (_m *SceneReaderWriter) FindMany(ctx context.Context, ids []int) ([]*models
 	var r1 error
 	if rf, ok := ret.Get(1).(func(context.Context, []int) error); ok {
 		r1 = rf(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// FindPendingFingerprintSubmissions provides a mock function with given fields: ctx, endpoint
+func (_m *SceneReaderWriter) FindPendingFingerprintSubmissions(ctx context.Context, endpoint string) (map[int]string, error) {
+	ret := _m.Called(ctx, endpoint)
+
+	var r0 map[int]string
+	if rf, ok := ret.Get(0).(func(context.Context, string) map[int]string); ok {
+		r0 = rf(ctx, endpoint)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[int]string)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = rf(ctx, endpoint)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -862,6 +920,29 @@ func (_m *SceneReaderWriter) GetGroups(ctx context.Context, id int) ([]models.Gr
 	var r1 error
 	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
 		r1 = rf(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// GetLockedFields provides a mock function with given fields: ctx, relatedID
+func (_m *SceneReaderWriter) GetLockedFields(ctx context.Context, relatedID int) ([]models.SceneLockableField, error) {
+	ret := _m.Called(ctx, relatedID)
+
+	var r0 []models.SceneLockableField
+	if rf, ok := ret.Get(0).(func(context.Context, int) []models.SceneLockableField); ok {
+		r0 = rf(ctx, relatedID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.SceneLockableField)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = rf(ctx, relatedID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1224,6 +1305,12 @@ func (_m *SceneReaderWriter) MergeUserData(ctx context.Context, destinationID in
 	return r0
 }
 
+// GetManyGroupSceneCount provides a mock function with given fields: ctx, groupIDs
+func (_m *SceneReaderWriter) GetManyGroupSceneCount(ctx context.Context, groupIDs []int) ([]int, error) {
+	ret := _m.Called(ctx, groupIDs)
+	return ret.Get(0).([]int), ret.Error(1)
+}
+
 // OCountByGroupID provides a mock function with given fields: ctx, groupID
 func (_m *SceneReaderWriter) OCountByGroupID(ctx context.Context, groupID int) (int, error) {
 	ret := _m.Called(ctx, groupID)
@@ -1350,6 +1437,20 @@ func (_m *SceneReaderWriter) QueryCount(ctx context.Context, sceneFilter *models
 	}
 
 	return r0, r1
+}
+
+// QueueFingerprintSubmissions provides a mock function with given fields: ctx, endpoint, sceneIDs
+func (_m *SceneReaderWriter) QueueFingerprintSubmissions(ctx context.Context, endpoint string, sceneIDs []int) error {
+	ret := _m.Called(ctx, endpoint, sceneIDs)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, []int) error); ok {
+		r0 = rf(ctx, endpoint, sceneIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
 }
 
 // ResetActivity provides a mock function with given fields: ctx, sceneID, resetResume, resetDuration

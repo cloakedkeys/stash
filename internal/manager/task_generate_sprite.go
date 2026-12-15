@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/scene"
 )
 
 type GenerateSpriteTask struct {
@@ -31,11 +33,12 @@ func (t *GenerateSpriteTask) Start(ctx context.Context) {
 		return
 	}
 
-	sceneHash := t.Scene.GetHash(t.fileNamingAlgorithm)
+	sceneHash := scene.GeneratedKey(&t.Scene, t.fileNamingAlgorithm)
 	imagePath := instance.Paths.Scene.GetSpriteImageFilePath(sceneHash)
 	vttPath := instance.Paths.Scene.GetSpriteVttFilePath(sceneHash)
 
 	cfg := DefaultSpriteGeneratorConfig
+	cfg.Range = ffmpeg.StreamRange{Start: t.Scene.StartTime, End: t.Scene.EndTime}
 	cfg.SpriteSize = instance.Config.GetSpriteScreenshotSize()
 
 	if instance.Config.GetUseCustomSpriteInterval() {
@@ -69,7 +72,7 @@ func (t GenerateSpriteTask) required() bool {
 		return true
 	}
 
-	sceneHash := t.Scene.GetHash(t.fileNamingAlgorithm)
+	sceneHash := scene.GeneratedKey(&t.Scene, t.fileNamingAlgorithm)
 	return !t.doesSpriteExist(sceneHash)
 }
 

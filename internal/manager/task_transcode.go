@@ -8,6 +8,7 @@ import (
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/scene"
 	"github.com/stashapp/stash/pkg/scene/generate"
 )
 
@@ -18,6 +19,7 @@ type GenerateTranscodeTask struct {
 
 	// is true, generate even if video is browser-supported
 	Force bool
+	Codec models.GeneratedVideoCodec
 
 	g *generate.Generator
 }
@@ -27,6 +29,10 @@ func (t *GenerateTranscodeTask) GetDescription() string {
 }
 
 func (t *GenerateTranscodeTask) Start(ctx context.Context) {
+	// Part playback already uses bounded live transcodes, never this stored file.
+	if scene.HasRange(&t.Scene) {
+		return
+	}
 	hasTranscode := HasTranscode(&t.Scene, t.fileNamingAlgorithm)
 	if !t.Overwrite && hasTranscode {
 		return
@@ -58,7 +64,7 @@ func (t *GenerateTranscodeTask) Start(ctx context.Context) {
 		audioCodec = ffmpeg.ProbeAudioCodec(f.AudioCodec)
 	}
 
-	if !t.Force && ffmpeg.IsStreamable(videoCodec, audioCodec, container) == nil {
+	if !t.Force && ffmpeg.IsStreamable(videoCodec, audioCodec, container, config.GetInstance().GetTranscodeSkipCodecs()) == nil {
 		return
 	}
 
@@ -70,7 +76,7 @@ func (t *GenerateTranscodeTask) Start(ctx context.Context) {
 		return
 	}
 
-	sceneHash := t.Scene.GetHash(t.fileNamingAlgorithm)
+	sceneHash := scene.GeneratedKey(&t.Scene, t.fileNamingAlgorithm)
 	transcodeSize := config.GetInstance().GetMaxTranscodeSize()
 
 	maxResolution := transcodeSize.GetMaxResolution()
@@ -80,7 +86,7 @@ func (t *GenerateTranscodeTask) Start(ctx context.Context) {
 	// if scale is being set, then we can't use stream copy
 	scaleSet := w == 0 && h == 0
 
-	if scaleSet && videoCodec == ffmpeg.H264 { // for non supported h264 files stream copy the video part
+	if scaleSet && videoCodec == ffmpeg.H264 && generate.VideoEncoder(t.Codec) == ffmpeg.VideoCodecLibX264 { // for non supported h264 files stream copy the video part
 		if audioCodec == ffmpeg.MissingUnsupported {
 			err = t.g.TranscodeCopyVideo(ctx, videoFile.Path, sceneHash)
 		} else {
@@ -89,6 +95,7 @@ func (t *GenerateTranscodeTask) Start(ctx context.Context) {
 	} else {
 		options := generate.TranscodeOptions{
 			MaxSize: maxResolution,
+			Codec:   t.Codec,
 		}
 
 		if audioCodec == ffmpeg.MissingUnsupported {
@@ -109,6 +116,9 @@ func (t *GenerateTranscodeTask) Start(ctx context.Context) {
 // used only when counting files to generate, doesn't affect the actual transcode generation
 // if container is missing from DB it is treated as non supported in order not to delay the user
 func (t *GenerateTranscodeTask) required() bool {
+	if scene.HasRange(&t.Scene) {
+		return false
+	}
 	f := t.Scene.Files.Primary()
 	if f == nil {
 		return false
@@ -137,7 +147,7 @@ func (t *GenerateTranscodeTask) required() bool {
 		container = f.Format
 	}
 
-	if ffmpeg.IsStreamable(videoCodec, audioCodec, ffmpeg.Container(container)) == nil {
+	if ffmpeg.IsStreamable(videoCodec, audioCodec, ffmpeg.Container(container), config.GetInstance().GetTranscodeSkipCodecs()) == nil {
 		return false
 	}
 

@@ -10,6 +10,8 @@ input GenerateMetadataInput {
   transcodes: Boolean
   "Generate transcodes even if not required"
   forceTranscodes: Boolean
+  "Codec for generated transcodes. Defaults to the configured transcode codec"
+  transcodeCodec: GeneratedVideoCodec
   "Generate video phashes during scan"
   phashes: Boolean
   interactiveHeatmapsSpeeds: Boolean
@@ -44,6 +46,8 @@ input GeneratePreviewOptionsInput {
   previewExcludeEnd: String
   "Preset when generating preview"
   previewPreset: PreviewPreset
+  "Codec for previews and marker previews. Defaults to the configured preview codec"
+  previewCodec: GeneratedVideoCodec
 }
 
 type GenerateMetadataOptions {
@@ -235,6 +239,8 @@ input CleanGeneratedInput {
 }
 
 input AutoTagMetadataInput {
+  "Only keep performer matches that are not inside a longer performer match"
+  longest_match_only: Boolean
   "Paths to tag, null for all files"
   paths: [String!]
   """
@@ -252,6 +258,8 @@ input AutoTagMetadataInput {
 }
 
 type AutoTagMetadataOptions {
+  "Only keep performer matches that are not inside a longer performer match"
+  longest_match_only: Boolean
   """
   IDs of performers to tag files with, or "*" for all
   """

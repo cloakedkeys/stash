@@ -35,6 +35,8 @@ type Scene struct {
 	OSHash string
 	// transient - checksum of primary file - empty if no files
 	Checksum string
+	// transient - duration of the primary file, for stable generated-media keys
+	PrimaryFileDuration float64 `json:"-"`
 
 	// Where the scene starts and ends in its primary file, in seconds. Nil is the start
 	// or end of the file. Kept with the scene's link to the file, so that several scenes
@@ -48,12 +50,13 @@ type Scene struct {
 	ResumeTime   float64 `json:"resume_time"`
 	PlayDuration float64 `json:"play_duration"`
 
-	URLs         RelatedStrings  `json:"urls"`
-	GalleryIDs   RelatedIDs      `json:"gallery_ids"`
-	TagIDs       RelatedIDs      `json:"tag_ids"`
-	PerformerIDs RelatedIDs      `json:"performer_ids"`
-	Groups       RelatedGroups   `json:"groups"`
-	StashIDs     RelatedStashIDs `json:"stash_ids"`
+	URLs         RelatedStrings                    `json:"urls"`
+	LockedFields RelatedValues[SceneLockableField] `json:"locked_fields"`
+	GalleryIDs   RelatedIDs                        `json:"gallery_ids"`
+	TagIDs       RelatedIDs                        `json:"tag_ids"`
+	PerformerIDs RelatedIDs                        `json:"performer_ids"`
+	Groups       RelatedGroups                     `json:"groups"`
+	StashIDs     RelatedStashIDs                   `json:"stash_ids"`
 }
 
 func NewScene() Scene {
@@ -99,6 +102,7 @@ type ScenePartial struct {
 	PlayDuration   OptionalFloat64
 
 	URLs          *UpdateStrings
+	LockedFields  *UpdateValues[SceneLockableField]
 	GalleryIDs    *UpdateIDs
 	TagIDs        *UpdateIDs
 	PerformerIDs  *UpdateIDs
@@ -120,6 +124,12 @@ func NewScenePartial() ScenePartial {
 func (s *Scene) LoadURLs(ctx context.Context, l URLLoader) error {
 	return s.URLs.load(func() ([]string, error) {
 		return l.GetURLs(ctx, s.ID)
+	})
+}
+
+func (s *Scene) LoadLockedFields(ctx context.Context, l LockedFieldLoader) error {
+	return s.LockedFields.load(func() ([]SceneLockableField, error) {
+		return l.GetLockedFields(ctx, s.ID)
 	})
 }
 
@@ -184,6 +194,10 @@ func (s *Scene) LoadStashIDs(ctx context.Context, l StashIDLoader) error {
 
 func (s *Scene) LoadRelationships(ctx context.Context, l SceneReader) error {
 	if err := s.LoadURLs(ctx, l); err != nil {
+		return err
+	}
+
+	if err := s.LoadLockedFields(ctx, l); err != nil {
 		return err
 	}
 

@@ -125,9 +125,6 @@ func (r *Resolver) Plugin() PluginResolver {
 func (r *Resolver) ConfigResult() ConfigResultResolver {
 	return &configResultResolver{r}
 }
-func (r *Resolver) ScraperURLConflict() ScraperURLConflictResolver {
-	return &scraperURLConflictResolver{r}
-}
 func (r *Resolver) User() UserResolver {
 	return &userResolver{r}
 }
@@ -161,7 +158,6 @@ type folderResolver struct{ *Resolver }
 type savedFilterResolver struct{ *Resolver }
 type pluginResolver struct{ *Resolver }
 type configResultResolver struct{ *Resolver }
-type scraperURLConflictResolver struct{ *Resolver }
 type userResolver struct{ *Resolver }
 
 func (r *Resolver) withTxn(ctx context.Context, fn func(ctx context.Context) error) error {

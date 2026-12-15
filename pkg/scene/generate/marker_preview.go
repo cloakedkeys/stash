@@ -2,11 +2,13 @@ package generate
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/ffmpeg/transcoder"
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
+	"github.com/stashapp/stash/pkg/models"
 )
 
 const (
@@ -47,7 +49,15 @@ func markerPreviewDuration(seconds float64, endSeconds *float64, maxDuration int
 	return duration, duration > 0
 }
 
-func (g Generator) MarkerPreviewVideo(ctx context.Context, path string, width, height int, hash string, seconds float64, endSeconds *float64, includeAudio bool, maxDuration int, defaultDuration int, codec ffmpeg.VideoCodec, fullhw bool) error {
+// MarkerPreviewVideoOptions holds the settings for generating a marker preview video.
+type MarkerPreviewVideoOptions struct {
+	IncludeAudio    bool
+	MaxDuration     int
+	DefaultDuration int
+	Codec           models.GeneratedVideoCodec
+}
+
+func (g Generator) MarkerPreviewVideo(ctx context.Context, path string, width, height int, hash string, seconds float64, endSeconds *float64, options MarkerPreviewVideoOptions, codec ffmpeg.VideoCodec, fullhw bool) error {
 	lockCtx := g.LockManager.ReadLock(ctx, path)
 	defer lockCtx.Cancel()
 
@@ -58,7 +68,7 @@ func (g Generator) MarkerPreviewVideo(ctx context.Context, path string, width, h
 		}
 	}
 
-	duration, generate := markerPreviewDuration(seconds, endSeconds, maxDuration, defaultDuration)
+	duration, generate := markerPreviewDuration(seconds, endSeconds, options.MaxDuration, options.DefaultDuration)
 	if !generate {
 		logger.Warnf("[generator] marker at %.2fs resolved to a non-positive preview duration (%.2fs); skipping video preview generation — check the Default marker preview duration setting", seconds, duration)
 		return nil
@@ -67,7 +77,8 @@ func (g Generator) MarkerPreviewVideo(ctx context.Context, path string, width, h
 	if err := g.generateFile(lockCtx, g.MarkerPaths, mp4Pattern, output, g.markerPreviewVideo(path, width, height, codec, fullhw, sceneMarkerOptions{
 		Seconds:  seconds,
 		Duration: duration,
-		Audio:    includeAudio,
+		Audio:    options.IncludeAudio,
+		Codec:    options.Codec,
 	})); err != nil {
 		return err
 	}
@@ -77,17 +88,31 @@ func (g Generator) MarkerPreviewVideo(ctx context.Context, path string, width, h
 	return nil
 }
 
+// markerPreviewPreset returns the fixed (not user-configurable) preset for marker previews.
+// x265 veryslow is ~10x slower than x264 veryslow (33s vs 3s per 20s clip), and SVT-AV1's
+// veryslow mapping (preset 4) is similarly slow, so only H.264 keeps veryslow.
+func markerPreviewPreset(codec models.GeneratedVideoCodec) string {
+	if codec == models.GeneratedVideoCodecHevc || codec == models.GeneratedVideoCodecAv1 {
+		return "slow"
+	}
+	return "veryslow"
+}
+
 type sceneMarkerOptions struct {
 	Seconds  float64
 	Duration float64
 	Audio    bool
+	Codec    models.GeneratedVideoCodec
 }
 
 func (g Generator) markerPreviewVideo(path string, width, height int, codec ffmpeg.VideoCodec, fullhw bool, options sceneMarkerOptions) generateFn {
 	return func(lockCtx *fsutil.LockContext, tmpFn string) error {
+		if g.Range.IsPart() {
+			options.Seconds, options.Duration = g.rangeSegment(options.Seconds, options.Duration)
+		}
 		videoFilter, fullhw := g.previewVideoFilter(codec, width, height, markerPreviewWidth, fullhw)
 
-		videoArgs := codec.ExtraArgsHQ("veryslow", markerPreviewCRF)
+		videoArgs := videoEncoderArgs(codec, markerPreviewPreset(options.Codec), markerPreviewCRF, g.FFMpegConfig.GetGenerationThreads())
 		videoArgs = videoArgs.VideoFilter(videoFilter)
 		videoArgs = append(videoArgs,
 			"-movflags", "+faststart",
@@ -157,11 +182,15 @@ func (g Generator) sceneMarkerWebp(path string, options sceneMarkerOptions) gene
 			"-compression_level", "6",
 			"-preset", "default",
 			"-loop", "0",
-			"-threads", "4",
+			"-threads", strconv.Itoa(g.FFMpegConfig.GetGenerationThreads()),
 		)
 
+		duration := float64(markerImageDuration)
+		if g.Range.IsPart() {
+			options.Seconds, duration = g.rangeSegment(options.Seconds, duration)
+		}
 		trimOptions := transcoder.TranscodeOptions{
-			Duration:   markerImageDuration,
+			Duration:   duration,
 			StartTime:  float64(options.Seconds),
 			OutputPath: tmpFn,
 			VideoCodec: ffmpeg.VideoCodecLibWebP,
@@ -212,6 +241,10 @@ func (g Generator) sceneMarkerScreenshot(input string, options SceneMarkerScreen
 			Width:             options.Width,
 		}
 
+		if g.Range.IsPart() {
+			options.Seconds, ssOptions.Duration = g.rangeSegment(options.Seconds, 1)
+			ssOptions.SlowSeek = true
+		}
 		args := transcoder.ScreenshotTime(input, options.Seconds, ssOptions)
 
 		return g.generate(lockCtx, args)

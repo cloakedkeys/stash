@@ -167,7 +167,7 @@ func TestIDOutOfRangeIsNotFound(t *testing.T) {
 			assert.NoError(t, r.err, "%d: %s", id, r.name)
 			if r.value != nil {
 				v := reflect.ValueOf(r.value)
-				empty := (v.Kind() == reflect.Ptr && v.IsNil()) || ((v.Kind() == reflect.Slice || v.Kind() == reflect.Map) && v.Len() == 0)
+				empty := (v.Kind() == reflect.Pointer && v.IsNil()) || ((v.Kind() == reflect.Slice || v.Kind() == reflect.Map) && v.Len() == 0)
 				assert.True(t, empty, "%d: %s found %v", id, r.name, r.value)
 			}
 		}

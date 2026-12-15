@@ -51,6 +51,13 @@ enum PreviewPreset {
   veryslow
 }
 
+"Codec used for generated video assets"
+enum GeneratedVideoCodec {
+  H264
+  HEVC
+  AV1
+}
+
 enum HashAlgorithm {
   MD5
   "oshash"
@@ -97,6 +104,8 @@ input ConfigGeneralInput {
   calculateMD5: Boolean
   "Hash algorithm to use for generated file naming"
   videoFileNamingAlgorithm: HashAlgorithm
+  "Number of ffmpeg threads for generation. 0 lets ffmpeg choose. Default: 4."
+  generationThreads: Int
   "Number of parallel tasks to start during scan/generate"
   parallelTasks: Int
   "Include audio stream in previews"
@@ -115,6 +124,10 @@ input ConfigGeneralInput {
   previewExcludeEnd: String
   "Preset when generating preview"
   previewPreset: PreviewPreset
+  "Codec for generated previews and marker previews"
+  previewCodec: GeneratedVideoCodec
+  "Codec for generated transcodes"
+  transcodeCodec: GeneratedVideoCodec
   "Transcode Hardware Acceleration"
   transcodeHardwareAcceleration: Boolean
   "Generation Hardware Acceleration"
@@ -123,6 +136,8 @@ input ConfigGeneralInput {
   maxTranscodeSize: StreamingResolutionEnum
   "Max streaming transcode size"
   maxStreamingTranscodeSize: StreamingResolutionEnum
+  "Video codecs (as reported by ffprobe) that skip generated transcodes"
+  transcodeSkipCodecs: [String!]
 
   """
   ffmpeg transcode input args - injected before input file
@@ -253,6 +268,8 @@ type ConfigGeneralResult {
   calculateMD5: Boolean!
   "Hash algorithm to use for generated file naming"
   videoFileNamingAlgorithm: HashAlgorithm!
+  "Number of ffmpeg threads for generation. 0 lets ffmpeg choose. Default: 4."
+  generationThreads: Int!
   "Number of parallel tasks to start during scan/generate"
   parallelTasks: Int!
   "Include audio stream in previews"
@@ -271,6 +288,12 @@ type ConfigGeneralResult {
   previewExcludeEnd: String!
   "Preset when generating preview"
   previewPreset: PreviewPreset!
+  "Codec for generated previews and marker previews"
+  previewCodec: GeneratedVideoCodec!
+  "Codec for generated transcodes"
+  transcodeCodec: GeneratedVideoCodec!
+  "Codecs the configured ffmpeg can encode generated videos with"
+  availableVideoCodecs: [GeneratedVideoCodec!]!
   "Transcode Hardware Acceleration"
   transcodeHardwareAcceleration: Boolean!
   "Generation Hardware Acceleration"
@@ -279,6 +302,8 @@ type ConfigGeneralResult {
   maxTranscodeSize: StreamingResolutionEnum
   "Max streaming transcode size"
   maxStreamingTranscodeSize: StreamingResolutionEnum
+  "Video codecs (as reported by ffprobe) that skip generated transcodes"
+  transcodeSkipCodecs: [String!]!
 
   """
   ffmpeg transcode input args - injected before input file

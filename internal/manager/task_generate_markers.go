@@ -9,6 +9,7 @@ import (
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	scenePkg "github.com/stashapp/stash/pkg/scene"
 	"github.com/stashapp/stash/pkg/scene/generate"
 )
 
@@ -24,6 +25,7 @@ type GenerateMarkersTask struct {
 	VideoPreview bool
 	ImagePreview bool
 	Screenshot   bool
+	Codec        models.GeneratedVideoCodec
 
 	generator *generate.Generator
 }
@@ -103,7 +105,7 @@ func (t *GenerateMarkersTask) determineMarkerCodec(ctx context.Context, videoFil
 		return ffmpeg.VideoCodecLibX264, false
 	}
 	targetHeight := ffmpeg.ScaledShortSide(videoFile.Width, videoFile.Height, markerPreviewTargetWidth)
-	return t.generator.DetermineCodecAndHW(ctx, videoFile.Path, videoFile.Width, videoFile.Height, targetHeight)
+	return t.generator.DetermineGeneratedCodec(ctx, t.Codec, videoFile.Path, videoFile.Width, videoFile.Height, targetHeight)
 }
 
 func formatSeconds(seconds float64) string {
@@ -135,7 +137,7 @@ func (t *GenerateMarkersTask) generateSceneMarkers(ctx context.Context, scene *m
 	}
 
 	codec, fullhw := t.determineMarkerCodec(ctx, videoFile)
-	sceneHash := scene.GetHash(t.fileNamingAlgorithm)
+	sceneHash := scenePkg.GeneratedKey(scene, t.fileNamingAlgorithm)
 
 	for i, sceneMarker := range sceneMarkers {
 		index := i + 1
@@ -148,18 +150,33 @@ func (t *GenerateMarkersTask) generateSceneMarkers(ctx context.Context, scene *m
 }
 
 func (t *GenerateMarkersTask) generateMarker(videoFile *models.VideoFile, scene *models.Scene, sceneMarker *models.SceneMarker, codec ffmpeg.VideoCodec, fullhw bool) error {
-	sceneHash := scene.GetHash(t.fileNamingAlgorithm)
+	sceneHash := scenePkg.GeneratedKey(scene, t.fileNamingAlgorithm)
 	seconds := float64(sceneMarker.Seconds)
+
+	if scenePkg.HasRange(scene) && (seconds < 0 || seconds >= (ffmpeg.StreamRange{Start: scene.StartTime, End: scene.EndTime}).Duration(videoFile.Duration)) {
+		return fmt.Errorf("scene marker is outside the part range")
+	}
 
 	// check if marker past duration
 	if seconds > float64(videoFile.Duration) {
 		return fmt.Errorf("scene marker at %s exceeds scene's video duration of %s", formatSeconds(seconds), formatSeconds(videoFile.Duration))
 	}
 
-	g := t.generator
+	generator := *t.generator
+	g := &generator
+	g.Range = ffmpeg.StreamRange{Start: scene.StartTime, End: scene.EndTime}
+	if scenePkg.HasRange(scene) && g.Range.End == nil {
+		end := videoFile.Duration
+		g.Range.End = &end
+	}
 
 	if t.VideoPreview {
-		if err := g.MarkerPreviewVideo(context.TODO(), videoFile.Path, videoFile.Width, videoFile.Height, sceneHash, seconds, sceneMarker.EndSeconds, instance.Config.GetPreviewAudio(), instance.Config.GetMaxMarkerPreviewDuration(), instance.Config.GetDefaultMarkerPreviewDuration(), codec, fullhw); err != nil {
+		if err := g.MarkerPreviewVideo(context.TODO(), videoFile.Path, videoFile.Width, videoFile.Height, sceneHash, seconds, sceneMarker.EndSeconds, generate.MarkerPreviewVideoOptions{
+			IncludeAudio:    instance.Config.GetPreviewAudio(),
+			MaxDuration:     instance.Config.GetMaxMarkerPreviewDuration(),
+			DefaultDuration: instance.Config.GetDefaultMarkerPreviewDuration(),
+			Codec:           t.Codec,
+		}, codec, fullhw); err != nil {
 			logger.Errorf("[generator] failed to generate marker video for scene (%d) marker (%d) at %s: %v", scene.ID, sceneMarker.ID, formatSeconds(float64(sceneMarker.Seconds)), err)
 			logErrorOutput(err)
 		}
@@ -194,7 +211,7 @@ func (t *GenerateMarkersTask) markersNeeded(ctx context.Context) int {
 		return 0
 	}
 
-	sceneHash := t.Scene.GetHash(t.fileNamingAlgorithm)
+	sceneHash := scenePkg.GeneratedKey(t.Scene, t.fileNamingAlgorithm)
 	for _, sceneMarker := range sceneMarkers {
 		seconds := int(sceneMarker.Seconds)
 

@@ -2,10 +2,7 @@ package manager
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/stashapp/stash/pkg/audio"
@@ -34,6 +31,10 @@ type purgeMissingJob struct {
 	sceneService SceneService
 	imageService ImageService
 	scanSubs     *subscriptionManager
+
+	// cleanNoGalleryFolders also cleans folder galleries containing .nogallery.
+	// Only set by verify with purge, since those galleries are not marked missing.
+	cleanNoGalleryFolders bool
 }
 
 func (j *purgeMissingJob) Execute(ctx context.Context, progress *job.Progress) error {
@@ -50,10 +51,8 @@ func (j *purgeMissingJob) Execute(ctx context.Context, progress *job.Progress) e
 		return nil
 	}
 
-	// only clean galleries if not in dry run mode
-	if !j.options.DryRun {
-		j.cleanGalleries(ctx)
-	}
+	// cleanGalleries only logs in dry run mode
+	j.cleanGalleries(ctx)
 
 	j.scanSubs.notify()
 	elapsed := time.Since(start)
@@ -73,22 +72,6 @@ func (j *purgeMissingJob) cleanGalleries(ctx context.Context) {
 			j.deleteGallery(ctx, id)
 		}
 	}
-}
-
-func isNoGalleryFolder(path string) (bool, error) {
-	if _, err := os.Stat(filepath.Join(path, ".forcegallery")); err == nil {
-		return false, nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return false, err
-	}
-
-	if _, err := os.Stat(filepath.Join(path, ".nogallery")); err == nil {
-		return true, nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return false, err
-	}
-
-	return false, nil
 }
 
 func (j *purgeMissingJob) findGalleriesToClean(ctx context.Context) ([]int, error) {
@@ -147,6 +130,10 @@ func (j *purgeMissingJob) findGalleriesToClean(ctx context.Context) ([]int, erro
 			return err
 		}
 
+		if !j.cleanNoGalleryFolders {
+			return nil
+		}
+
 		folderGalleryFilter := &models.GalleryFilterType{
 			FoldersFilter: &models.FolderFilterType{
 				Path: &models.StringCriterionInput{
@@ -170,13 +157,14 @@ func (j *purgeMissingJob) findGalleriesToClean(ctx context.Context) ([]int, erro
 	// Gallery folders may be on slow network filesystems, so check them after
 	// releasing the database transaction.
 	for _, g := range folderGalleries {
-		isNoGallery, err := isNoGalleryFolder(g.path)
+		force, exempt, err := image.GalleryFolderMarkers(g.path)
 		if err != nil {
 			logger.Errorf("Error checking gallery marker files in %q: %v", g.path, err)
 			continue
 		}
 
-		if isNoGallery {
+		// .forcegallery wins, matching Scan
+		if exempt && !force {
 			markForClean(g.id, g.path, "Gallery folder contains .nogallery")
 		}
 	}
