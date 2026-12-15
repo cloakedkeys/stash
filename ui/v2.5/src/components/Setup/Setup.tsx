@@ -777,9 +777,7 @@ const CredentialsStep: React.FC<IWizardStep> = ({ goBack, next }) => {
           <Form.Label>
             <FormattedMessage id="login.password" />:
           </Form.Label>
-          <Form.Group id="password">
-            <PasswordField password={password} setPassword={setPassword} />
-          </Form.Group>
+          <PasswordField password={password} setPassword={setPassword} />
         </Form.Group>
       </section>
 
