@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/remeh/sizedwaitgroup"
@@ -80,6 +81,10 @@ type Manager struct {
 	UserServiceObservers utils.Observer[UserService]
 
 	scanSubs *subscriptionManager
+
+	// Shared across all generation jobs started by scans.
+	generateSlots     chan struct{}
+	generateSlotsOnce sync.Once
 }
 
 var instance *Manager
