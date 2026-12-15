@@ -497,7 +497,7 @@ jobs:
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v8
         with:
-          version: v2.11.4
+          version: v2.15.0
 
       - name: Save Go cache
         uses: ./.github/actions/save-go-cached
