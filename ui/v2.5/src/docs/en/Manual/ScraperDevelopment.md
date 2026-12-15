@@ -223,6 +223,10 @@ For `sceneByFragment` and `sceneByQueryFragment`, the `queryURL` field must also
 - `{title}` - the title of the scene
 - `{url}` - the url of the scene
 
+`galleryByFragment` and `imageByFragment` also support `queryURL` and `queryURLReplace`. Their placeholders are `{checksum}`, `{filename}`, `{path}`, `{title}` and `{url}`. A gallery or image needs a local path to supply `{path}` or `{filename}`.
+
+Using `{path}` sends the full local path, including folder names, to the scraped site.
+
 After the placeholders are replaced, characters that are not allowed in a URL, such as spaces and non-ASCII characters, are percent-encoded. Characters that have a meaning in URLs, such as `&`, `=`, `+`, `#` and existing `%` escapes, are left as they are, so a value containing them should be encoded with `queryURLReplace`.
 
 These placeholder field values may be manipulated with regex replacements by adding a `queryURLReplace` section, containing a map of placeholder field to regex configuration which uses the same format as the `replace` post-process action covered below. For example:
