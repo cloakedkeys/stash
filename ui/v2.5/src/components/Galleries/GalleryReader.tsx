@@ -45,7 +45,6 @@ const PageImage: React.FC<{
           display: "block",
           width: "100%",
           height: "100%",
-          maxHeight: "calc(100dvh - 4rem)",
           objectFit: "contain",
         }}
       />
@@ -150,6 +149,7 @@ export const GalleryReader: React.FC<{ galleryId: string }> = ({
     const file = image.visual_files[0];
     return (
       dimensions[image.id] ?? {
+        isVideo: isVideo(file ?? {}),
         width: file && "width" in file ? file.width : 0,
         height: file && "height" in file ? file.height : 0,
       }
