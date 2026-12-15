@@ -727,7 +727,7 @@ func (c Client) submitFingerprintsSingly(ctx context.Context, fingerprints []*gr
 	var firstErr error
 
 	for i, fp := range fingerprints {
-		_, err := c.client.SubmitFingerprint(ctx, graphql.FingerprintSubmission{
+		result, err := c.client.SubmitFingerprint(ctx, graphql.FingerprintSubmission{
 			SceneID: fp.SceneID,
 			Fingerprint: &graphql.FingerprintInput{
 				Hash:      fp.Hash,
@@ -736,6 +736,9 @@ func (c Client) submitFingerprintsSingly(ctx context.Context, fingerprints []*gr
 			},
 		})
 		if err == nil {
+			if !result.GetSubmitFingerprint() {
+				return nil, errors.New("stash-box did not confirm fingerprint submission")
+			}
 			continue
 		}
 

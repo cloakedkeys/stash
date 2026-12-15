@@ -181,3 +181,22 @@ func TestQueuedFingerprintsKeepDuplicateResponsesPending(t *testing.T) {
 		t.Fatal("a duplicate result cannot replace the missing one")
 	}
 }
+
+func TestQueuedFingerprintsRequireSingleConfirmation(t *testing.T) {
+	for _, response := range []string{`{"data":{"submitFingerprint":false}}`, `{"data":{}}`} {
+		t.Run(response, func(t *testing.T) {
+			singles := 0
+			c := newFingerprintTestClient(t, func(req fingerprintRequest) string {
+				if req.OperationName == "SubmitFingerprints" {
+					return `{"errors":[{"message":"Cannot query field \"submitFingerprints\" on type \"Mutation\"."}]}`
+				}
+				singles++
+				return response
+			})
+			_, err := c.SubmitQueuedFingerprints(context.Background(), queuedTestScenes(1, c.box.Endpoint))
+			if err == nil || singles != 1 {
+				t.Fatalf("expected to stop with the chunk pending after one unconfirmed submission, singles = %d, err = %v", singles, err)
+			}
+		})
+	}
+}
