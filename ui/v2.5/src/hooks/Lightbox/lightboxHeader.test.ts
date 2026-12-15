@@ -30,6 +30,12 @@ describe("lightbox header on narrow screens", () => {
     expect(header).toMatch(
       /@include media-breakpoint-down\(xs\)\s*\{\s*flex-wrap: wrap;/
     );
-    expect(header).toMatch(/&-right \{[^}]*flex-wrap: wrap;/);
+    const phone = header
+      .split("@include media-breakpoint-down(xs) {")[1]
+      ?.split("\n    }")[0];
+    const actions = phone?.match(/&-right \{([^}]*)\}/)?.[1];
+    expect(actions).toContain("flex-wrap: wrap;");
+    expect(actions).toContain("flex: 0 1 auto;");
+    expect(actions).toContain("margin-left: auto;");
   });
 });

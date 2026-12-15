@@ -90,8 +90,9 @@
       }
 
       &-right {
-        flex-basis: auto;
+        flex: 0 1 auto;
         flex-wrap: wrap;
+        margin-left: auto;
       }
     }
 
