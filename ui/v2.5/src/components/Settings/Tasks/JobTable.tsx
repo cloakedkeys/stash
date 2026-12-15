@@ -122,11 +122,12 @@ const Task: React.FC<IJob> = ({ job }) => {
     ) {
       const progress = job.progress * 100;
       return (
-        <ProgressBar
-          animated
-          now={progress}
-          label={`${progress.toFixed(0)}%`}
-        />
+        <div className="d-flex align-items-center">
+          <ProgressBar animated className="flex-grow-1" now={progress} />
+          <span className="ml-2 text-nowrap" aria-hidden="true">
+            {progress.toFixed(0)}%
+          </span>
+        </div>
       );
     }
   }
@@ -197,7 +198,7 @@ const Task: React.FC<IJob> = ({ job }) => {
             </div>
             {maybeRenderETA()}
           </div>
-          <div>{maybeRenderProgress()}</div>
+          {maybeRenderProgress()}
           {maybeRenderSubTasks()}
         </div>
       </div>
