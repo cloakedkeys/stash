@@ -1234,20 +1234,21 @@ ul.selectable-list {
   padding-left: 0.5rem;
   padding-right: 0.5rem;
   position: sticky;
-  top: $navbar-height;
+  top: calc($navbar-height + env(safe-area-inset-top));
   width: fit-content;
   z-index: 10;
 
   @include media-breakpoint-down(xs) {
-    top: 0;
+    @media (orientation: portrait) {
+      top: env(safe-area-inset-top);
+    }
   }
 }
 
-.detail-body .filtered-list-toolbar.has-selection {
-  top: calc($sticky-detail-header-height + $navbar-height);
-
-  @include media-breakpoint-down(xs) {
-    top: 0;
+// The detail header is hidden through 576px. Use the regular list offset there.
+@media (width > 576px) {
+  .detail-body .filtered-list-toolbar.has-selection {
+    top: calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top));
   }
 }
 
