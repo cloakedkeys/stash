@@ -256,3 +256,15 @@ it("refreshes excluded-only tags and legacy performer selections", () => {
     expect(markup).not.toContain("Old excluded");
   }
 });
+
+it("gives a long path its own wrapping label beside the remove button", () => {
+  const path = new StringCriterion(
+    new StringCriterionOption({ type: "path", messageID: "path" })
+  );
+  path.value = "X".repeat(100);
+  const html = renderBadge(path);
+  expect(html).toContain("mw-100");
+  expect(html).toContain('class="filter-tag-label"');
+  expect(html).toContain(`${path.value}</span><button`);
+  expect(html).toContain("flex-shrink-0");
+});

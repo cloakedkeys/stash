@@ -472,6 +472,17 @@ input[type="range"].zoom-slider {
     padding: 0;
   }
 
+  .filter-tag-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @include media-breakpoint-down(xs) {
+    .tag-item .btn {
+      margin-right: 0;
+    }
+  }
+
   .tag-item.unsupported {
     background-color: $warning;
   }
