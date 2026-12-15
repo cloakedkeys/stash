@@ -75,9 +75,11 @@ $audioPlayerSize: 520px;
     }
   }
 }
+
+// Use the same compact layout as video so the floating controls take
+// over both 10-second skips when the bar runs out of room.
 @media (max-width: 380px) {
-  .AudioPlayer .vjs-control-bar .vjs-skip-backward-10,
-  .AudioPlayer .vjs-control-bar .vjs-skip-forward-10 {
-    display: none;
+  .AudioPlayer {
+    container: scene-player / inline-size;
   }
 }
