@@ -9,13 +9,16 @@ Stash keeps its library in an SQLite file by default. It can use a PostgreSQL se
 - PostgreSQL 18 is the version Stash is tested with.
 - ICU support, which PostgreSQL packages and the official Docker images include.
 - An empty database using the UTF8 encoding, owned by the account Stash connects with. Stash won't start on any other encoding.
+- A locale that recognizes uppercase and lowercase letters outside A–Z. The plain `C` locale can cause searches to miss names and scans to treat a change in capitalization as a new file, even with UTF8 encoding.
 
 The account doesn't need to be a superuser. To create the account and database, run these as a PostgreSQL superuser. On Linux that is usually the `postgres` system user. Elsewhere, add `-U` and the superuser's name to each command, and `-h` and the address for a server on another computer.
 
 ```shell
 createuser --pwprompt stash
-createdb -E UTF8 -T template0 -O stash stash
+createdb -E UTF8 -T template0 --locale-provider=builtin --builtin-locale=C.UTF-8 -O stash stash
 ```
+
+This selects PostgreSQL's built-in `C.UTF-8` locale for the new database. To check an existing database, run `SELECT 'Été' ILIKE 'été';` while connected to it. The result should be true. Changing the server's default locale won't change an existing database.
 
 Backups and database upgrades also need `pg_dump` and `pg_restore` on the computer that runs Stash, at least as new as the database server. The Stash Docker images include them. Without them, upgrades go ahead with a warning and no backup.
 
