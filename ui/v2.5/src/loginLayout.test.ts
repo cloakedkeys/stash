@@ -12,3 +12,7 @@ it("lets a short login page grow and scroll past the viewport", () => {
   // A percentage top margin is based on width, even in landscape.
   expect(css).not.toMatch(/\.dialog\s*\{[^}]*margin-top:\s*\d+%/);
 });
+
+it("does not force a fixed viewport height on the dialog", () => {
+  expect(css).not.toMatch(/\.dialog\s*\{[^}]*\sheight:\s*100d?vh/);
+});
