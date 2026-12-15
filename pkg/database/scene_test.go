@@ -4310,10 +4310,9 @@ func TestSceneQueryMovies(t *testing.T) {
 func TestSceneQueryPhashDuplicated(t *testing.T) {
 	runTxn(t, func(ctx context.Context) error {
 		sqb := db.Scene()
-		duplicated := true
-		phashCriterion := models.DuplicationCriterionInput{
-			Duplicated: &duplicated,
-		}
+		// Exercise the legacy field as it appears in saved filters.
+		var phashCriterion models.DuplicationCriterionInput
+		require.NoError(t, json.Unmarshal([]byte(`{"duplicated":true}`), &phashCriterion))
 
 		sceneFilter := models.SceneFilterType{
 			Duplicated: &phashCriterion,
@@ -4323,7 +4322,7 @@ func TestSceneQueryPhashDuplicated(t *testing.T) {
 
 		assert.Len(t, scenes, dupeScenePhashes*2)
 
-		duplicated = false
+		require.NoError(t, json.Unmarshal([]byte(`{"duplicated":false}`), &phashCriterion))
 
 		findFilter := models.FindFilterType{
 			PerPage: ptr(-1),
