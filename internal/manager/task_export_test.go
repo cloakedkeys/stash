@@ -158,6 +158,7 @@ func TestExportSceneSkipsFailedRelationships(t *testing.T) {
 			TagIDs:       models.NewRelatedIDs([]int{}),
 			Groups:       models.NewRelatedGroups([]models.GroupsScenes{}),
 			StashIDs:     models.NewRelatedStashIDs([]models.StashID{}),
+			LockedFields: models.NewRelatedValues([]models.SceneLockableField{}),
 		}
 	}
 	close(jobs)
