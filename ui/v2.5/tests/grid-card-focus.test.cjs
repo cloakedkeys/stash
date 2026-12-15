@@ -32,10 +32,24 @@ test("an unselected favorite stays visible on touch screens", () => {
   styles.walkAtRules("media", (media) => {
     if (!media.params.includes("(pointer: coarse)")) return;
     media.walkRules(/\.favorite-button\.not-favorite/, (rule) => {
+      if (rule.selector.includes(":hover")) return;
       rule.walkDecls("opacity", (d) => {
         opacity = Number(d.value);
       });
     });
   });
   assert.ok(opacity > 0 && opacity < 1);
+});
+
+test("a mouse can still highlight a favorite on a touch-capable card", () => {
+  let hovered;
+  styles.walkAtRules("media", (media) => {
+    if (!media.params.includes("(pointer: coarse)")) return;
+    media.walkRules(/&:hover .*\.favorite-button\.not-favorite/, (rule) => {
+      rule.walkDecls("opacity", (d) => {
+        hovered = d.value;
+      });
+    });
+  });
+  assert.equal(hovered, "1");
 });

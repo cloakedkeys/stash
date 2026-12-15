@@ -349,6 +349,10 @@ button.collapse-button {
     .thumbnail-section button.btn.favorite-button.not-favorite {
       opacity: 0.75;
     }
+
+    &:hover .thumbnail-section button.btn.favorite-button.not-favorite {
+      opacity: 1;
+    }
   }
 
   &:hover .card-check,
