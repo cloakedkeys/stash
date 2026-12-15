@@ -40,6 +40,11 @@ func (r *queryResolver) ScrapePerformerURL(ctx context.Context, url string) (*mo
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	return marshalScrapedPerformer(content)
 }
 
@@ -67,6 +72,11 @@ func (r *queryResolver) ScrapeSceneURL(ctx context.Context, url string) (*models
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	ret, err := marshalScrapedScene(content)
 	if err != nil {
 		return nil, err
@@ -81,6 +91,11 @@ func (r *queryResolver) ScrapeGalleryURL(ctx context.Context, url string) (*mode
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	ret, err := marshalScrapedGallery(content)
 	if err != nil {
 		return nil, err
@@ -93,6 +108,11 @@ func (r *queryResolver) ScrapeImageURL(ctx context.Context, url string) (*models
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypeImage)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	return marshalScrapedImage(content)
@@ -113,6 +133,11 @@ func (r *queryResolver) ScrapeMovieURL(ctx context.Context, url string) (*models
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	ret, err := marshalScrapedMovie(content)
 	if err != nil {
 		return nil, err
@@ -125,6 +150,11 @@ func (r *queryResolver) ScrapeGroupURL(ctx context.Context, url string) (*models
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypeGroup)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	ret, err := marshalScrapedGroup(content)
