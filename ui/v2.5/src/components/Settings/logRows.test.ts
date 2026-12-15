@@ -13,3 +13,9 @@ it("wraps long filenames without collapsing spaces or line breaks", () => {
   expect(logs).toContain("white-space: pre-wrap;");
   expect(logs).toMatch(/\.col \{[^}]*overflow-wrap: anywhere;/);
 });
+
+it("gives the message its own full row on phones", () => {
+  expect(logs).toMatch(
+    /\.col \{[^}]*media-breakpoint-down\(xs\) \{[^}]*flex-basis: 100%;/
+  );
+});

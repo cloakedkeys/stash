@@ -314,6 +314,10 @@
   .col {
     min-width: 0;
     overflow-wrap: anywhere;
+
+    @include media-breakpoint-down(xs) {
+      flex-basis: 100%;
+    }
   }
 
   .debug {
