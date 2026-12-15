@@ -95,6 +95,7 @@ const (
 
 	MaxTranscodeSize          = "max_transcode_size"
 	MaxStreamingTranscodeSize = "max_streaming_transcode_size"
+	TranscodeSkipCodecs       = "transcode_skip_codecs"
 
 	// ffmpeg extra args options
 	TranscodeInputArgs      = "ffmpeg.transcode.input_args"
@@ -357,6 +358,8 @@ var (
 	defaultGalleryExtensions = []string{"zip", "cbz"}
 	defaultStoryExtensions   = []string{"txt", "text", "md", "markdown"}
 	defaultMenuItems         = []string{"scenes", "audios", "images", "groups", "markers", "galleries", "stories", "folders", "performers", "voice-actors", "studios", "tags"}
+	// Preserve the codecs skipped by default before this setting was added.
+	defaultTranscodeSkipCodecs = []string{"h264", "h265", "hevc"}
 )
 
 type MissingConfigError struct {
@@ -1319,6 +1322,23 @@ func (i *Config) GetMaxStreamingTranscodeSize() models.StreamingResolutionEnum {
 	}
 
 	return models.StreamingResolutionEnum(ret)
+}
+
+// GetTranscodeSkipCodecs returns the video codecs for which generated
+// transcodes are skipped. Defaults to h264, h265 and hevc.
+func (i *Config) GetTranscodeSkipCodecs() []string {
+	var ret []string
+	for _, c := range i.getStringSlice(TranscodeSkipCodecs) {
+		if c = strings.ToLower(strings.TrimSpace(c)); c != "" {
+			ret = append(ret, c)
+		}
+	}
+
+	if len(ret) == 0 {
+		return defaultTranscodeSkipCodecs
+	}
+
+	return ret
 }
 
 func (i *Config) GetTranscodeInputArgs() []string {

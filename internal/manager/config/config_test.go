@@ -47,3 +47,15 @@ func TestConfig_ImageLightboxScrollToChangeImage(t *testing.T) {
 	i.SetInterface(ImageLightboxScrollToChangeImage, nil)
 	assert.True(t, i.GetImageLightboxOptions().ScrollToChangeImage, "clearing the setting restores the default")
 }
+
+func TestConfig_GetTranscodeSkipCodecs(t *testing.T) {
+	i := InitializeEmpty()
+
+	assert.Equal(t, []string{"h264", "h265", "hevc"}, i.GetTranscodeSkipCodecs())
+
+	i.SetInterface(TranscodeSkipCodecs, []string{" HEVC ", "", "av1"})
+	assert.Equal(t, []string{"hevc", "av1"}, i.GetTranscodeSkipCodecs())
+
+	i.SetInterface(TranscodeSkipCodecs, []string{" "})
+	assert.Equal(t, []string{"h264", "h265", "hevc"}, i.GetTranscodeSkipCodecs())
+}
