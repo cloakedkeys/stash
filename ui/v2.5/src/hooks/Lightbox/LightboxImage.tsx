@@ -10,7 +10,12 @@ import useResizeObserver from "@react-hook/resize-observer";
 import * as GQL from "src/core/generated-graphql";
 import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
 import { useDebounce } from "src/hooks/debounce";
-import { IDimension, mediaDimensions, panBounds } from "./lightboxSizing";
+import {
+  IDimension,
+  IMediaDimensions,
+  mediaDimensions,
+  panBounds,
+} from "./lightboxSizing";
 import { createMouseGesture } from "./mouseGesture";
 
 const ZOOM_STEP = 1.1;
@@ -224,9 +229,10 @@ export const LightboxImage: React.FC<IProps> = ({
   const [moving, setMoving] = useState(false);
   const [positionX, setPositionX] = useState(0);
   const [positionY, setPositionY] = useState(0);
-  const [loaded, setLoaded] = useState<IDimension>();
+  const [loaded, setLoaded] = useState<IMediaDimensions>();
+  const [blockedVideo, setBlockedVideo] = useState<string>();
   const { width: imageWidth, height: imageHeight } = mediaDimensions(
-    { width, height },
+    { src, width, height },
     loaded
   );
   // live container size (follows window resize / orientation change)
@@ -310,9 +316,18 @@ export const LightboxImage: React.FC<IProps> = ({
     if (!isVideo) return;
     const video = container.current?.querySelector("video");
     if (!video) return;
-    if (current) video.play().catch(() => {});
-    else video.pause();
-  }, [container, current, isVideo]);
+    if (!current) {
+      video.pause();
+      return;
+    }
+    let cancelled = false;
+    video.play().catch(() => {
+      if (!cancelled) setBlockedVideo(src);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [container, current, isVideo, src]);
 
   function onMediaLoad(
     event: React.SyntheticEvent<HTMLImageElement | HTMLVideoElement>
@@ -320,8 +335,8 @@ export const LightboxImage: React.FC<IProps> = ({
     const media = event.currentTarget;
     setLoaded(
       media instanceof HTMLImageElement
-        ? { width: media.naturalWidth, height: media.naturalHeight }
-        : { width: media.videoWidth, height: media.videoHeight }
+        ? { src, width: media.naturalWidth, height: media.naturalHeight }
+        : { src, width: media.videoWidth, height: media.videoHeight }
     );
   }
 
@@ -368,39 +383,38 @@ export const LightboxImage: React.FC<IProps> = ({
     const boxResized = boxWidth !== oldBoxW || boxHeight !== oldBoxH;
     prevBox.current = { w: boxWidth, h: boxHeight };
 
-    // refit to the box and reset to the initial centered position
-    const resetToInitial = () => {
-      setDefaultZoom(newZoom);
-      const [nx, ny] = calculateInitialPosition(newZoom);
-      setPositionX(nx);
-      setPositionY(ny);
+    const refit =
+      key !== viewKey.current || (boxResized && Math.abs(zoom - 1) < 0.05);
+    if (refit) {
+      viewKey.current = key;
       scrollAttempts.current = alignBottom
         ? scrollAttemptsBeforeChange
         : -scrollAttemptsBeforeChange;
-    };
-
-    if (key !== viewKey.current) {
-      // genuinely new image / display option
-      viewKey.current = key;
-      resetToInitial();
-    } else if (boxResized && Math.abs(zoom - 1) < 0.05) {
-      resetToInitial();
-    } else {
-      // A wheel zoom can leave the old pan outside the new bounds. Pinch
-      // and double-tap can also move the focal point past an edge. Clamp
-      // before paint, using the new fit scale when returning to 1x.
-      const baseline = zoom === 1 ? newZoom : defaultZoom;
-      if (baseline !== defaultZoom) setDefaultZoom(baseline);
-      const applied = baseline * zoom;
-      const [minX, maxX] = minMaxX(applied);
-      const [minY, maxY] = minMaxY(applied);
-      const x = Math.min(Math.max(positionX, minX), maxX);
-      const y = Math.min(Math.max(positionY, minY), maxY);
-      if (x !== positionX) setPositionX(x);
-      if (y !== positionY) setPositionY(y);
     }
+
+    // Reset against this render's fit scale, even when returning to 1x
+    // after resizing a zoomed image. The previous baseline is stale then.
+    const baseline = refit || zoom === 1 ? newZoom : defaultZoom;
+    if (baseline !== defaultZoom) setDefaultZoom(baseline);
+    const applied = baseline * zoom;
+    if (refit || resetPosition !== resetPositionRef.current) {
+      resetPositionRef.current = resetPosition;
+      const [x, y] = calculateInitialPosition(applied);
+      setPositionX(x);
+      setPositionY(y);
+      return;
+    }
+
+    // Wheel zoom, pinch and double-tap can all move the focal point past an edge.
+    const [minX, maxX] = minMaxX(applied);
+    const [minY, maxY] = minMaxY(applied);
+    const x = Math.min(Math.max(positionX, minX), maxX);
+    const y = Math.min(Math.max(positionY, minY), maxY);
+    if (x !== positionX) setPositionX(x);
+    if (y !== positionY) setPositionY(y);
   }, [
     ready,
+    resetPosition,
     src,
     imageWidth,
     imageHeight,
@@ -418,16 +432,6 @@ export const LightboxImage: React.FC<IProps> = ({
     minMaxY,
     scrollAttemptsBeforeChange,
   ]);
-
-  useLayoutEffect(() => {
-    if (resetPosition !== resetPositionRef.current) {
-      resetPositionRef.current = resetPosition;
-
-      const [x, y] = calculateInitialPosition(zoom * defaultZoom);
-      setPositionX(x);
-      setPositionY(y);
-    }
-  }, [zoom, defaultZoom, resetPosition, calculateInitialPosition]);
 
   function getScrollMode(ev: React.WheelEvent) {
     if (ev.shiftKey) {
@@ -910,6 +914,9 @@ export const LightboxImage: React.FC<IProps> = ({
   }
 
   const ImageView = isVideo ? "video" : "img";
+  // Let the user start playback if the browser defers metadata or blocks autoplay.
+  const waitingForVideo =
+    isVideo && (!imageWidth || !imageHeight || blockedVideo === src);
 
   return (
     <div
@@ -925,26 +932,31 @@ export const LightboxImage: React.FC<IProps> = ({
         <div
           className={`${CLASSNAME_IMAGE}-wrapper`}
           style={{
-            transform: `translate(${positionX}px, ${positionY}px) scale(${
-              defaultZoom * zoom
-            })`,
-            visibility: ready ? undefined : "hidden",
+            transform: ready
+              ? `translate(${positionX}px, ${positionY}px) scale(${
+                  defaultZoom * zoom
+                })`
+              : undefined,
+            visibility: ready || waitingForVideo ? undefined : "hidden",
           }}
         >
           {/* XXbiome-ignore jsx-a11y/no-noninteractive-element-interactions */}
           <ImageView
             loop={isVideo}
             src={src}
-            width={imageWidth}
-            height={imageHeight}
+            preload={isVideo ? "metadata" : undefined}
+            controls={waitingForVideo}
+            width={imageWidth || undefined}
+            height={imageHeight || undefined}
             alt=""
             draggable={false}
             style={{ touchAction: "none" }}
             onLoad={isVideo ? undefined : onMediaLoad}
             onLoadedMetadata={isVideo ? onMediaLoad : undefined}
+            onPlaying={isVideo ? () => setBlockedVideo(undefined) : undefined}
             onWheel={current ? (e) => onImageScroll(e) : undefined}
-            onMouseDown={onImageMouseDown}
-            onTouchStart={onTouchStart}
+            onMouseDown={waitingForVideo ? undefined : onImageMouseDown}
+            onTouchStart={waitingForVideo ? undefined : onTouchStart}
             onTouchMove={onTouchMove}
             onTouchEnd={onTouchEnd}
             onTouchCancel={onTouchEnd}

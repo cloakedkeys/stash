@@ -20,17 +20,40 @@ describe("lightbox image sizing", () => {
   });
 
   it("measures the loaded media when metadata has the wrong orientation or is missing", () => {
-    const decoded = { width: 1200, height: 800 };
-    expect(mediaDimensions({ width: 4000, height: 6000 }, decoded)).toEqual(
-      decoded
-    );
-    expect(mediaDimensions({ width: 0, height: 0 }, decoded)).toEqual(decoded);
+    const decoded = { src: "photo", width: 1200, height: 800 };
+    expect(
+      mediaDimensions({ src: "photo", width: 4000, height: 6000 }, decoded)
+    ).toEqual(decoded);
+    expect(
+      mediaDimensions({ src: "photo", width: 0, height: 0 }, decoded)
+    ).toEqual(decoded);
   });
 
   it("preserves the original size for a downsampled image with the expected aspect ratio", () => {
-    const original = { width: 8000, height: 6000 };
-    expect(mediaDimensions(original, { width: 400, height: 300 })).toEqual(
-      original
+    const original = { src: "photo", width: 8000, height: 6000 };
+    expect(
+      mediaDimensions(original, { src: "photo", width: 400, height: 300 })
+    ).toEqual(original);
+  });
+
+  it("ignores dimensions loaded for the previous slide when the source changes", () => {
+    const next = { src: "next", width: 4000, height: 6000 };
+    expect(
+      mediaDimensions(next, { src: "previous", width: 1600, height: 900 })
+    ).toEqual(next);
+  });
+
+  it("can load video metadata and show playback controls without stored dimensions", () => {
+    const view = readFileSync(
+      new URL("./LightboxImage.tsx", import.meta.url),
+      "utf8"
+    );
+    expect(view).toContain('preload={isVideo ? "metadata" : undefined}');
+    expect(view).toContain("width={imageWidth || undefined}");
+    expect(view).toContain("height={imageHeight || undefined}");
+    expect(view).toContain("controls={waitingForVideo}");
+    expect(view).toContain(
+      'visibility: ready || waitingForVideo ? undefined : "hidden"'
     );
   });
 

@@ -23,14 +23,17 @@ const handlers = new Set([
   "onImageScroll",
 ]);
 const snippets = [];
-let layout;
+const layoutEffects = [];
 function visit(node) {
   if (
     ts.isCallExpression(node) &&
     node.expression.getText(ast) === "useLayoutEffect" &&
-    node.arguments[0].getText(ast).includes("viewKey.current")
+    /viewKey\.current|resetPositionRef\.current/.test(
+      node.arguments[0].getText(ast)
+    )
   ) {
-    layout = node.arguments[0].getText(ast);
+    const callback = node.arguments[0].getText(ast);
+    layoutEffects.push(ts.transpileModule(`(${callback})`, {}).outputText);
   }
   if (ts.isFunctionDeclaration(node) && handlers.has(node.name?.text)) {
     snippets.push(node.getText(ast));
@@ -195,7 +198,9 @@ test("infinite scrolling still waits for a new scroll group", () => {
   assert.equal(calls.left, 1);
 });
 
-test("zooming out from a panned corner keeps the image in the viewport", () => {
+function setupLayout(displayMode = "FIT_XY") {
+  // React doesn't expose state updates to other effects in the same render.
+  let nextZoom = 0.25;
   const { state } = setup({
     ready: true,
     src: "photo",
@@ -203,25 +208,44 @@ test("zooming out from a panned corner keeps the image in the viewport", () => {
     imageHeight: 2400,
     boxWidth: 800,
     boxHeight: 600,
-    displayMode: "FIT_XY",
+    displayMode,
+    resetPosition: false,
+    resetPositionRef: { current: false },
     scaleUp: false,
     alignBottom: false,
     defaultZoom: 0.25,
     viewKey: { current: "" },
     prevBox: { current: { w: 0, h: 0 } },
-    calculateDefaultZoom: () => 0.25,
-    calculateInitialPosition: () => [0, 0],
+    calculateDefaultZoom: () => state.boxWidth / state.imageWidth,
+    calculateInitialPosition: (scale) => [
+      0,
+      displayMode === "FIT_X" ? state.minMaxY(scale)[1] : 0,
+    ],
     setDefaultZoom: (v) => {
-      state.defaultZoom = v;
+      nextZoom = v;
     },
     setPositionX: (v) => {
       state.positionX = v;
     },
-    minMaxX: (scale) => [400 - 1600 * scale, 1600 * scale - 400],
-    minMaxY: (scale) => [300 - 1200 * scale, 1200 * scale - 300],
+    minMaxX: (scale) => bounds(state.imageWidth, state.boxWidth, scale),
+    minMaxY: (scale) => bounds(state.imageHeight, state.boxHeight, scale),
   });
-  const update = vm.runInContext(`(${layout})`, state);
+
+  function bounds(length, viewport, scale) {
+    const limit = (length * scale - viewport) / 2;
+    return limit > 0 ? [-limit, limit] : [0, 0];
+  }
+  const effects = layoutEffects.map((effect) => vm.runInContext(effect, state));
+  function update() {
+    for (const effect of effects) effect();
+    state.defaultZoom = nextZoom;
+  }
   update();
+  return { state, update };
+}
+
+test("zooming out from a panned corner keeps the image in the viewport", () => {
+  const { state, update } = setupLayout();
   state.zoom = 4;
   state.positionX = 1200;
   state.positionY = -900;
@@ -232,6 +256,30 @@ test("zooming out from a panned corner keeps the image in the viewport", () => {
   update();
   assert.deepEqual([state.positionX, state.positionY], [400, -300]);
   state.zoom = 1;
+  update();
+  assert.deepEqual([state.positionX, state.positionY], [0, 0]);
+});
+
+test("resetting fit-width after a zoomed resize aligns to the new top edge", () => {
+  const { state, update } = setupLayout("FIT_X");
+  state.zoom = 3;
+  state.boxWidth = 1600;
+  update();
+  assert.equal(state.defaultZoom, 0.25);
+
+  state.zoom = 1;
+  state.resetPosition = true;
+  update();
+  update();
+  assert.equal(state.defaultZoom, 0.5);
+  assert.equal(state.positionY, 300);
+});
+
+test("zooming below the fit size recenters both axes", () => {
+  const { state, update } = setupLayout();
+  state.positionX = 45;
+  state.positionY = -30;
+  state.zoom = 0.5;
   update();
   assert.deepEqual([state.positionX, state.positionY], [0, 0]);
 });

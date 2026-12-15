@@ -3,11 +3,18 @@ export interface IDimension {
   height: number;
 }
 
+export interface IMediaDimensions extends IDimension {
+  src: string;
+}
+
 // Chrome can decode a large image at a lower resolution. Keep its original
 // layout size if the aspect ratio matches (allow one pixel of rounding),
 // but trust the browser for missing or differently oriented metadata.
-export function mediaDimensions(file: IDimension, loaded?: IDimension) {
-  if (!loaded?.width || !loaded.height) return file;
+export function mediaDimensions(
+  file: IMediaDimensions,
+  loaded?: IMediaDimensions
+) {
+  if (loaded?.src !== file.src || !loaded.width || !loaded.height) return file;
   if (!file.width || !file.height) return loaded;
   const difference = Math.abs(
     file.width * loaded.height - file.height * loaded.width
