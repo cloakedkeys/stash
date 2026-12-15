@@ -180,16 +180,18 @@ func TestAppVersionStampWaitsBriefly(t *testing.T) {
 	go func() { opened <- db.Open(ctx, dsn) }()
 
 	var openErr error
+	timedOut := false
 	select {
 	case openErr = <-opened:
 	case <-time.After(database.AppVersionStampTimeout + 10*time.Second):
+		timedOut = true
 	}
 	elapsed := time.Since(started)
 	// let a hung open finish, so the test doesn't leave it behind
 	require.NoError(t, lock.Rollback())
-	if elapsed >= database.AppVersionStampTimeout+10*time.Second {
-		<-opened
-		t.Fatalf("opening waited more than %v for the locked row", elapsed)
+	if timedOut {
+		openErr = <-opened
+		t.Fatalf("opening waited more than %v for the locked row: %v", elapsed, openErr)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
