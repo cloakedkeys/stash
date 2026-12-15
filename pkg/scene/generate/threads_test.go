@@ -21,6 +21,12 @@ import (
 // The test executable stands in for ffmpeg so these tests inspect the complete command.
 func init() {
 	if path := os.Getenv("STASH_TEST_GENERATION_ARGS"); path != "" {
+		// Encoder discovery prints capabilities without generating a file.
+		if len(os.Args) == 3 && os.Args[1] == "-hide_banner" && os.Args[2] == "-encoders" {
+			fmt.Println(" V....D libx264 H.264")
+			os.Exit(0)
+		}
+
 		b, err := json.Marshal(os.Args[1:])
 		if err != nil {
 			os.Exit(1)

@@ -233,7 +233,8 @@ func NewEncoder(ffmpegPath string) *FFMpeg {
 		logger.Warnf("FFMpeg version not detected %v", err)
 	}
 
-	out, err := stashExec.Command(ffmpegPath, "-hide_banner", "-encoders").Output()
+	cmd := stashExec.Command(ffmpegPath, "-hide_banner", "-encoders")
+	out, err := stashExec.Output(cmd)
 	if err != nil {
 		// leave encoders nil so SupportsEncoder allows everything, as before detection existed
 		logger.Warnf("FFMpeg encoders not detected %v", err)
