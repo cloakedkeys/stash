@@ -1121,11 +1121,13 @@ div.dropdown-menu {
 
   .navbar-collapse {
     justify-content: space-between;
-    max-height: calc(100vh - 4rem);
 
-    @include media-breakpoint-down(xs) {
-      @media (orientation: landscape) {
-        overflow-y: scroll;
+    @include media-breakpoint-down(lg) {
+      max-height: calc(100vh - 4rem);
+      max-height: calc(100dvh - 4rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+
+      &:not(.collapsing) {
+        overflow-y: auto;
       }
     }
 
