@@ -20,7 +20,7 @@ type fixedFingerprintGetter struct{}
 func (fixedFingerprintGetter) GetScenesFingerprints(_ context.Context, ids []int) ([]models.Fingerprints, error) {
 	ret := make([]models.Fingerprints, len(ids))
 	for i := range ids {
-		ret[i] = models.Fingerprints{{Type: models.FingerprintTypeMD5, Fingerprint: "abc123"}}
+		ret[i] = models.Fingerprints{{Type: models.FingerprintTypeOshash, Fingerprint: "abc123"}}
 	}
 	return ret, nil
 }
