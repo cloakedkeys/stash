@@ -193,23 +193,14 @@ func TestImporterFindExistingID(t *testing.T) {
 		PerPage: &pp,
 	}
 
-	performerFilter := func(name string) *models.PerformerFilterType {
-		return &models.PerformerFilterType{
-			Name: &models.StringCriterionInput{
-				Value:    name,
-				Modifier: models.CriterionModifierEquals,
-			},
-		}
-	}
-
 	errFindByNames := errors.New("FindByNames error")
-	db.Performer.On("Query", testCtx, performerFilter(performerName), findFilter).Return(nil, 0, nil).Once()
-	db.Performer.On("Query", testCtx, performerFilter(existingPerformerName), findFilter).Return([]*models.Performer{
+	db.Performer.On("Query", testCtx, nameFilter(performerName), findFilter).Return(nil, 0, nil).Once()
+	db.Performer.On("Query", testCtx, nameFilter(existingPerformerName), findFilter).Return([]*models.Performer{
 		{
 			ID: existingPerformerID,
 		},
 	}, 1, nil).Once()
-	db.Performer.On("Query", testCtx, performerFilter(performerNameErr), findFilter).Return(nil, 0, errFindByNames).Once()
+	db.Performer.On("Query", testCtx, nameFilter(performerNameErr), findFilter).Return(nil, 0, errFindByNames).Once()
 
 	id, err := i.FindExistingID(testCtx)
 	assert.Nil(t, id)

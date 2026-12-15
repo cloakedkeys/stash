@@ -174,20 +174,7 @@ func (i *Importer) Name() string {
 }
 
 func (i *Importer) FindExistingID(ctx context.Context) (*int, error) {
-	// use disambiguation as well
-	performerFilter := models.PerformerFilterType{
-		Name: &models.StringCriterionInput{
-			Value:    i.Input.Name,
-			Modifier: models.CriterionModifierEquals,
-		},
-	}
-
-	if i.Input.Disambiguation != "" {
-		performerFilter.Disambiguation = &models.StringCriterionInput{
-			Value:    i.Input.Disambiguation,
-			Modifier: models.CriterionModifierEquals,
-		}
-	}
+	performerFilter := identityFilter(i.Input.Name, i.Input.Disambiguation)
 
 	pp := 1
 	findFilter := models.FindFilterType{
