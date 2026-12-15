@@ -569,7 +569,6 @@ input[type="range"].blue-slider {
     @include media-breakpoint-down(lg) {
       top: calc($navbar-height + env(safe-area-inset-top));
     }
-
     @include media-breakpoint-down(xs) {
       @media (orientation: portrait) {
         top: env(safe-area-inset-top);
