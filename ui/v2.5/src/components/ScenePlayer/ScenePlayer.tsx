@@ -6,10 +6,11 @@ import React, {
   useRef,
   useState,
 } from "react";
-import videojs, { VideoJsPlayer, VideoJsPlayerOptions } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
+// VHS can't play Stash's WebM DASH segments, so DASH still goes through dash.js
 import "videojs-contrib-dash";
 import "videojs-mobile-ui";
-import "videojs-seek-buttons";
 import { UAParser } from "ua-parser-js";
 import "./live";
 import "./PlaylistButtons";
@@ -84,7 +85,7 @@ function loadCastSdk() {
   document.head.appendChild(script);
 }
 
-function handleHotkeys(player: VideoJsPlayer, event: videojs.KeyboardEvent) {
+function handleHotkeys(player: VideoJsPlayer, event: globalThis.KeyboardEvent) {
   function seekStep(step: number) {
     const time = player.currentTime() + step;
     const duration = player.duration();
@@ -424,7 +425,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
 
     // Initialize VideoJS player
     useEffect(() => {
-      const options: VideoJsPlayerOptions & { chromecast: object } = {
+      const options = {
         id: VIDEO_PLAYER_ID,
         controls: true,
         controlBar: {
@@ -438,6 +439,10 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
           // them to float either side of the progress bar instead, where
           // remaining-time/divider aren't needed
           remainingTimeDisplay: false,
+          skipButtons: {
+            forward: 10,
+            backward: 10,
+          },
         },
         html5: {
           preloadTextTracks: false,
@@ -478,7 +483,10 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
           },
         },
         userActions: {
-          hotkeys: function (this: VideoJsPlayer, event) {
+          hotkeys: function (
+            this: VideoJsPlayer,
+            event: globalThis.KeyboardEvent
+          ) {
             handleHotkeys(this, event);
           },
         },
@@ -500,10 +508,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
           bigButtons: {
             showAbLoop: uiConfig?.showAbLoopControls ?? false,
           },
-          seekButtons: {
-            forward: 10,
-            back: 10,
-          },
+          // Stash's playlist next/previous buttons, not v8's controlBar.skipButtons
           skipButtons: {},
           trackActivity: {},
           vrMenu: {},
@@ -819,7 +824,11 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       interactiveClient.pause();
 
       const isSafari = UAParser().browser.name?.includes("Safari");
-      const isLandscape = file.height && file.width && file.width > file.height;
+      const isLandscape = !!(
+        file.height &&
+        file.width &&
+        file.width > file.height
+      );
       const mobileUiOptions = {
         fullscreen: {
           enterOnRotate: true,

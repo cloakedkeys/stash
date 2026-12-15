@@ -1,4 +1,7 @@
-import videojs, { VideoJsPlayer } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
+import type Plugin from "video.js/dist/types/plugin";
+import type Button from "video.js/dist/types/button";
 import type { AbLoopPluginApi } from "./util";
 
 function getAbLoopApi(player: VideoJsPlayer) {
@@ -20,9 +23,11 @@ interface AbLoopToggleOptions {
 // than reusing the vendor's own button element, since that element's text
 // gets overwritten wholesale (element.textContent = ...) on every change,
 // which would wipe out any icon markup injected into it.
-class AbLoopToggleButton extends videojs.getComponent("Button") {
-  constructor(player: VideoJsPlayer, options?: videojs.ComponentOptions) {
-    super(player, options);
+class AbLoopToggleButton extends (videojs.getComponent(
+  "Button"
+) as typeof Button) {
+  constructor(player: VideoJsPlayer) {
+    super(player);
     this.controlText(this.localize("Toggle AB loop"));
 
     const refresh = () => {
@@ -38,7 +43,7 @@ class AbLoopToggleButton extends videojs.getComponent("Button") {
     return `vjs-ab-loop-toggle ${super.buildCSSClass()}`;
   }
 
-  handleClick(event: videojs.EventTarget.Event) {
+  handleClick(event: Event) {
     // Prevent the click from bubbling up and affecting the video player
     event.stopPropagation();
 
@@ -51,12 +56,14 @@ class AbLoopToggleButton extends videojs.getComponent("Button") {
   }
 }
 
-class AbLoopTogglePlugin extends videojs.getPlugin("plugin") {
+class AbLoopTogglePlugin extends (videojs.getPlugin(
+  "plugin"
+) as typeof Plugin) {
   private button: AbLoopToggleButton;
   private added = false;
 
   constructor(player: VideoJsPlayer, options?: AbLoopToggleOptions) {
-    super(player, options);
+    super(player);
 
     this.button = new AbLoopToggleButton(player);
 
@@ -81,12 +88,9 @@ class AbLoopTogglePlugin extends videojs.getPlugin("plugin") {
 videojs.registerComponent("AbLoopToggleButton", AbLoopToggleButton);
 videojs.registerPlugin("abLoopToggle", AbLoopTogglePlugin);
 
-declare module "video.js" {
-  interface VideoJsPlayer {
+declare module "video.js/dist/types/player" {
+  export default interface Player {
     abLoopToggle: () => AbLoopTogglePlugin;
-  }
-  interface VideoJsPlayerPluginOptions {
-    abLoopToggle?: AbLoopToggleOptions;
   }
 }
 

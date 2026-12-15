@@ -1,13 +1,17 @@
-import videojs, { VideoJsPlayer } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
+import type Plugin from "video.js/dist/types/plugin";
+import type BigPlayButtonType from "video.js/dist/types/big-play-button";
+import type Button from "video.js/dist/types/button";
 import type { AbLoopOptions, AbLoopPluginApi } from "./util";
 
 // prettier-ignore
 const BigPlayButton = videojs.getComponent(
   "BigPlayButton"
-) as unknown as typeof videojs.BigPlayButton;
+) as typeof BigPlayButtonType;
 
 class BigPlayPauseButton extends BigPlayButton {
-  handleClick(event: videojs.EventTarget.Event) {
+  handleClick(event: KeyboardEvent | MouseEvent | TouchEvent) {
     if (this.player().paused()) {
       super.handleClick(event);
     } else {
@@ -24,15 +28,15 @@ function getAbLoopApi(player: VideoJsPlayer) {
   return player.abLoopPlugin as unknown as AbLoopPluginApi | undefined;
 }
 
-interface AbBoundButtonOptions extends videojs.ComponentOptions {
+type AbBoundButtonOptions = ConstructorParameters<typeof Button>[1] & {
   bound: "start" | "end";
-}
+};
 
 // Sets the AB-loop start/end point to the current playback position. Lives
 // in the floating button group (mobile only, see styles.scss) as the
 // touch-friendly counterpart to the Start/End buttons the videojs-abloop
 // plugin itself renders in the control bar on desktop.
-class AbBoundButton extends videojs.getComponent("Button") {
+class AbBoundButton extends (videojs.getComponent("Button") as typeof Button) {
   private bound: "start" | "end";
 
   constructor(player: VideoJsPlayer, options: AbBoundButtonOptions) {
@@ -69,7 +73,7 @@ class AbBoundButton extends videojs.getComponent("Button") {
     return `vjs-ab-${bound}-button ${super.buildCSSClass()}`;
   }
 
-  handleClick(event: videojs.EventTarget.Event) {
+  handleClick(event: Event) {
     // Prevent the click from bubbling up and affecting the video player
     event.stopPropagation();
 
@@ -86,29 +90,24 @@ class AbBoundButton extends videojs.getComponent("Button") {
   }
 }
 
-interface BigButtonGroupOptions extends videojs.ComponentOptions {
+interface BigButtonGroupOptions {
   showAbLoop?: boolean;
 }
 
 class BigButtonGroup extends videojs.getComponent("Component") {
   constructor(player: VideoJsPlayer, options?: BigButtonGroupOptions) {
-    super(player, options);
+    super(player);
 
     if (options?.showAbLoop) {
       this.addChild("AbBoundButton", { bound: "start" });
     }
 
-    this.addChild("seekButton", {
-      direction: "back",
-      seconds: 10,
-    });
-
+    // The skip buttons read their seconds from playerOptions, which only
+    // children declared through `children` receive automatically.
+    const skipOptions = { playerOptions: player.options_ };
+    this.addChild("SkipBackward", skipOptions);
     this.addChild("BigPlayPauseButton");
-
-    this.addChild("seekButton", {
-      direction: "forward",
-      seconds: 10,
-    });
+    this.addChild("SkipForward", skipOptions);
 
     if (options?.showAbLoop) {
       this.addChild("AbBoundButton", { bound: "end" });
@@ -126,9 +125,9 @@ interface BigButtonsOptions {
   showAbLoop?: boolean;
 }
 
-class BigButtonsPlugin extends videojs.getPlugin("plugin") {
+class BigButtonsPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
   constructor(player: VideoJsPlayer, options?: BigButtonsOptions) {
-    super(player, options);
+    super(player);
 
     player.ready(() => {
       player.addChild("BigButtonGroup", {
@@ -144,12 +143,9 @@ videojs.registerComponent("BigPlayPauseButton", BigPlayPauseButton);
 videojs.registerComponent("AbBoundButton", AbBoundButton);
 videojs.registerPlugin("bigButtons", BigButtonsPlugin);
 
-declare module "video.js" {
-  interface VideoJsPlayer {
+declare module "video.js/dist/types/player" {
+  export default interface Player {
     bigButtons: () => BigButtonsPlugin;
-  }
-  interface VideoJsPlayerPluginOptions {
-    bigButtons?: BigButtonsOptions;
   }
 }
 

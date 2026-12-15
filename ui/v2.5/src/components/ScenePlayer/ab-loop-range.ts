@@ -1,4 +1,6 @@
-import videojs, { VideoJsPlayer } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
+import type Plugin from "video.js/dist/types/plugin";
 import type { AbLoopPluginApi } from "./util";
 
 function getAbLoopApi(player: VideoJsPlayer) {
@@ -23,13 +25,13 @@ interface AbLoopRangeOptions {
 // space - no need to separately compensate for the holder's 15px side
 // margins the way markers.ts has to when positioning from the outer
 // container instead.
-class AbLoopRangePlugin extends videojs.getPlugin("plugin") {
+class AbLoopRangePlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
   private rangeEl?: HTMLDivElement;
   private startMarkerEl?: HTMLDivElement;
   private endMarkerEl?: HTMLDivElement;
 
   constructor(player: VideoJsPlayer, options?: AbLoopRangeOptions) {
-    super(player, options);
+    super(player);
     if (!options?.enabled) return;
 
     player.on("ready", () => {
@@ -123,12 +125,9 @@ class AbLoopRangePlugin extends videojs.getPlugin("plugin") {
 // Register the plugin with video.js.
 videojs.registerPlugin("abLoopRange", AbLoopRangePlugin);
 
-declare module "video.js" {
-  interface VideoJsPlayer {
+declare module "video.js/dist/types/player" {
+  export default interface Player {
     abLoopRange: () => AbLoopRangePlugin;
-  }
-  interface VideoJsPlayerPluginOptions {
-    abLoopRange?: AbLoopRangeOptions;
   }
 }
 

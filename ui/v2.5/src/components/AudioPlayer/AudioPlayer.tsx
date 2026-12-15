@@ -6,9 +6,9 @@ import React, {
   useRef,
   useState,
 } from "react";
-import videojs, { VideoJsPlayer, VideoJsPlayerOptions } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
 import "videojs-mobile-ui";
-import "videojs-seek-buttons";
 import cx from "classnames";
 
 // shared video.js plugins - registered globally on import
@@ -36,7 +36,7 @@ export const AUDIO_PLAYER_ID = "AudioJsPlayer";
 // The original file is played directly where the browser supports its format,
 // falling back to a live mp3 transcode. There are no HLS/DASH variants or
 // generated previews, so the player is a plain video.js instance.
-function handleHotkeys(player: VideoJsPlayer, event: videojs.KeyboardEvent) {
+function handleHotkeys(player: VideoJsPlayer, event: globalThis.KeyboardEvent) {
   function seekStep(step: number) {
     const time = player.currentTime() + step;
     const duration = player.duration();
@@ -216,7 +216,7 @@ export const AudioPlayer: React.FC<IAudioPlayerProps> = PatchComponent(
 
     // Initialize VideoJS player
     useEffect(() => {
-      const options: VideoJsPlayerOptions = {
+      const options = {
         id: AUDIO_PLAYER_ID,
         controls: true,
         controlBar: {
@@ -226,6 +226,10 @@ export const AudioPlayer: React.FC<IAudioPlayerProps> = PatchComponent(
             inline: false,
           },
           chaptersButton: false,
+          skipButtons: {
+            forward: 10,
+            backward: 10,
+          },
         },
         nativeControlsForTouch: false,
         playbackRates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
@@ -233,17 +237,16 @@ export const AudioPlayer: React.FC<IAudioPlayerProps> = PatchComponent(
         preload: "none",
         playsinline: true,
         userActions: {
-          hotkeys: function (this: VideoJsPlayer, event) {
+          hotkeys: function (
+            this: VideoJsPlayer,
+            event: globalThis.KeyboardEvent
+          ) {
             handleHotkeys(this, event);
           },
         },
         plugins: {
           persistVolume: {},
           bigButtons: {},
-          seekButtons: {
-            forward: 10,
-            back: 10,
-          },
           trackActivity: {},
           mediaSession: {},
           wakeSentinel: {},

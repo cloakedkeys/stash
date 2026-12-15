@@ -1,9 +1,12 @@
-import videojs, { VideoJsPlayer } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
+import type Tech from "video.js/dist/types/tech/tech";
+import type { ISource } from "./source-selector";
 import ChromecastSessionManager from "@silvermine/videojs-chromecast/src/js/chromecast/ChromecastSessionManager";
 
 interface ITechOptions {
   playerId: string;
-  source?: videojs.Tech.SourceObject;
+  source?: ISource;
 }
 
 type PlayerWithManager = VideoJsPlayer & {
@@ -26,12 +29,12 @@ export function registerStashChromecastTech() {
     }
 
     // Video.js only calls setSource on a tech that defines it itself, and sets the source through src otherwise, which this tech ignores.
-    setSource(source: videojs.Tech.SourceObject) {
+    setSource(source: ISource) {
       super.setSource(source);
     }
 
     // With a cast in progress Video.js picks this tech before the player has a source, and sets one once the tech is ready.
-    _playSource(source: videojs.Tech.SourceObject | undefined, time: number) {
+    _playSource(source: ISource | undefined, time: number) {
       if (source) {
         super._playSource(source, time);
       } else {
@@ -59,5 +62,8 @@ export function registerStashChromecastTech() {
     }
   }
 
-  videojs.registerTech("chromecast", StashChromecastTech);
+  videojs.registerTech(
+    "chromecast",
+    StashChromecastTech as unknown as typeof Tech
+  );
 }
