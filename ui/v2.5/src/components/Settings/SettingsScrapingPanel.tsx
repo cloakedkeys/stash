@@ -12,7 +12,11 @@ import {
   useScraperURLConflicts,
 } from "src/core/StashService";
 import * as GQL from "src/core/generated-graphql";
-import { ConflictBadge, findConflict } from "./ScraperURLConflicts";
+import {
+  ConflictBadge,
+  findConflicts,
+  ScraperURLConflict,
+} from "./ScraperURLConflicts";
 import { scraperSiteLink } from "./scraperSiteLink";
 import { useToast } from "src/hooks/Toast";
 import { CollapseButton } from "../Shared/CollapseButton";
@@ -111,29 +115,20 @@ const ScrapeTypeList: React.FC<{
   );
 };
 
-type ScraperURLConflict =
-  GQL.ScraperUrlConflictsQuery["scraperURLConflicts"][number];
-
 interface IURLList {
   scraperId: string;
   urls: string[];
-  conflicts: ScraperURLConflict[];
-  scraperNames: Map<string, string>;
+  conflicts?: ScraperURLConflict[];
 }
 
-const URLList: React.FC<IURLList> = ({
-  scraperId,
-  urls,
-  conflicts,
-  scraperNames,
-}) => {
+const URLList: React.FC<IURLList> = ({ scraperId, urls, conflicts }) => {
   const items = useMemo(() => {
     const ret = urls
       .slice()
       .sort()
       .map((u) => {
         const site = scraperSiteLink(u);
-        const conflict = findConflict(conflicts, scraperId, u);
+        const urlConflicts = findConflicts(conflicts, scraperId, u);
 
         return (
           <li key={u}>
@@ -142,21 +137,13 @@ const URLList: React.FC<IURLList> = ({
             ) : (
               site.text
             )}
-            {conflict && (
-              <ConflictBadge
-                conflict={conflict}
-                mineName={scraperNames.get(scraperId) ?? scraperId}
-                otherName={
-                  scraperNames.get(conflict.otherID) ?? conflict.otherID
-                }
-              />
-            )}
+            {urlConflicts && <ConflictBadge conflicts={urlConflicts} />}
           </li>
         );
       });
 
     return ret;
-  }, [urls, conflicts, scraperId, scraperNames]);
+  }, [urls, conflicts, scraperId]);
 
   return <ul>{items}</ul>;
 };
@@ -167,17 +154,8 @@ const ScraperTableRow: React.FC<{
   entityType: string;
   supportedScrapes: ScrapeType[];
   urls: string[];
-  conflicts: ScraperURLConflict[];
-  scraperNames: Map<string, string>;
-}> = ({
-  id,
-  name,
-  entityType,
-  supportedScrapes,
-  urls,
-  conflicts,
-  scraperNames,
-}) => {
+  conflicts?: ScraperURLConflict[];
+}> = ({ id, name, entityType, supportedScrapes, urls, conflicts }) => {
   return (
     <tr>
       <td>{name}</td>
@@ -185,12 +163,7 @@ const ScraperTableRow: React.FC<{
         <ScrapeTypeList types={supportedScrapes} entityType={entityType} />
       </td>
       <td>
-        <URLList
-          scraperId={id}
-          urls={urls}
-          conflicts={conflicts}
-          scraperNames={scraperNames}
-        />
+        <URLList scraperId={id} urls={urls} conflicts={conflicts} />
       </td>
     </tr>
   );
@@ -226,30 +199,6 @@ const ScrapersSection: React.FC = () => {
   const { data: storyScrapers, loading: loadingStories } =
     useListStoryScrapers();
   const { data: conflictsData } = useScraperURLConflicts();
-
-  const scraperNames = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const list of [
-      performerScrapers?.listScrapers,
-      sceneScrapers?.listScrapers,
-      galleryScrapers?.listScrapers,
-      imageScrapers?.listScrapers,
-      groupScrapers?.listScrapers,
-      storyScrapers?.listScrapers,
-    ]) {
-      list?.forEach((s) => {
-        m.set(s.id, s.name);
-      });
-    }
-    return m;
-  }, [
-    performerScrapers,
-    sceneScrapers,
-    galleryScrapers,
-    imageScrapers,
-    groupScrapers,
-    storyScrapers,
-  ]);
 
   const conflictsByType = useMemo(() => {
     const conflicts = conflictsData?.scraperURLConflicts ?? [];
@@ -355,7 +304,6 @@ const ScrapersSection: React.FC = () => {
                 supportedScrapes={scraper.scene?.supported_scrapes ?? []}
                 urls={scraper.scene?.urls ?? []}
                 conflicts={conflictsByType.scenes}
-                scraperNames={scraperNames}
               />
             ))}
           </ScraperTable>
@@ -375,7 +323,6 @@ const ScrapersSection: React.FC = () => {
                 supportedScrapes={scraper.gallery?.supported_scrapes ?? []}
                 urls={scraper.gallery?.urls ?? []}
                 conflicts={conflictsByType.galleries}
-                scraperNames={scraperNames}
               />
             ))}
           </ScraperTable>
@@ -395,7 +342,6 @@ const ScrapersSection: React.FC = () => {
                 supportedScrapes={scraper.image?.supported_scrapes ?? []}
                 urls={scraper.image?.urls ?? []}
                 conflicts={conflictsByType.images}
-                scraperNames={scraperNames}
               />
             ))}
           </ScraperTable>
@@ -415,7 +361,6 @@ const ScrapersSection: React.FC = () => {
                 supportedScrapes={scraper.performer?.supported_scrapes ?? []}
                 urls={scraper.performer?.urls ?? []}
                 conflicts={conflictsByType.performers}
-                scraperNames={scraperNames}
               />
             ))}
           </ScraperTable>
@@ -435,7 +380,6 @@ const ScrapersSection: React.FC = () => {
                 supportedScrapes={scraper.group?.supported_scrapes ?? []}
                 urls={scraper.group?.urls ?? []}
                 conflicts={conflictsByType.groups}
-                scraperNames={scraperNames}
               />
             ))}
           </ScraperTable>
@@ -455,7 +399,6 @@ const ScrapersSection: React.FC = () => {
                 supportedScrapes={scraper.story?.supported_scrapes ?? []}
                 urls={scraper.story?.urls ?? []}
                 conflicts={conflictsByType.stories}
-                scraperNames={scraperNames}
               />
             ))}
           </ScraperTable>

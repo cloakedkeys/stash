@@ -601,7 +601,7 @@
       "supported_urls": "URLs",
       "url_conflict": {
         "confirm_uninstall": "Are you sure you want to uninstall {name}?{hasSiblings, select, 1 { This will also remove: {siblings}} other {}}",
-        "description": "These installed scrapers claim the same web addresses, so Stash can't tell which one to use when scraping by address. Usually one replaces the other: uninstall the older one.",
+        "description": "These installed scrapers claim the same web addresses, so Stash can't tell which one to use when scraping by address. Check which scrapers you still use before uninstalling a package.",
         "heading": "Conflicting URL patterns",
         "no_package": "Could not determine which package provides this scraper: it must be removed manually.",
         "older": "(older)",
