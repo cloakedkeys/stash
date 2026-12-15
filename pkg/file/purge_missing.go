@@ -19,7 +19,7 @@ type MissingPurger struct {
 }
 
 type purgeMissingJob struct {
-	*MissingPurger
+	purger
 
 	progress *job.Progress
 	options  PurgeMissingOptions
@@ -39,9 +39,9 @@ type PurgeMissingOptions struct {
 // PurgeMissing starts the purge missing process.
 func (s *MissingPurger) PurgeMissing(ctx context.Context, options PurgeMissingOptions, progress *job.Progress) {
 	j := &purgeMissingJob{
-		MissingPurger: s,
-		progress:      progress,
-		options:       options,
+		purger:   purger{Repository: s.Repository, PurgeHandlers: s.PurgeHandlers, TrashPath: s.TrashPath},
+		progress: progress,
+		options:  options,
 	}
 
 	if err := j.execute(ctx); err != nil {
@@ -79,7 +79,7 @@ func (j *purgeMissingJob) execute(ctx context.Context) error {
 	progress.AddTotal(fileCount + folderCount)
 	progress.Definite()
 
-	if err := j.purgeMissingFiles(ctx, progress); err != nil {
+	if err := j.purgeMissingFiles(ctx); err != nil {
 		return err
 	}
 
@@ -90,175 +90,69 @@ func (j *purgeMissingJob) execute(ctx context.Context) error {
 	return nil
 }
 
-// purgeEntry is a file or folder to be purged.
-type purgeEntry struct {
-	id   int
-	path string
-}
-
-const purgeBatchSize = 1000
-
-// findMissingFiles returns all files to purge. The full list is collected before anything is deleted,
-// so that a file that fails to delete is not returned again, which would never finish.
-func (j *purgeMissingJob) findMissingFiles(ctx context.Context) ([]purgeEntry, error) {
-	var ret []purgeEntry
+func (j *purgeMissingJob) purgeMissingFiles(ctx context.Context) error {
 	r := j.Repository
-	if err := r.WithReadTxn(ctx, func(ctx context.Context) error {
-		for offset := 0; ; offset += purgeBatchSize {
+	return forEachBatch(ctx, r, func(ctx context.Context, offset int) ([]models.File, error) {
+		files, err := r.File.FindMissingInPaths(ctx, j.options.Paths, j.options.MissingSinceBefore, purgeBatchSize, offset)
+		if err != nil {
+			return nil, fmt.Errorf("error querying for files: %w", err)
+		}
+		return files, nil
+	}, func(files []models.File) (int, error) {
+		failed := 0
+		for _, f := range files {
 			if job.IsCancelled(ctx) {
-				return nil
+				return 0, nil
 			}
-
-			files, err := r.File.FindMissingInPaths(ctx, j.options.Paths, j.options.MissingSinceBefore, purgeBatchSize, offset)
-			if err != nil {
-				return fmt.Errorf("error querying for files: %w", err)
+			if !j.purge("file", f.Base().Path, func() bool { return j.deleteFile(ctx, f.Base().ID, f.Base().Path) }) {
+				failed++
 			}
-
-			for _, f := range files {
-				ret = append(ret, purgeEntry{id: int(f.Base().ID), path: f.Base().Path})
-			}
-
-			if len(files) != purgeBatchSize {
-				return nil
-			}
+			j.progress.Increment()
 		}
-	}); err != nil {
-		return nil, err
-	}
-
-	return ret, nil
-}
-
-// findMissingFolders returns all folders to purge. See findMissingFiles.
-func (j *purgeMissingJob) findMissingFolders(ctx context.Context) ([]purgeEntry, error) {
-	var ret []purgeEntry
-	r := j.Repository
-	if err := r.WithReadTxn(ctx, func(ctx context.Context) error {
-		for offset := 0; ; offset += purgeBatchSize {
-			if job.IsCancelled(ctx) {
-				return nil
-			}
-
-			folders, err := r.Folder.FindMissingInPaths(ctx, j.options.Paths, j.options.MissingSinceBefore, purgeBatchSize, offset)
-			if err != nil {
-				return fmt.Errorf("error querying for folders: %w", err)
-			}
-
-			for _, f := range folders {
-				ret = append(ret, purgeEntry{id: int(f.ID), path: f.Path})
-			}
-
-			if len(folders) != purgeBatchSize {
-				return nil
-			}
-		}
-	}); err != nil {
-		return nil, err
-	}
-
-	return ret, nil
-}
-
-func (j *purgeMissingJob) purgeMissingFiles(ctx context.Context, progress *job.Progress) error {
-	files, err := j.findMissingFiles(ctx)
-	if err != nil {
-		return err
-	}
-
-	for _, f := range files {
-		if job.IsCancelled(ctx) {
-			return nil
-		}
-
-		if j.options.DryRun {
-			logger.Infof("Would delete file %q from database", f.path)
-		} else {
-			logger.Infof("Deleting file %q from database", f.path)
-			j.deleteFile(ctx, models.FileID(f.id), f.path)
-		}
-		progress.Increment()
-	}
-
-	return nil
+		return j.nextOffset(failed), nil
+	})
 }
 
 func (j *purgeMissingJob) purgeMissingFolders(ctx context.Context) error {
-	progress := j.progress
-
-	folders, err := j.findMissingFolders(ctx)
-	if err != nil {
-		return err
-	}
-
-	for _, f := range folders {
-		if job.IsCancelled(ctx) {
-			return nil
-		}
-
-		if j.options.DryRun {
-			logger.Infof("Would delete folder %q from database", f.path)
-		} else {
-			logger.Infof("Deleting folder %q from database", f.path)
-			j.deleteFolder(ctx, models.FolderID(f.id), f.path)
-		}
-		progress.Increment()
-	}
-
-	return nil
-}
-
-func (j *purgeMissingJob) deleteFile(ctx context.Context, fileID models.FileID, fn string) {
-	// delete associated objects
-	fileDeleter := NewDeleterWithTrash(j.TrashPath)
 	r := j.Repository
-	if err := r.WithTxn(ctx, func(ctx context.Context) error {
-		fileDeleter.RegisterHooks(ctx)
-
-		if err := j.fireHandlers(ctx, fileDeleter, fileID); err != nil {
-			return err
+	return forEachBatch(ctx, r, func(ctx context.Context, offset int) ([]*models.Folder, error) {
+		folders, err := r.Folder.FindMissingInPaths(ctx, j.options.Paths, j.options.MissingSinceBefore, purgeBatchSize, offset)
+		if err != nil {
+			return nil, fmt.Errorf("error querying for folders: %w", err)
 		}
-
-		return r.File.Destroy(ctx, fileID)
-	}); err != nil {
-		logger.Errorf("Error deleting file %q from database: %s", fn, err.Error())
-		return
-	}
+		return folders, nil
+	}, func(folders []*models.Folder) (int, error) {
+		failed := 0
+		for _, f := range folders {
+			if job.IsCancelled(ctx) {
+				return 0, nil
+			}
+			if !j.purge("folder", f.Path, func() bool { return j.deleteFolder(ctx, f.ID, f.Path) }) {
+				failed++
+			}
+			j.progress.Increment()
+		}
+		return j.nextOffset(failed), nil
+	})
 }
 
-func (j *purgeMissingJob) deleteFolder(ctx context.Context, folderID models.FolderID, fn string) {
-	// delete associated objects
-	fileDeleter := NewDeleterWithTrash(j.TrashPath)
-	r := j.Repository
-	if err := r.WithTxn(ctx, func(ctx context.Context) error {
-		fileDeleter.RegisterHooks(ctx)
-
-		if err := j.fireFolderHandlers(ctx, fileDeleter, folderID); err != nil {
-			return err
-		}
-
-		return r.Folder.Destroy(ctx, folderID)
-	}); err != nil {
-		logger.Errorf("Error deleting folder %q from database: %s", fn, err.Error())
-		return
+// purge logs and runs del, or only logs in dry run. Returns false if the delete failed.
+func (j *purgeMissingJob) purge(kind, path string, del func() bool) bool {
+	if j.options.DryRun {
+		logger.Infof("Would delete %s %q from database", kind, path)
+		return true
 	}
+
+	logger.Infof("Deleting %s %q from database", kind, path)
+	return del()
 }
 
-func (j *purgeMissingJob) fireHandlers(ctx context.Context, fileDeleter *Deleter, fileID models.FileID) error {
-	for _, h := range j.PurgeHandlers {
-		if err := h.HandleFile(ctx, fileDeleter, fileID); err != nil {
-			return err
-		}
+// nextOffset returns how far to advance after a full batch.
+func (j *purgeMissingJob) nextOffset(failed int) int {
+	if j.options.DryRun {
+		// nothing is deleted, so page through the results
+		return purgeBatchSize
 	}
-
-	return nil
-}
-
-func (j *purgeMissingJob) fireFolderHandlers(ctx context.Context, fileDeleter *Deleter, folderID models.FolderID) error {
-	for _, h := range j.PurgeHandlers {
-		if err := h.HandleFolder(ctx, fileDeleter, folderID); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	// deleted rows drop out of the results; skip past rows that failed to delete
+	return failed
 }
