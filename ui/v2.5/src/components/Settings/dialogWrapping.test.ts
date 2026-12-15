@@ -26,4 +26,7 @@ it("stacks the two scraper choices on a phone", () => {
   expect(styles).toMatch(
     /\.scraper-conflict-sides \{[^}]*media-breakpoint-down\(xs\) \{[^}]*flex-direction: column;/
   );
+  expect(styles).toMatch(
+    /\.scraper-conflict-side \{[^}]*media-breakpoint-down\(xs\) \{[^}]*flex: auto;/
+  );
 });
