@@ -565,8 +565,15 @@ input[type="range"].blue-slider {
     top: 0;
     z-index: 3;
 
-    @media (min-width: 575px) and (max-width: 1199px) {
-      top: 3rem;
+    // On desktop this panel scrolls independently of the page.
+    @include media-breakpoint-down(lg) {
+      top: calc($navbar-height + env(safe-area-inset-top));
+    }
+
+    @include media-breakpoint-down(xs) {
+      @media (orientation: portrait) {
+        top: env(safe-area-inset-top);
+      }
     }
   }
 
