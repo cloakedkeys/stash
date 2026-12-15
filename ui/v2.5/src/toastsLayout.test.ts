@@ -28,3 +28,15 @@ it("keeps the desktop slide-out offset off narrow screens", () => {
   );
   expect(rules).toContain("transform: translateX(-100vw);");
 });
+
+it("keeps Bootstrap row gutters off the toast container", () => {
+  const toast = readFileSync(
+    new URL("./hooks/Toast.tsx", import.meta.url),
+    "utf8"
+  );
+  const classes = toast.match(
+    /className=\{cx\("([^"]*\btoast-container\b[^"]*)"/
+  )?.[1];
+  expect(classes).toBeDefined();
+  expect(classes?.split(/\s+/)).not.toContain("row");
+});
