@@ -916,9 +916,9 @@ button.btn.favorite-button {
   }
 
   .sidebar {
-    bottom: 0;
+    bottom: env(safe-area-inset-bottom);
     left: 0;
-    margin-top: $navbar-height;
+    margin-top: calc($navbar-height + env(safe-area-inset-top));
     overflow-y: auto;
     padding-top: 0.5rem;
     position: fixed;
@@ -961,8 +961,11 @@ button.btn.favorite-button {
     }
   }
   @include media-breakpoint-down(xs) {
-    .sidebar {
-      margin-top: 0;
+    @media (orientation: portrait) {
+      .sidebar {
+        bottom: calc($navbar-height + env(safe-area-inset-bottom));
+        margin-top: env(safe-area-inset-top);
+      }
     }
   }
 
@@ -997,11 +1000,13 @@ button.btn.favorite-button {
     margin-left: -15px;
     opacity: 0.5;
     position: sticky;
-    top: calc($navbar-height + 0.5rem);
+    top: calc($navbar-height + env(safe-area-inset-top) + 0.5rem);
     z-index: 10;
 
-    @include media-breakpoint-down(sm) {
-      top: 0.5rem;
+    @include media-breakpoint-down(xs) {
+      @media (orientation: portrait) {
+        top: calc(0.5rem + env(safe-area-inset-top));
+      }
     }
   }
 }
@@ -1058,21 +1063,17 @@ button.btn.favorite-button {
   border-top: 1px solid $secondary;
 }
 
-$sticky-header-height: calc(50px + 3.3rem);
-
-// special case for sidebar in details view
-.detail-body .sidebar-toggle-button-container .sidebar-toggle-button {
-  top: calc($sticky-header-height + 0.5rem);
-
-  @include media-breakpoint-down(sm) {
-    top: 0.5rem;
+// Detail pages only show a sticky header above 576px.
+@media (width > 576px) {
+  .detail-body .sidebar-toggle-button-container .sidebar-toggle-button {
+    top: calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top) + 0.5rem);
   }
 }
 
 .detail-body {
   .sidebar-pane {
     position: sticky;
-    top: calc($sticky-detail-header-height + $navbar-height);
+    top: calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top));
 
     // Being sticky keeps the dim layer of an open panel (above) beneath the
     // page header (z-index 11) and the compact one (10), which stayed bright
@@ -1088,14 +1089,17 @@ $sticky-header-height: calc(50px + 3.3rem);
     // required for sticky to work
     align-self: flex-start;
 
+    bottom: auto;
+
     // take a further 15px padding to match the detail body
     margin-top: -15px;
-    max-height: calc(100vh - $sticky-header-height - 15px);
+    max-height: calc(100vh - $sticky-detail-header-height - $navbar-height - 15px);
+    max-height: calc(100dvh - $sticky-detail-header-height - $navbar-height - 15px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
     padding-left: 0;
     position: sticky;
 
-    top: calc($sticky-detail-header-height + $navbar-height);
+    top: calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top));
 
     .sidebar-toolbar {
       padding-top: 15px;
@@ -1103,7 +1107,8 @@ $sticky-header-height: calc(50px + 3.3rem);
   }
 
   .sidebar-pane:not(.hide-sidebar) .sidebar {
-    height: calc(100vh - $sticky-header-height - 15px);
+    // Let the active max-height account for the visible headers and safe areas.
+    height: 100vh;
   }
 
   .sidebar-pane.hide-sidebar .sidebar {
@@ -1124,16 +1129,25 @@ $sticky-header-height: calc(50px + 3.3rem);
       transition: none;
     }
   }
-  @include media-breakpoint-down(xs) {
-    .sidebar-pane {
-      top: 0;
+
+  @media (max-width: 576px) {
+    .sidebar-pane,
+    .sidebar {
+      top: calc($navbar-height + env(safe-area-inset-top));
     }
 
     .sidebar {
-      // flex: 100% 0 0;
-      height: calc(100vh - $navbar-height);
       max-height: calc(100vh - $navbar-height);
-      top: 0;
+      max-height: calc(100dvh - $navbar-height - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+  }
+
+  @include media-breakpoint-down(xs) {
+    @media (orientation: portrait) {
+      .sidebar-pane,
+      .sidebar {
+        top: env(safe-area-inset-top);
+      }
     }
   }
   @include media-breakpoint-up(md) {
