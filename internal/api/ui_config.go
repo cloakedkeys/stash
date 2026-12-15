@@ -12,6 +12,12 @@ import (
 // getUIConfig returns the UI configuration of the current user.
 // Users without their own UI configuration use the configuration in the config file.
 func (r *Resolver) getUIConfig(ctx context.Context) (map[string]interface{}, error) {
+	// Setup runs before the database opens. Without a user ID there are
+	// no per-user settings to look up, even on an existing installation.
+	if _, ok := models.UserIDFromContext(ctx); !ok {
+		return config.GetInstance().GetUIConfiguration(), nil
+	}
+
 	var ret map[string]interface{}
 	if err := r.withReadTxn(ctx, func(ctx context.Context) error {
 		var err error
