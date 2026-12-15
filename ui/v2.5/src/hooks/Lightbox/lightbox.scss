@@ -15,7 +15,7 @@
     align-items: center;
     display: flex;
     flex-shrink: 0;
-    height: calc(4rem + env(safe-area-inset-top));
+    min-height: calc(4rem + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
       env(safe-area-inset-left);
 
@@ -46,13 +46,20 @@
       flex: 1;
       flex-direction: column;
       margin-right: auto;
+      min-width: 0;
       text-align: center;
+
+      > span,
+      > b {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
     }
 
     &-options {
       display: flex;
       flex-direction: column;
-      margin-left: 100px;
       text-align: left;
 
       &-icon {
@@ -68,6 +75,24 @@
       display: flex;
       flex: 1;
       justify-content: flex-end;
+    }
+
+    // With slideshow and zoom active, the actions may need their own row.
+    @include media-breakpoint-down(xs) {
+      flex-wrap: wrap;
+
+      &-left-spacer {
+        flex: none;
+      }
+
+      &-indicator {
+        flex-basis: 6rem;
+      }
+
+      &-right {
+        flex-basis: auto;
+        flex-wrap: wrap;
+      }
     }
 
     .fa-icon {
