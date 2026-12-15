@@ -344,10 +344,25 @@ button.collapse-button {
     }
   }
 
+  // The heart is a tap target even when a card has never been hovered.
+  @media (hover: none), (pointer: coarse) {
+    .thumbnail-section button.btn.favorite-button.not-favorite {
+      opacity: 0.75;
+    }
+  }
+
   &:hover .card-check,
   &:hover .card-drag-handle {
     opacity: 0.75;
     transition: opacity 0.5s;
+  }
+
+  .card-check:focus-visible,
+  .thumbnail-section button.btn.favorite-button:focus-visible {
+    opacity: 1;
+    outline: 2px solid $text-color;
+    outline-offset: 2px;
+    transition: none;
   }
 }
 
