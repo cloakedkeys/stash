@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/stashapp/stash/internal/manager"
@@ -104,9 +105,28 @@ func getLoginLocale(lang string) ([]byte, error) {
 	return data, nil
 }
 
+// sanitizeReturnURL returns raw if it is a safe relative same-origin path
+// (starts with "/" and not "//" or "/\", has no scheme or host, and contains
+// no control characters). Otherwise it returns "".
+func sanitizeReturnURL(raw string) string {
+	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, `/\`) {
+		return ""
+	}
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f {
+			return ""
+		}
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "" || u.Host != "" {
+		return ""
+	}
+	return raw
+}
+
 func handleLogin() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		returnURL := r.URL.Query().Get(returnURLParam)
+		returnURL := sanitizeReturnURL(r.URL.Query().Get(returnURLParam))
 
 		s := manager.GetInstance().UserService
 		loginRequired, err := s.LoginRequired(r.Context())

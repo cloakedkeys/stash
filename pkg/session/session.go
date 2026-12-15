@@ -84,6 +84,7 @@ func NewStore(c SessionConfig, a Authenticator, txnReader TxnReader) *Store {
 	}
 
 	ret.sessionStore.MaxAge(c.GetMaxSessionAge())
+	ret.sessionStore.Options.HttpOnly = true
 	ret.sessionStore.Options.SameSite = http.SameSiteLaxMode
 
 	return ret
