@@ -25,6 +25,7 @@ type GenerateMarkersTask struct {
 	VideoPreview bool
 	ImagePreview bool
 	Screenshot   bool
+	Codec        models.GeneratedVideoCodec
 
 	generator *generate.Generator
 }
@@ -104,7 +105,7 @@ func (t *GenerateMarkersTask) determineMarkerCodec(ctx context.Context, videoFil
 		return ffmpeg.VideoCodecLibX264, false
 	}
 	targetHeight := ffmpeg.ScaledShortSide(videoFile.Width, videoFile.Height, markerPreviewTargetWidth)
-	return t.generator.DetermineCodecAndHW(ctx, videoFile.Path, videoFile.Width, videoFile.Height, targetHeight)
+	return t.generator.DetermineGeneratedCodec(ctx, t.Codec, videoFile.Path, videoFile.Width, videoFile.Height, targetHeight)
 }
 
 func formatSeconds(seconds float64) string {
@@ -170,7 +171,12 @@ func (t *GenerateMarkersTask) generateMarker(videoFile *models.VideoFile, scene 
 	}
 
 	if t.VideoPreview {
-		if err := g.MarkerPreviewVideo(context.TODO(), videoFile.Path, videoFile.Width, videoFile.Height, sceneHash, seconds, sceneMarker.EndSeconds, instance.Config.GetPreviewAudio(), instance.Config.GetMaxMarkerPreviewDuration(), instance.Config.GetDefaultMarkerPreviewDuration(), codec, fullhw); err != nil {
+		if err := g.MarkerPreviewVideo(context.TODO(), videoFile.Path, videoFile.Width, videoFile.Height, sceneHash, seconds, sceneMarker.EndSeconds, generate.MarkerPreviewVideoOptions{
+			IncludeAudio:    instance.Config.GetPreviewAudio(),
+			MaxDuration:     instance.Config.GetMaxMarkerPreviewDuration(),
+			DefaultDuration: instance.Config.GetDefaultMarkerPreviewDuration(),
+			Codec:           t.Codec,
+		}, codec, fullhw); err != nil {
 			logger.Errorf("[generator] failed to generate marker video for scene (%d) marker (%d) at %s: %v", scene.ID, sceneMarker.ID, formatSeconds(float64(sceneMarker.Seconds)), err)
 			logErrorOutput(err)
 		}
