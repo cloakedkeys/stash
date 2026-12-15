@@ -1,5 +1,5 @@
 declare module "@silvermine/videojs-chromecast/src/js/chromecast/ChromecastSessionManager" {
-  import { VideoJsPlayer } from "video.js";
+  import type VideoJsPlayer from "video.js/dist/types/player";
 
   class ChromecastSessionManager {
     constructor(player: VideoJsPlayer);

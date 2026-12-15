@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
-import videojs, { type VideoJsPlayer } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
+import type Component from "video.js/dist/types/component";
 import SourceSelectorPlugin from "./source-selector";
 
 // Exercise the real Video.js selection rules without constructing a DOM player.
 const Display = videojs.getComponent("TextTrackDisplay");
 const MenuItem = videojs.getComponent("TextTrackMenuItem");
 const recordLanguage = (
-  MenuItem.prototype as videojs.Component & {
+  MenuItem.prototype as Component & {
     handleSelectedLanguageChange(): void;
   }
 ).handleSelectedLanguageChange;
 const preselectTrack = (
-  Display.prototype as videojs.Component & { preselectTrack(): void }
+  Display.prototype as Component & { preselectTrack(): void }
 ).preselectTrack;
 
 function setup() {
@@ -26,7 +28,11 @@ function setup() {
     getChild: () => ({
       preselectTrack: () => preselectTrack.call({ player_: player }),
     }),
-    addRemoteTextTrack: (options: videojs.TextTrackOptions) => {
+    addRemoteTextTrack: (options: {
+      kind?: string;
+      srclang?: string;
+      default?: boolean;
+    }) => {
       const track = {
         kind: options.kind,
         language: options.srclang,
@@ -62,11 +68,13 @@ function setup() {
       menu: { setSources: () => {} },
     }
   ) as SourceSelectorPlugin;
-  const add = (language: string, isDefault = false) =>
+  const add = (language: string, isDefault = false) => {
     selector.addTextTrack(
       { kind: "captions", srclang: language, default: isDefault },
       false
-    ).track;
+    );
+    return tracks[tracks.length - 1];
+  };
   const nextScene = () => selector.setSources([], undefined, undefined);
   const selectAtReadiness = () => preselectTrack.call({ player_: player });
   const finish = () => selector.selectTextTrack();
