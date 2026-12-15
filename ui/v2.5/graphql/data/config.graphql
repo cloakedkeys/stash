@@ -33,6 +33,7 @@ fragment ConfigGeneralData on ConfigGeneralResult {
   transcodeHardwareAcceleration
   generationHardwareAcceleration
   maxTranscodeSize
+  transcodeSkipCodecs
   maxStreamingTranscodeSize
   writeImageThumbnails
   createImageClipsFromVideos
