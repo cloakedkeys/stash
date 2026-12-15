@@ -38,8 +38,10 @@ export const Sidebar: React.FC<
     "ignore-sidebar-outside-click"
   );
 
+  // Keep the panel mounted for the slide animation. React 18 needs an
+  // empty string to emit the inert attribute while the panel is offscreen.
   return (
-    <div ref={ref} className="sidebar">
+    <div ref={ref} className="sidebar" {...(hide ? { inert: "" } : {})}>
       {children}
     </div>
   );
