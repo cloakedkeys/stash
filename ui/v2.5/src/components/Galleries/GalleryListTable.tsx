@@ -125,11 +125,11 @@ export const GalleryListTable: React.FC<IGalleryListTableProps> = (
   };
 
   const SceneCell = (gallery: GQL.SlimGalleryDataFragment) => (
-    <ul className="comma-list">
+    <ul className="comma-list overflowable">
       {gallery.scenes.map((galleryScene) => (
         <li key={galleryScene.id}>
           <Link to={`/scenes/${galleryScene.id}`}>
-            <span className="ellips-data">{objectTitle(galleryScene)}</span>
+            <span>{objectTitle(galleryScene)}</span>
           </Link>
         </li>
       ))}

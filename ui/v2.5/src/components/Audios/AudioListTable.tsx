@@ -130,7 +130,7 @@ export const AudioListTable: React.FC<IAudioListTableProps> = (
       {audio.groups.map((audioGroup) => (
         <li key={audioGroup.group.id}>
           <Link to={NavUtils.makeGroupAudiosUrl(audioGroup.group)}>
-            <span className="ellips-data">{audioGroup.group.name}</span>
+            <span>{audioGroup.group.name}</span>
           </Link>
         </li>
       ))}
