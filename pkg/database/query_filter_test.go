@@ -40,7 +40,7 @@ var filterModifiers = []models.CriterionModifier{
 // without end, so a nested filter is only filled once.
 func sampleValue(v reflect.Value, modifier models.CriterionModifier, fieldName string, inFilter bool) {
 	switch v.Kind() {
-	case reflect.Ptr:
+	case reflect.Pointer:
 		isFilter := strings.HasSuffix(v.Type().Elem().Name(), "FilterType")
 		if isFilter && inFilter {
 			return

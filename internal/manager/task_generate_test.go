@@ -48,7 +48,7 @@ func TestGenerateJobQueuesTaskPerOption(t *testing.T) {
 		{"interactive heatmaps", GenerateMetadataInput{InteractiveHeatmapsSpeeds: true}, totalsGenerate{interactiveHeatmapSpeeds: 1, tasks: 1}},
 		{"image thumbnails", GenerateMetadataInput{ImageThumbnails: true}, totalsGenerate{imageThumbnails: 1, tasks: 1}},
 		{"clip previews", GenerateMetadataInput{ClipPreviews: true}, totalsGenerate{clipPreviews: 1, tasks: 1}},
-		{"image phashes", GenerateMetadataInput{ImagePhashes: true}, totalsGenerate{imagePhashes: 1, tasks: 1}},
+		{"image phashes", GenerateMetadataInput{ImagePhashes: true}, totalsGenerate{imagePhashes: 2, tasks: 2}},
 	}
 
 	for _, tt := range tests {
