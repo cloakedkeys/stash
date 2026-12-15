@@ -175,6 +175,7 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 				}
 
 				if !isLocalIP(requestIP) && !matchIPWhitelist(cfg, requestIP) {
+					logger.Debug("Denying external access for an address outside the public whitelist")
 					httpError(w, r, "Access denied: Stash is not configured to allow access from external IPs", http.StatusForbidden)
 					return
 				}
