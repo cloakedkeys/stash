@@ -201,3 +201,15 @@ jsonScrapers:
 		t.Errorf("got %d groups, want 2", len(scene.Groups))
 	}
 }
+
+func TestJSONSceneSplitTagNames(t *testing.T) {
+	s := mappedScraper{Scene: &mappedSceneScraperConfig{
+		Tags: mappedConfig{"Name": {Selector: "tags", Split: "|"}},
+	}}
+	scene, err := s.scrapeScene(context.Background(), &jsonQuery{doc: `{"tags":"a||b|a"}`})
+	require.NoError(t, err)
+	require.NotNil(t, scene)
+	require.Len(t, scene.Tags, 2)
+	assert.Equal(t, "a", scene.Tags[0].Name)
+	assert.Equal(t, "b", scene.Tags[1].Name)
+}
