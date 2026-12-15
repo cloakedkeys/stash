@@ -54,9 +54,9 @@ fragment PerformerData on Performer {
 fragment PerformerListData on Performer {
   ...PerformerDetails
   o_counter(studio_scope: $studio_scope)
-  scene_count(studio_scope: $studio_scope)
+  scene_count(studio_scope: $studio_scope, filter: $scene_filter)
   audio_count(studio_scope: $studio_scope)
-  image_count(studio_scope: $studio_scope)
-  gallery_count(studio_scope: $studio_scope)
-  group_count(studio_scope: $studio_scope)
+  image_count(studio_scope: $studio_scope, filter: $image_filter)
+  gallery_count(studio_scope: $studio_scope, filter: $gallery_filter)
+  group_count(studio_scope: $studio_scope, filter: $group_filter)
 }

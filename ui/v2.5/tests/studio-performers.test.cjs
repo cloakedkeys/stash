@@ -92,7 +92,9 @@ test("performer queries pass the same studio scope to filtering and card counts"
     module.exports.useFindPerformers,
     module.exports.queryFindPerformers,
   ]) {
-    const { variables } = query(filter, scope);
+    const sceneFilter = { favorite: true };
+    const { variables } = query(filter, scope, { scene_filter: sceneFilter });
+    assert.equal(variables.scene_filter, sceneFilter);
     assert.equal(variables.studio_scope, scope);
     assert.equal(variables.performer_filter.studio_scope, scope);
     assert.equal(variables.performer_filter.scene_count.value, 1);
@@ -117,7 +119,13 @@ test("cached studio counts stay separate from other studios and global counts", 
   );
   const fields = counts.map(print).join(" ");
   const scopedQuery = gql(
-    `query Counts($studio_scope: StudioScopeInput) { findPerformer(id: "1") { id ${fields} } }`
+    `query Counts(
+      $studio_scope: StudioScopeInput
+      $scene_filter: SceneFilterType
+      $image_filter: ImageFilterType
+      $gallery_filter: GalleryFilterType
+      $group_filter: GroupFilterType
+    ) { findPerformer(id: "1") { id ${fields} } }`
   );
   const globalQuery = gql(
     `query { findPerformer(id: "1") { id scene_count audio_count image_count gallery_count group_count } }`
@@ -143,14 +151,17 @@ test("cached studio counts stay separate from other studios and global counts", 
   const first = { studio_scope: { id: "7", depth: 0 } };
   const second = { studio_scope: { id: "8", depth: 0 } };
   const children = { studio_scope: { id: "7", depth: -1 } };
+  const filtered = { ...first, scene_filter: { favorite: true } };
   write(scopedQuery, first, 1);
   write(scopedQuery, second, 2);
   write(scopedQuery, children, 3);
+  write(scopedQuery, filtered, 4);
   write(globalQuery, {}, 10);
   for (const [variables, expected] of [
     [first, 1],
     [second, 2],
     [children, 3],
+    [filtered, 4],
   ]) {
     assert.equal(
       cache.readQuery({ query: scopedQuery, variables }).findPerformer
@@ -162,4 +173,56 @@ test("cached studio counts stay separate from other studios and global counts", 
     cache.readQuery({ query: globalQuery }).findPerformer.scene_count,
     10
   );
+});
+
+test("Appears With counts require both performers in each media list", () => {
+  const source = fs.readFileSync(
+    path.join(__dirname, "../src/components/Performers/PerformerList.tsx"),
+    "utf8"
+  );
+  const helpers = source.slice(
+    source.indexOf("function criteriaToFilter"),
+    source.indexOf("interface IPerformerList {")
+  );
+  const compiled = ts.transpileModule(helpers, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  });
+  const FilterMode = {
+    Scenes: "scenes",
+    Images: "images",
+    Galleries: "galleries",
+    Groups: "groups",
+  };
+  const makeCountFilters = vm.runInNewContext(
+    compiled.outputText + "\nmakeCountFilters",
+    {
+      GQL: { FilterMode },
+      GroupPerformersCriterionOption: "groups",
+      PerformersCriterion: class {
+        constructor(option) {
+          this.option = option;
+          this.value = { items: [] };
+        }
+      },
+      ListFilterModel: class {
+        criteria = [];
+        makeFilter() {
+          return this.criteria;
+        }
+      },
+    }
+  );
+  const performer = { id: "7", label: "Current performer" };
+  const counts = makeCountFilters({ performer });
+  for (const type of ["scene", "image", "gallery", "group"]) {
+    const [criterion] = counts[type + "_filter"];
+    assert.deepEqual([...criterion.value.items], [performer]);
+    assert.equal(criterion.option, type === "group" ? "groups" : undefined);
+  }
+
+  const scenes = [{ studio: "8" }];
+  const combined = makeCountFilters({ performer, scenes });
+  assert.equal(combined.scene_filter[1], scenes[0]);
+  assert.equal(scenes.length, 1);
+  assert.equal(makeCountFilters({}), undefined);
 });
