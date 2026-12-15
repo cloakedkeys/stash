@@ -21,6 +21,7 @@ import { RatingCriterionOption } from "./criteria/rating";
 const defaultSortBy = "name";
 const sortByOptions = [
   "name",
+  "organized",
   "rating",
   "random",
   "scenes_duration",

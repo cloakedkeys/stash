@@ -104,7 +104,7 @@ type sceneUserDataRow struct {
 	ResumeTime   float64  `db:"resume_time"`
 	PlayDuration float64  `db:"play_duration"`
 	// Reserved by DF-6; scanned only until watch-later support is delivered.
-	WatchLaterAt NullTimestamp `db:"watch_later_at"`
+	WatchLaterAt NullTimestamp `db:"watch_later_at" goqu:"skipinsert,skipupdate"`
 }
 
 func (r sceneUserDataRow) apply(s *models.Scene) {

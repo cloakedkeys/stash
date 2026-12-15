@@ -15,9 +15,11 @@ func TestOrganizedRequiresAdmin(t *testing.T) {
 		`performerCreate(input:{name:"New",organized:true}) { id }`,
 		`performerUpdate(input:{id:"1",organized:false}) { id }`,
 		`bulkPerformerUpdate(input:{ids:["1","2"],organized:true}) { id }`,
+		`performerMerge(input:{source:["2"],destination:"1",values:{id:"1",organized:true}}) { id }`,
 		`tagCreate(input:{name:"New",organized:true}) { id }`,
 		`tagUpdate(input:{id:"1",organized:false}) { id }`,
 		`bulkTagUpdate(input:{ids:["1","2"],organized:true}) { id }`,
+		`tagsMerge(input:{source:["2"],destination:"1",values:{id:"1",organized:false}}) { id }`,
 	} {
 		for _, role := range []models.RoleEnum{models.RoleEnumRead, models.RoleEnumModify} {
 			t.Run(string(role)+"/"+mutation, func(t *testing.T) {

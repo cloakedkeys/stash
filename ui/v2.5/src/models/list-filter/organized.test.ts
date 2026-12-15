@@ -9,6 +9,15 @@ describe.each([
   FilterMode.Performers,
   FilterMode.Tags,
 ])("%s organized filter", (mode) => {
+  it("offers Organized as a sort and sends it to the API", () => {
+    expect(getFilterOptions(mode).sortByOptions).toContainEqual({
+      messageID: "organized",
+      value: "organized",
+    });
+    const filter = new ListFilterModel(mode).setSortBy("organized");
+    expect(filter.makeFindFilter().sort).toBe("organized");
+  });
+
   it("offers Organized and sends both yes and no to the API", () => {
     expect(
       getFilterOptions(mode).criterionOptions.some(

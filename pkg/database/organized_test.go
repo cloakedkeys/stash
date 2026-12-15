@@ -41,6 +41,22 @@ func TestPerformerOrganized(t *testing.T) {
 				assert.NotContains(t, ids, kept.ID)
 			}
 		}
+		filter := &models.PerformerFilterType{Name: &models.StringCriterionInput{
+			Value: t.Name(), Modifier: models.CriterionModifierIncludes,
+		}}
+		sortBy := "organized"
+		for _, direction := range []models.SortDirectionEnum{models.SortDirectionEnumAsc, models.SortDirectionEnumDesc} {
+			found, _, err := qb.Query(ctx, filter, &models.FindFilterType{
+				Sort: &sortBy, Direction: &direction,
+			})
+			require.NoError(t, err)
+			want := []int{other.ID, kept.ID}
+			if direction == models.SortDirectionEnumDesc {
+				want = []int{kept.ID, other.ID}
+			}
+			assert.Equal(t, want, performersToIDs(found))
+		}
+
 		// Bulk mutations apply the same partial to each selected object.
 		for _, value := range []bool{true, false} {
 			partial := models.PerformerPartial{Organized: models.NewOptionalBool(value)}
@@ -108,6 +124,22 @@ func TestTagOrganized(t *testing.T) {
 				assert.NotContains(t, ids, kept.ID)
 			}
 		}
+		filter := &models.TagFilterType{Name: &models.StringCriterionInput{
+			Value: t.Name(), Modifier: models.CriterionModifierIncludes,
+		}}
+		sortBy := "organized"
+		for _, direction := range []models.SortDirectionEnum{models.SortDirectionEnumAsc, models.SortDirectionEnumDesc} {
+			found, _, err := qb.Query(ctx, filter, &models.FindFilterType{
+				Sort: &sortBy, Direction: &direction,
+			})
+			require.NoError(t, err)
+			want := []int{other.ID, kept.ID}
+			if direction == models.SortDirectionEnumDesc {
+				want = []int{kept.ID, other.ID}
+			}
+			assert.Equal(t, want, tagsToIDs(found))
+		}
+
 		// Bulk mutations apply the same partial to each selected object.
 		for _, value := range []bool{true, false} {
 			partial := models.TagPartial{Organized: models.NewOptionalBool(value)}

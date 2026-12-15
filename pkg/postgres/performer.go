@@ -999,6 +999,7 @@ var performerSortOptions = sortOptions{
 	"latest_audio",
 	"measurements",
 	"name",
+	"organized",
 	"o_counter",
 	"penis_length",
 	"play_count",

@@ -883,6 +883,7 @@ var tagSortOptions = sortOptions{
 	"rating",
 	"studios_count",
 	"name",
+	"organized",
 	"performers_count",
 	"random",
 	"scene_markers_count",
