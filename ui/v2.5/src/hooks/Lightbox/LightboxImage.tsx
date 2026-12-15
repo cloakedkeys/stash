@@ -10,6 +10,7 @@ import useResizeObserver from "@react-hook/resize-observer";
 import * as GQL from "src/core/generated-graphql";
 import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
 import { useDebounce } from "src/hooks/debounce";
+import { IDimension, mediaDimensions, panBounds } from "./lightboxSizing";
 import { createMouseGesture } from "./mouseGesture";
 
 const ZOOM_STEP = 1.1;
@@ -120,11 +121,6 @@ function calculateDefaultZoom(
   return newZoom;
 }
 
-interface IDimension {
-  width: number;
-  height: number;
-}
-
 // Track the container's size live via ResizeObserver. The box dimensions feed
 // fit-zoom, centering, the pannable/axis decisions and the pan-edge bounds, so
 // they must follow window resizes and phone orientation changes - measuring once
@@ -228,12 +224,16 @@ export const LightboxImage: React.FC<IProps> = ({
   const [moving, setMoving] = useState(false);
   const [positionX, setPositionX] = useState(0);
   const [positionY, setPositionY] = useState(0);
-  const [imageWidth, setImageWidth] = useState(width);
-  const [imageHeight, setImageHeight] = useState(height);
+  const [loaded, setLoaded] = useState<IDimension>();
+  const { width: imageWidth, height: imageHeight } = mediaDimensions(
+    { width, height },
+    loaded
+  );
   // live container size (follows window resize / orientation change)
   const [container, { width: boxWidth, height: boxHeight }] =
     useContainerDimensions<HTMLDivElement>();
-  const dimensionsProvided = width > 0 && height > 0;
+  const ready =
+    imageWidth > 0 && imageHeight > 0 && boxWidth > 0 && boxHeight > 0;
 
   const stopMouseGesture = useRef<() => void>();
 
@@ -307,132 +307,41 @@ export const LightboxImage: React.FC<IProps> = ({
   const scrollAttempts = useRef(0);
 
   useEffect(() => {
-    function toggleVideoPlay() {
-      if (container.current) {
-        const openVideo = container.current.getElementsByTagName("video");
-        if (openVideo.length > 0) {
-          const rect = openVideo[0].getBoundingClientRect();
-          if (Math.abs(rect.x) < document.body.clientWidth / 2) {
-            openVideo[0].play();
-          } else {
-            openVideo[0].pause();
-          }
-        }
-      }
-    }
+    if (!isVideo) return;
+    const video = container.current?.querySelector("video");
+    if (!video) return;
+    if (current) video.play().catch(() => {});
+    else video.pause();
+  }, [container, current, isVideo]);
 
-    setTimeout(() => {
-      toggleVideoPlay();
-    }, 250);
-  }, [container]);
-
-  useEffect(() => {
-    if (dimensionsProvided) {
-      return;
-    }
-    let mounted = true;
-    const img = new Image();
-    function onLoad() {
-      if (mounted) {
-        setImageWidth(img.width);
-        setImageHeight(img.height);
-      }
-    }
-
-    img.onload = onLoad;
-    img.src = src;
-
-    return () => {
-      mounted = false;
-    };
-  }, [src, dimensionsProvided]);
+  function onMediaLoad(
+    event: React.SyntheticEvent<HTMLImageElement | HTMLVideoElement>
+  ) {
+    const media = event.currentTarget;
+    setLoaded(
+      media instanceof HTMLImageElement
+        ? { width: media.naturalWidth, height: media.naturalHeight }
+        : { width: media.videoWidth, height: media.videoHeight }
+    );
+  }
 
   const minMaxY = useCallback(
-    (appliedZoom: number) => {
-      let minY: number, maxY: number;
-      const inBounds = appliedZoom * imageHeight <= boxHeight;
-
-      // NOTE: I don't even know how these work, but they do
-      if (!inBounds) {
-        if (imageHeight > boxHeight) {
-          minY =
-            (appliedZoom * imageHeight - imageHeight) / 2 -
-            appliedZoom * imageHeight +
-            boxHeight;
-          maxY = (appliedZoom * imageHeight - imageHeight) / 2;
-        } else {
-          minY = (boxHeight - appliedZoom * imageHeight) / 2;
-          maxY = (appliedZoom * imageHeight - boxHeight) / 2;
-        }
-      } else {
-        minY = Math.min((boxHeight - imageHeight) / 2, 0);
-        maxY = minY;
-      }
-
-      return [minY, maxY];
-    },
+    (appliedZoom: number) => panBounds(imageHeight, boxHeight, appliedZoom),
     [imageHeight, boxHeight]
   );
 
-  // Horizontal pan bounds - mirror of minMaxY (the transform scales about the
-  // wrapper centre and the image lays out flex-start when it overflows, so X is
-  // symmetric to Y). [minX, maxX] is the range of positionX that keeps the
-  // scaled image covering the viewport, i.e. you can't pan past an edge.
   const minMaxX = useCallback(
-    (appliedZoom: number) => {
-      let minX: number, maxX: number;
-      const inBounds = appliedZoom * imageWidth <= boxWidth;
-
-      if (!inBounds) {
-        if (imageWidth > boxWidth) {
-          minX =
-            (appliedZoom * imageWidth - imageWidth) / 2 -
-            appliedZoom * imageWidth +
-            boxWidth;
-          maxX = (appliedZoom * imageWidth - imageWidth) / 2;
-        } else {
-          minX = (boxWidth - appliedZoom * imageWidth) / 2;
-          maxX = (appliedZoom * imageWidth - boxWidth) / 2;
-        }
-      } else {
-        minX = Math.min((boxWidth - imageWidth) / 2, 0);
-        maxX = minX;
-      }
-
-      return [minX, maxX];
-    },
+    (appliedZoom: number) => panBounds(imageWidth, boxWidth, appliedZoom),
     [imageWidth, boxWidth]
   );
 
   const calculateInitialPosition = useCallback(
-    (appliedZoom: number) => {
-      // Center image from container's center
-      const newPositionX = Math.min((boxWidth - imageWidth) / 2, 0);
-      let newPositionY: number;
-
-      if (displayMode === GQL.ImageLightboxDisplayMode.FitXy) {
-        newPositionY = Math.min((boxHeight - imageHeight) / 2, 0);
-      } else {
-        // otherwise, align image with container
-        const [minY, maxY] = minMaxY(appliedZoom);
-        if (!alignBottom) {
-          newPositionY = maxY;
-        } else {
-          newPositionY = minY;
-        }
-      }
-
-      return [newPositionX, newPositionY];
+    (appliedZoom: number): [number, number] => {
+      if (displayMode === GQL.ImageLightboxDisplayMode.FitXy) return [0, 0];
+      const [minY, maxY] = minMaxY(appliedZoom);
+      return [0, alignBottom ? minY : maxY];
     },
-    [
-      displayMode,
-      boxWidth,
-      imageWidth,
-      boxHeight,
-      imageHeight,
-      alignBottom,
-      minMaxY,
-    ]
+    [displayMode, alignBottom, minMaxY]
   );
 
   // identity of the currently-positioned view; a change means a genuinely new
@@ -441,27 +350,19 @@ export const LightboxImage: React.FC<IProps> = ({
   // last observed box size, to tell a resize from an unrelated re-run.
   const prevBox = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
 
-  useEffect(() => {
-    // don't set anything until we have the dimensions
-    if (!imageWidth || !imageHeight || !boxWidth || !boxHeight) {
-      return;
-    }
+  useLayoutEffect(() => {
+    if (!ready) return;
 
-    const smallUnscaled =
-      !scaleUp && imageWidth < boxWidth && imageHeight < boxHeight;
-    // the fit baseline for the *current* box
-    const newZoom = smallUnscaled
-      ? 1
-      : calculateDefaultZoom(
-          imageWidth,
-          imageHeight,
-          boxWidth,
-          boxHeight,
-          displayMode,
-          scaleUp
-        );
+    const newZoom = calculateDefaultZoom(
+      imageWidth,
+      imageHeight,
+      boxWidth,
+      boxHeight,
+      displayMode,
+      scaleUp
+    );
 
-    const key = `${src}|${displayMode}|${scaleUp}|${alignBottom}`;
+    const key = `${src}|${imageWidth}x${imageHeight}|${displayMode}|${scaleUp}|${alignBottom}`;
     const oldBoxW = prevBox.current.w;
     const oldBoxH = prevBox.current.h;
     const boxResized = boxWidth !== oldBoxW || boxHeight !== oldBoxH;
@@ -470,14 +371,9 @@ export const LightboxImage: React.FC<IProps> = ({
     // refit to the box and reset to the initial centered position
     const resetToInitial = () => {
       setDefaultZoom(newZoom);
-      if (smallUnscaled) {
-        setPositionX(0);
-        setPositionY(0);
-      } else {
-        const [nx, ny] = calculateInitialPosition(newZoom * 1);
-        setPositionX(nx);
-        setPositionY(ny);
-      }
+      const [nx, ny] = calculateInitialPosition(newZoom);
+      setPositionX(nx);
+      setPositionY(ny);
       scrollAttempts.current = alignBottom
         ? scrollAttemptsBeforeChange
         : -scrollAttemptsBeforeChange;
@@ -492,25 +388,19 @@ export const LightboxImage: React.FC<IProps> = ({
         // viewing at fit: refit + recentre for the new orientation
         resetToInitial();
       } else {
-        // zoomed in: preserve the absolute scale (keep defaultZoom, so the image
-        // stays the same size and still overflows = pannable) and the focal
-        // point. `position` is a screen-space translation, so shifting it by half
-        // the box-size change keeps the content under the viewport centre fixed
-        // (scale/layout-independent); then clamp into the new bounds.
+        // CSS keeps the wrapper centered through rotation. Preserve the
+        // current scale and pan, clamping only if a new edge is exposed.
         const applied = defaultZoom * zoom;
-        const dx = (boxWidth - oldBoxW) / 2;
-        const dy = (boxHeight - oldBoxH) / 2;
         const [minX, maxX] = minMaxX(applied);
         const [minY, maxY] = minMaxY(applied);
-        setPositionX((px) => Math.min(Math.max(px + dx, minX), maxX));
-        setPositionY((py) => Math.min(Math.max(py + dy, minY), maxY));
+        setPositionX((px) => Math.min(Math.max(px, minX), maxX));
+        setPositionY((py) => Math.min(Math.max(py, minY), maxY));
       }
-    } else {
-      // unrelated re-run (e.g. a zoom change): keep the fit baseline in sync
-      // without touching position, so the pinch/zoom path is untouched
+    } else if (zoom === 1) {
       setDefaultZoom(newZoom);
     }
   }, [
+    ready,
     src,
     imageWidth,
     imageHeight,
@@ -527,7 +417,7 @@ export const LightboxImage: React.FC<IProps> = ({
     scrollAttemptsBeforeChange,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (resetPosition !== resetPositionRef.current) {
       resetPositionRef.current = resetPosition;
 
@@ -886,10 +776,8 @@ export const LightboxImage: React.FC<IProps> = ({
       if (box) {
         // anchor the zoom on the tap point (same focal math as pinch)
         const r = target / zoom;
-        const c0x =
-          box.left + (imageWidth > box.width ? imageWidth : box.width) / 2;
-        const c0y =
-          box.top + (imageHeight > box.height ? imageHeight : box.height) / 2;
+        const c0x = box.left + box.width / 2;
+        const c0y = box.top + box.height / 2;
         setPositionX((tapX - c0x) * (1 - r) + r * positionX);
         setPositionY((tapY - c0y) * (1 - r) + r * positionY);
       }
@@ -984,9 +872,7 @@ export const LightboxImage: React.FC<IProps> = ({
     if (!pinch.current) {
       // Snapshot once: the finger distance, the current zoom/pan, the focal
       // (the initial midpoint we anchor on), and the wrapper's untransformed
-      // centre. The image lays out at natural size, so it aligns flex-start
-      // when it overflows the box (the usual case) and is margin:auto-centred
-      // only when smaller.
+      // centre, which is also the centre of the container.
       const box = container.current?.getBoundingClientRect();
       pinch.current = {
         dist: dist || 1,
@@ -995,12 +881,8 @@ export const LightboxImage: React.FC<IProps> = ({
         posY: positionY,
         fx: midX,
         fy: midY,
-        c0x: box
-          ? box.left + (imageWidth > box.width ? imageWidth : box.width) / 2
-          : midX,
-        c0y: box
-          ? box.top + (imageHeight > box.height ? imageHeight : box.height) / 2
-          : midY,
+        c0x: box ? box.left + box.width / 2 : midX,
+        c0y: box ? box.top + box.height / 2 : midY,
       };
       return;
     }
@@ -1044,20 +926,20 @@ export const LightboxImage: React.FC<IProps> = ({
             transform: `translate(${positionX}px, ${positionY}px) scale(${
               defaultZoom * zoom
             })`,
+            visibility: ready ? undefined : "hidden",
           }}
         >
-          <source srcSet={src} media="(min-width: 800px)" />
           {/* XXbiome-ignore jsx-a11y/no-noninteractive-element-interactions */}
           <ImageView
             loop={isVideo}
             src={src}
-            // Chrome may decode a large JPEG at reduced intrinsic dimensions.
-            // Keep layout and the metadata-based pan/zoom geometry in agreement.
             width={imageWidth}
             height={imageHeight}
             alt=""
             draggable={false}
             style={{ touchAction: "none" }}
+            onLoad={isVideo ? undefined : onMediaLoad}
+            onLoadedMetadata={isVideo ? onMediaLoad : undefined}
             onWheel={current ? (e) => onImageScroll(e) : undefined}
             onMouseDown={onImageMouseDown}
             onTouchStart={onTouchStart}
