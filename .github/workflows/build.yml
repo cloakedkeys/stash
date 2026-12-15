@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  COMPILER_IMAGE: ghcr.io/stashapp/stash-compiler:14
+  COMPILER_IMAGE: ghcr.io/stashapp/stash-compiler:15
 
 jobs:
   # Says whether a pull request leaves the Go code alone: it only changes documentation and the
