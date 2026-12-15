@@ -9,7 +9,6 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/mattn/go-sqlite3"
-	"github.com/stashapp/stash/pkg/database"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
 )
@@ -23,6 +22,15 @@ const (
 	txnReleaseKey
 )
 
+// transactionReady is called with resetMu held. Startup reads the user
+// table before migration, and restore waits for any readers to finish.
+func (db *Database) transactionReady(writable bool) error {
+	if !writable && db.readDB != nil && db.writeDB != nil {
+		return nil
+	}
+	return db.ready()
+}
+
 // WithDatabase holds off reset until the caller releases the database context.
 func (db *Database) WithDatabase(ctx context.Context) (context.Context, func(), error) {
 	// An existing reader already holds the reset guard. Do not lock it again:
@@ -32,9 +40,9 @@ func (db *Database) WithDatabase(ctx context.Context) (context.Context, func(), 
 	}
 
 	db.resetMu.RLock()
-	if db.readDB == nil {
+	if err := db.transactionReady(false); err != nil {
 		db.resetMu.RUnlock()
-		return ctx, nil, database.ErrDatabaseNotInitialized
+		return ctx, nil, err
 	}
 
 	return context.WithValue(ctx, dbKey, db.readDB), sync.OnceFunc(db.resetMu.RUnlock), nil
@@ -60,15 +68,12 @@ func (db *Database) Begin(ctx context.Context, writable bool) (ret context.Conte
 		}
 	}()
 
-	if db.readDB == nil {
-		return nil, fmt.Errorf("database not ready: %w", database.ErrDatabaseNotInitialized)
+	if err := db.transactionReady(writable); err != nil {
+		return nil, fmt.Errorf("database not ready: %w", err)
 	}
 
 	dbtx := db.readDB
 	if writable {
-		if err := db.ready(); err != nil {
-			return nil, fmt.Errorf("database not ready: %w", err)
-		}
 		dbtx = db.writeDB
 	}
 
