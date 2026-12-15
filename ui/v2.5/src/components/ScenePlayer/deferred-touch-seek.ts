@@ -1,7 +1,14 @@
 import videojs from "video.js";
+import type Component from "video.js/dist/types/component";
+import type Player from "video.js/dist/types/player";
 import type SeekBarType from "video.js/dist/types/control-bar/progress-control/seek-bar";
 
 const SeekBar = videojs.getComponent("SeekBar") as typeof SeekBarType;
+
+// Registration expects Component options, and SeekBar adds its own.
+type ComponentOptions = ConstructorParameters<typeof Component>[1];
+type SeekBarOptions = ConstructorParameters<typeof SeekBar>[1];
+type Options = ComponentOptions & SeekBarOptions;
 
 // The stock SeekBar seeks live - it calls player.currentTime() (a real
 // seek) on every touchmove while dragging, the same code path used for
@@ -21,6 +28,10 @@ const SeekBar = videojs.getComponent("SeekBar") as typeof SeekBarType;
 // this path.
 class DeferredTouchSeekBar extends SeekBar {
   private pendingSeekPercent?: number;
+
+  constructor(player: Player, options: Options = {}) {
+    super(player, options);
+  }
 
   handleMouseMove(event: MouseEvent, mouseDown?: boolean) {
     if (event.type !== "touchstart" && event.type !== "touchmove") {

@@ -1,5 +1,6 @@
 import videojs from "video.js";
 import type VideoJsPlayer from "video.js/dist/types/player";
+import type Component from "video.js/dist/types/component";
 import type Plugin from "video.js/dist/types/plugin";
 import type BigPlayButtonType from "video.js/dist/types/big-play-button";
 import type Button from "video.js/dist/types/button";
@@ -90,13 +91,12 @@ class AbBoundButton extends (videojs.getComponent("Button") as typeof Button) {
   }
 }
 
-interface BigButtonGroupOptions {
-  showAbLoop?: boolean;
-}
+type ComponentOptions = ConstructorParameters<typeof Component>[1];
+type BigButtonGroupOptions = ComponentOptions & { showAbLoop?: boolean };
 
 class BigButtonGroup extends videojs.getComponent("Component") {
   constructor(player: VideoJsPlayer, options?: BigButtonGroupOptions) {
-    super(player);
+    super(player, options);
 
     if (options?.showAbLoop) {
       this.addChild("AbBoundButton", { bound: "start" });

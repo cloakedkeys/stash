@@ -68,11 +68,13 @@ function setup() {
       menu: { setSources: () => {} },
     }
   ) as SourceSelectorPlugin;
-  const add = (language: string, isDefault = false) =>
+  const add = (language: string, isDefault = false) => {
     selector.addTextTrack(
       { kind: "captions", srclang: language, default: isDefault },
       false
-    ).track;
+    );
+    return tracks[tracks.length - 1];
+  };
   const nextScene = () => selector.setSources([], undefined, undefined);
   const selectAtReadiness = () => preselectTrack.call({ player_: player });
   const finish = () => selector.selectTextTrack();
