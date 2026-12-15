@@ -230,9 +230,10 @@ func (t *ImportTask) ImportPerformers(ctx context.Context) {
 
 		if err := r.WithTxn(ctx, func(ctx context.Context) error {
 			importer := &performer.Importer{
-				ReaderWriter: r.Performer,
-				TagWriter:    r.Tag,
-				Input:        *performerJSON,
+				ReaderWriter:        r.Performer,
+				TagWriter:           r.Tag,
+				Input:               *performerJSON,
+				MissingRefBehaviour: t.MissingRefBehaviour,
 			}
 
 			return performImport(ctx, importer, t.DuplicateBehaviour)
