@@ -63,12 +63,16 @@ export const FilterTag: React.FC<{
   }
 
   return (
-    <TagItem className={cx(className, { unsupported })} onClick={handleClick}>
+    <TagItem
+      className={cx("mw-100", className, { unsupported })}
+      onClick={handleClick}
+    >
       {unsupported && (
         <Icon icon={faExclamationTriangle} className="unsupported-icon" />
       )}
-      {label}
+      <span className="filter-tag-label">{label}</span>
       <Button
+        className="flex-shrink-0"
         variant="secondary"
         onClick={(e) => {
           onRemove(e);
