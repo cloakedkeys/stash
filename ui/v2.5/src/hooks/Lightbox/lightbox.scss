@@ -87,11 +87,6 @@
 
     & > div {
       flex: 1;
-
-      &:nth-child(2) {
-        overflow-wrap: anywhere;
-        text-align: center;
-      }
     }
 
     .rating-stars {
@@ -102,6 +97,10 @@
 
     .rating-number .text-input {
       width: auto;
+    }
+
+    .delete-button {
+      flex-shrink: 0;
     }
 
     .delete-button,
@@ -120,8 +119,15 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
+      min-width: 0;
       padding-left: 1em;
       text-align: center;
+    }
+
+    &-right {
+      @include media-breakpoint-down(xs) {
+        display: none;
+      }
     }
 
     a {
@@ -130,6 +136,14 @@
 
       .fa-icon {
         margin-right: 0.5rem;
+      }
+
+      &.image-link,
+      &.image-gallery-link {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       &.image-link {
