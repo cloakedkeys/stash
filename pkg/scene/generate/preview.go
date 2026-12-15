@@ -13,6 +13,7 @@ import (
 	"github.com/stashapp/stash/pkg/ffmpeg/transcoder"
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
+	"github.com/stashapp/stash/pkg/models"
 )
 
 const (
@@ -33,6 +34,7 @@ type PreviewOptions struct {
 	ExcludeEnd      string
 
 	Preset string
+	Codec  models.GeneratedVideoCodec
 
 	Audio bool
 }
@@ -116,7 +118,7 @@ func (g *Generator) previewVideo(path string, width, height int, videoStreamDura
 
 		displayWidth, displayHeight := ffmpeg.SquarePixelDimensions(width, height, g.SampleAspectRatio)
 		targetHeight := ffmpeg.ScaledShortSide(displayWidth, displayHeight, scenePreviewWidth)
-		codec, fullhw := g.DetermineCodecAndHW(lockCtx, path, width, height, targetHeight)
+		codec, fullhw := g.DetermineGeneratedCodec(lockCtx, options.Codec, path, width, height, targetHeight)
 
 		segmentDuration := options.SegmentDuration
 		// TODO - move this out into calling function
@@ -167,7 +169,7 @@ func (g *Generator) previewVideoSingle(path string, width, height int, videoStre
 	return func(lockCtx *fsutil.LockContext, tmpFn string) error {
 		displayWidth, displayHeight := ffmpeg.SquarePixelDimensions(width, height, g.SampleAspectRatio)
 		targetHeight := ffmpeg.ScaledShortSide(displayWidth, displayHeight, scenePreviewWidth)
-		codec, fullhw := g.DetermineCodecAndHW(lockCtx, path, width, height, targetHeight)
+		codec, fullhw := g.DetermineGeneratedCodec(lockCtx, options.Codec, path, width, height, targetHeight)
 
 		chunkOptions := previewChunkOptions{
 			StartTime:  0,
@@ -195,7 +197,7 @@ func (g Generator) previewVideoChunk(lockCtx *fsutil.LockContext, path string, w
 	}
 	videoFilter, fullhw := g.previewVideoFilter(codec, width, height, scenePreviewWidth, fullhw)
 
-	videoArgs := codec.ExtraArgsHQ(options.Preset, scenePreviewCRF, g.FFMpegConfig.GetGenerationThreads())
+	videoArgs := videoEncoderArgs(codec, options.Preset, scenePreviewCRF, g.FFMpegConfig.GetGenerationThreads())
 	videoArgs = videoArgs.VideoFilter(videoFilter)
 	videoArgs = append(videoArgs, "-strict", "-2")
 	videoArgs = videoArgs.MovieTimescale(g.Encoder.Version())

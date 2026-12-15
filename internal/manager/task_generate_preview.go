@@ -110,17 +110,20 @@ func (t *GeneratePreviewTask) videoPreviewRequired() bool {
 		return true
 	}
 
-	sceneChecksum := scene.GeneratedKey(&t.Scene, t.fileNamingAlgorithm)
-	if sceneChecksum == "" {
+	if scene.GeneratedKey(&t.Scene, t.fileNamingAlgorithm) == "" {
 		return false
 	}
 
+	return !t.videoPreviewOnDisk()
+}
+
+func (t *GeneratePreviewTask) videoPreviewOnDisk() bool {
 	if t.videoPreviewExists == nil {
-		videoExists, _ := fsutil.FileExists(instance.Paths.Scene.GetVideoPreviewPath(sceneChecksum))
+		videoExists, _ := fsutil.FileExists(instance.Paths.Scene.GetVideoPreviewPath(scene.GeneratedKey(&t.Scene, t.fileNamingAlgorithm)))
 		t.videoPreviewExists = &videoExists
 	}
 
-	return !*t.videoPreviewExists
+	return *t.videoPreviewExists
 }
 
 func (t *GeneratePreviewTask) imagePreviewRequired() bool {
@@ -129,6 +132,11 @@ func (t *GeneratePreviewTask) imagePreviewRequired() bool {
 	}
 
 	if t.Scene.Path == "" {
+		return false
+	}
+
+	// the webp is cut from the video preview, so one must exist or be generated in this task
+	if !t.VideoPreview && (scene.GeneratedKey(&t.Scene, t.fileNamingAlgorithm) == "" || !t.videoPreviewOnDisk()) {
 		return false
 	}
 

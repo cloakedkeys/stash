@@ -7,6 +7,7 @@ import (
 	"github.com/stashapp/stash/pkg/ffmpeg/transcoder"
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
+	"github.com/stashapp/stash/pkg/models"
 )
 
 const transcodeCRF = 23
@@ -15,6 +16,7 @@ type TranscodeOptions struct {
 	// MaxSize is the maximum resolution of the smaller dimension.
 	// 0 means no scaling.
 	MaxSize int
+	Codec   models.GeneratedVideoCodec
 }
 
 func (g Generator) Transcode(ctx context.Context, path string, width, height int, hash string, options TranscodeOptions) error {
@@ -88,7 +90,7 @@ func (g Generator) transcodeVideoArgs(codec ffmpeg.VideoCodec, fullhw bool, widt
 		videoFilter = g.Encoder.HWMaxResFilter(codec, width, height, transcodeTargetHeight(width, height, options), fullhw)
 	}
 
-	videoArgs = codec.ExtraArgsHQ("superfast", transcodeCRF, g.FFMpegConfig.GetGenerationThreads())
+	videoArgs = videoEncoderArgs(codec, "superfast", transcodeCRF, g.FFMpegConfig.GetGenerationThreads())
 	videoArgs = videoArgs.VideoFilter(videoFilter)
 	videoArgs = videoArgs.MovieTimescale(g.Encoder.Version())
 
@@ -107,7 +109,7 @@ func isQSV(codec ffmpeg.VideoCodec) bool {
 func (g Generator) transcode(path string, width, height int, options TranscodeOptions) generateFn {
 	return func(lockCtx *fsutil.LockContext, tmpFn string) error {
 		targetHeight := transcodeTargetHeight(width, height, options)
-		codec, fullhw := g.DetermineCodecAndHW(lockCtx, path, width, height, targetHeight)
+		codec, fullhw := g.DetermineGeneratedCodec(lockCtx, options.Codec, path, width, height, targetHeight)
 		videoArgs, extraInputArgs := g.transcodeVideoArgs(codec, fullhw, width, height, options)
 
 		args := transcoder.Transcode(path, transcoder.TranscodeOptions{
@@ -127,7 +129,7 @@ func (g Generator) transcode(path string, width, height int, options TranscodeOp
 func (g Generator) transcodeVideo(path string, width, height int, options TranscodeOptions) generateFn {
 	return func(lockCtx *fsutil.LockContext, tmpFn string) error {
 		targetHeight := transcodeTargetHeight(width, height, options)
-		codec, fullhw := g.DetermineCodecAndHW(lockCtx, path, width, height, targetHeight)
+		codec, fullhw := g.DetermineGeneratedCodec(lockCtx, options.Codec, path, width, height, targetHeight)
 		videoArgs, extraInputArgs := g.transcodeVideoArgs(codec, fullhw, width, height, options)
 
 		var audioArgs ffmpeg.Args

@@ -19,6 +19,7 @@ type GenerateTranscodeTask struct {
 
 	// is true, generate even if video is browser-supported
 	Force bool
+	Codec models.GeneratedVideoCodec
 
 	g *generate.Generator
 }
@@ -85,7 +86,7 @@ func (t *GenerateTranscodeTask) Start(ctx context.Context) {
 	// if scale is being set, then we can't use stream copy
 	scaleSet := w == 0 && h == 0
 
-	if scaleSet && videoCodec == ffmpeg.H264 { // for non supported h264 files stream copy the video part
+	if scaleSet && videoCodec == ffmpeg.H264 && generate.VideoEncoder(t.Codec) == ffmpeg.VideoCodecLibX264 { // for non supported h264 files stream copy the video part
 		if audioCodec == ffmpeg.MissingUnsupported {
 			err = t.g.TranscodeCopyVideo(ctx, videoFile.Path, sceneHash)
 		} else {
@@ -94,6 +95,7 @@ func (t *GenerateTranscodeTask) Start(ctx context.Context) {
 	} else {
 		options := generate.TranscodeOptions{
 			MaxSize: maxResolution,
+			Codec:   t.Codec,
 		}
 
 		if audioCodec == ffmpeg.MissingUnsupported {
