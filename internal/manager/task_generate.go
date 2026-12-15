@@ -3,16 +3,20 @@ package manager
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/remeh/sizedwaitgroup"
 	"github.com/stashapp/stash/internal/manager/config"
+	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/image"
 	"github.com/stashapp/stash/pkg/job"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/scene"
 	"github.com/stashapp/stash/pkg/scene/generate"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/sliceutil/stringslice"
 )
 
@@ -45,6 +49,8 @@ type GenerateMetadataInput struct {
 	Overwrite bool `json:"overwrite"`
 	// paths to run generate on, in addition to the other ID lists
 	Paths []string `json:"paths"`
+	// Codec for generated transcodes; defaults to the configured transcode codec
+	TranscodeCodec *models.GeneratedVideoCodec `json:"transcodeCodec"`
 }
 
 type GeneratePreviewOptionsInput struct {
@@ -58,6 +64,8 @@ type GeneratePreviewOptionsInput struct {
 	PreviewExcludeEnd *string `json:"previewExcludeEnd"`
 	// Preset when generating preview
 	PreviewPreset *models.PreviewPreset `json:"previewPreset"`
+	// Codec for previews and marker previews; defaults to the configured preview codec
+	PreviewCodec *models.GeneratedVideoCodec `json:"previewCodec"`
 }
 
 const generateQueueSize = 200000
@@ -68,6 +76,10 @@ type GenerateJob struct {
 
 	overwrite      bool
 	fileNamingAlgo models.HashAlgorithm
+	previewCodec   models.GeneratedVideoCodec
+	transcodeCodec models.GeneratedVideoCodec
+	// set when ffmpeg can't encode previewCodec; image previews still run where a video preview already exists
+	skipVideoPreviews bool
 
 	totals totalsGenerate
 }
@@ -89,9 +101,6 @@ type totalsGenerate struct {
 }
 
 func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error {
-	var scenes []*models.Scene
-	var markers []*models.SceneMarker
-	var images []*models.Image
 	var err error
 
 	j.overwrite = j.input.Overwrite
@@ -102,26 +111,11 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 
 	logger.Infof("Generate started with %d parallel tasks", parallelTasks)
 
+	j.resolveCodecs(IsGeneratedVideoCodecSupported)
+
 	queue := make(chan Task, generateQueueSize)
 	go func() {
 		defer close(queue)
-
-		sceneIDs, err := stringslice.StringSliceToIntSlice(j.input.SceneIDs)
-		if err != nil {
-			logger.Error(err.Error())
-		}
-		markerIDs, err := stringslice.StringSliceToIntSlice(j.input.MarkerIDs)
-		if err != nil {
-			logger.Error(err.Error())
-		}
-		imageIDs, err := stringslice.StringSliceToIntSlice(j.input.ImageIDs)
-		if err != nil {
-			logger.Error(err.Error())
-		}
-		galleryIDs, err := stringslice.StringSliceToIntSlice(j.input.GalleryIDs)
-		if err != nil {
-			logger.Error(err.Error())
-		}
 
 		g := &generate.Generator{
 			Encoder:      instance.FFMpeg,
@@ -144,52 +138,29 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 
 				j.queueTasks(ctx, g, nil, queue)
 			} else {
-				if len(j.input.SceneIDs) > 0 {
-					scenes, err = qb.FindMany(ctx, sceneIDs)
-					for _, s := range scenes {
-						if err := s.LoadFiles(ctx, qb); err != nil {
-							return err
-						}
-
-						j.queueSceneJobs(ctx, g, s, queue)
-					}
+				t, err := j.findTargets(ctx)
+				if err != nil {
+					return err
 				}
 
-				if len(j.input.MarkerIDs) > 0 {
-					markers, err = r.SceneMarker.FindMany(ctx, markerIDs)
-					if err != nil {
+				for _, s := range t.scenes {
+					if err := s.LoadFiles(ctx, qb); err != nil {
 						return err
 					}
-					for _, m := range markers {
-						j.queueMarkerJob(g, m, queue)
-					}
+
+					j.queueSceneJobs(ctx, g, s, queue)
 				}
 
-				if len(j.input.ImageIDs) > 0 {
-					images, err = r.Image.FindMany(ctx, imageIDs)
-					for _, i := range images {
-						if err := i.LoadFiles(ctx, r.Image); err != nil {
-							return err
-						}
-
-						j.queueImageJob(g, i, queue)
-					}
+				for _, m := range t.markers {
+					j.queueMarkerJob(g, m, queue)
 				}
 
-				if len(j.input.GalleryIDs) > 0 {
-					for _, galleryID := range galleryIDs {
-						imgs, err := r.Image.FindByGalleryID(ctx, galleryID)
-						if err != nil {
-							return err
-						}
-						for _, img := range imgs {
-							if err := img.LoadFiles(ctx, r.Image); err != nil {
-								return err
-							}
-
-							j.queueImageJob(g, img, queue)
-						}
+				for _, i := range t.images {
+					if err := i.LoadFiles(ctx, r.Image); err != nil {
+						return err
 					}
+
+					j.queueImageJob(g, i, queue)
 				}
 
 				if len(j.input.Paths) > 0 {
@@ -378,6 +349,63 @@ func (j *GenerateJob) queueImagesTasks(ctx context.Context, g *generate.Generato
 	}
 }
 
+// SupportedGeneratedVideoCodecs returns the generated video codecs the configured ffmpeg can encode.
+func SupportedGeneratedVideoCodecs() []models.GeneratedVideoCodec {
+	var ret []models.GeneratedVideoCodec
+	for _, c := range models.AllGeneratedVideoCodec {
+		if IsGeneratedVideoCodecSupported(c) {
+			ret = append(ret, c)
+		}
+	}
+	return ret
+}
+
+// IsGeneratedVideoCodecSupported returns true if the configured ffmpeg can encode generated videos with c.
+func IsGeneratedVideoCodecSupported(c models.GeneratedVideoCodec) bool {
+	if instance == nil || instance.FFMpeg == nil {
+		return false
+	}
+	f := instance.FFMpeg
+	encoder := generate.VideoEncoder(c)
+	if encoder == ffmpeg.VideoCodecLibX264 && instance.Config != nil && instance.Config.GetGenerationHardwareAcceleration() {
+		encoder = f.HWCodecGenerateCompatible(encoder)
+	}
+	return f.SupportsEncoder(encoder)
+}
+
+// canEncode reports whether c is supported, logging which generated assets are skipped when it isn't.
+func canEncode(supported func(models.GeneratedVideoCodec) bool, c models.GeneratedVideoCodec, logPrefix string, skipped string) bool {
+	if supported(c) {
+		return true
+	}
+	logger.Errorf("[%s] ffmpeg cannot encode %s (%s): skipping %s", logPrefix, c, generate.VideoEncoder(c).CodeName, skipped)
+	return false
+}
+
+// resolveCodecs sets the job's codecs and skips video asset types whose encoder ffmpeg lacks.
+// There is deliberately no fallback to H.264: that would silently mix codecs in the library.
+func (j *GenerateJob) resolveCodecs(supported func(models.GeneratedVideoCodec) bool) {
+	previewOptions := GeneratePreviewOptionsInput{}
+	if j.input.PreviewOptions != nil {
+		previewOptions = *j.input.PreviewOptions
+	}
+	j.previewCodec = getGeneratePreviewOptions(previewOptions).Codec
+
+	j.transcodeCodec = config.GetInstance().GetTranscodeCodec()
+	if j.input.TranscodeCodec != nil {
+		j.transcodeCodec = *j.input.TranscodeCodec
+	}
+
+	if (j.input.Previews || j.input.Markers) && !canEncode(supported, j.previewCodec, "generate", "previews and marker previews") {
+		j.skipVideoPreviews = true
+		j.input.Markers = false
+	}
+
+	if j.input.Transcodes && !canEncode(supported, j.transcodeCodec, "generate", "transcodes") {
+		j.input.Transcodes = false
+	}
+}
+
 func getGeneratePreviewOptions(optionsInput GeneratePreviewOptionsInput) generate.PreviewOptions {
 	config := config.GetInstance()
 
@@ -387,6 +415,7 @@ func getGeneratePreviewOptions(optionsInput GeneratePreviewOptionsInput) generat
 		ExcludeStart:    config.GetPreviewExcludeStart(),
 		ExcludeEnd:      config.GetPreviewExcludeEnd(),
 		Preset:          config.GetPreviewPreset().String(),
+		Codec:           config.GetPreviewCodec(),
 		Audio:           config.GetPreviewAudio(),
 	}
 
@@ -408,6 +437,10 @@ func getGeneratePreviewOptions(optionsInput GeneratePreviewOptionsInput) generat
 
 	if optionsInput.PreviewPreset != nil {
 		ret.Preset = optionsInput.PreviewPreset.String()
+	}
+
+	if optionsInput.PreviewCodec != nil {
+		ret.Codec = *optionsInput.PreviewCodec
 	}
 
 	return ret
@@ -449,11 +482,15 @@ func (j *GenerateJob) queueSceneJobs(ctx context.Context, g *generate.Generator,
 		generatePreviewOptions = &GeneratePreviewOptionsInput{}
 	}
 	options := getGeneratePreviewOptions(*generatePreviewOptions)
+	// Keep scene and marker previews on the codec checked at the start of this job.
+	if j.previewCodec != "" {
+		options.Codec = j.previewCodec
+	}
 
 	if j.input.Previews {
 		task := &GeneratePreviewTask{
 			Scene:               *scene,
-			VideoPreview:        true,
+			VideoPreview:        !j.skipVideoPreviews,
 			ImagePreview:        j.input.ImagePreviews,
 			Options:             options,
 			Overwrite:           j.overwrite,
@@ -483,6 +520,7 @@ func (j *GenerateJob) queueSceneJobs(ctx context.Context, g *generate.Generator,
 			VideoPreview:        j.input.Markers,
 			ImagePreview:        j.input.MarkerImagePreviews,
 			Screenshot:          j.input.MarkerScreenshots,
+			Codec:               j.previewCodec,
 
 			generator: g,
 		}
@@ -503,6 +541,7 @@ func (j *GenerateJob) queueSceneJobs(ctx context.Context, g *generate.Generator,
 			Overwrite:           j.overwrite,
 			Force:               forceTranscode,
 			fileNamingAlgorithm: j.fileNamingAlgo,
+			Codec:               j.transcodeCodec,
 			g:                   g,
 		}
 		if task.required() {
@@ -555,6 +594,7 @@ func (j *GenerateJob) queueMarkerJob(g *generate.Generator, marker *models.Scene
 		VideoPreview:        j.input.Markers,
 		ImagePreview:        j.input.MarkerImagePreviews,
 		Screenshot:          j.input.MarkerScreenshots,
+		Codec:               j.previewCodec,
 		generator:           g,
 	}
 	j.totals.markers++
@@ -605,4 +645,127 @@ func (j *GenerateJob) queueImageJob(g *generate.Generator, image *models.Image, 
 			}
 		}
 	}
+}
+
+// generateIDs converts the ids of items to generate for, logging any that
+// are not numbers. An id listed more than once is kept once, so each item is
+// generated for once.
+func generateIDs(ids []string) []int {
+	ret, err := stringslice.StringSliceToIntSlice(ids)
+	if err != nil {
+		logger.Error(err.Error())
+	}
+
+	return sliceutil.Unique(ret)
+}
+
+// uniqueIDStrings keeps each id once, in the order given, for tasks that
+// take ids as text. Ids that are the same number written differently, such
+// as "1" and "01", count as the same, as in generateIDs. Anything else, such
+// as "*" or a value that isn't a number, is kept as written so the task
+// handles it as before.
+func uniqueIDStrings(ids []string) []string {
+	seen := make(map[string]struct{}, len(ids))
+	ret := make([]string, 0, len(ids))
+	for _, id := range ids {
+		key := id
+		if n, err := strconv.Atoi(id); err == nil {
+			key = strconv.Itoa(n)
+		}
+
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		ret = append(ret, id)
+	}
+
+	return ret
+}
+
+// generateTargets are the items named by the id lists of a generate input.
+type generateTargets struct {
+	scenes  []*models.Scene
+	markers []*models.SceneMarker
+	// images, followed by the images of the galleries
+	images []*models.Image
+}
+
+// findTargets finds the items named by the id lists of the input. Items that
+// no longer exist are skipped, with a warning naming them.
+func (j *GenerateJob) findTargets(ctx context.Context) (*generateTargets, error) {
+	r := j.repository
+	ret := &generateTargets{}
+	var err error
+
+	if ret.scenes, err = findExisting(ctx, "scene", generateIDs(j.input.SceneIDs), r.Scene.FindMany, r.Scene.Find); err != nil {
+		return nil, err
+	}
+
+	if ret.markers, err = findExisting(ctx, "marker", generateIDs(j.input.MarkerIDs), r.SceneMarker.FindMany, r.SceneMarker.Find); err != nil {
+		return nil, err
+	}
+
+	if ret.images, err = findExisting(ctx, "image", generateIDs(j.input.ImageIDs), r.Image.FindMany, r.Image.Find); err != nil {
+		return nil, err
+	}
+
+	galleries, err := findExisting(ctx, "gallery", generateIDs(j.input.GalleryIDs), r.Gallery.FindMany, r.Gallery.Find)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, g := range galleries {
+		imgs, err := r.Image.FindByGalleryID(ctx, g.ID)
+		if err != nil {
+			return nil, err
+		}
+		ret.images = append(ret.images, imgs...)
+	}
+
+	return ret, nil
+}
+
+// findExisting finds the items with the given ids, in order. FindMany fails
+// if any item is missing, so on failure each item is looked up on its own:
+// missing items are skipped and named in a warning, and any other error is
+// returned.
+func findExisting[T any](ctx context.Context, kind string, ids []int,
+	findMany func(context.Context, []int) ([]*T, error),
+	find func(context.Context, int) (*T, error),
+) ([]*T, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+
+	ret, findManyErr := findMany(ctx, ids)
+	if findManyErr == nil {
+		return ret, nil
+	}
+
+	ret = nil
+	var missing []string
+	for _, id := range ids {
+		v, err := find(ctx, id)
+		if err != nil {
+			// FindMany's error comes first: on PostgreSQL a failed query
+			// aborts the transaction, so this error only says that
+			return nil, fmt.Errorf("%w (looking up %s %d after that: %w)", findManyErr, kind, id, err)
+		}
+
+		if v == nil {
+			missing = append(missing, strconv.Itoa(id))
+			continue
+		}
+
+		ret = append(ret, v)
+	}
+
+	if len(missing) == 0 {
+		// every item exists, so FindMany failed for another reason
+		return nil, findManyErr
+	}
+
+	logger.Warnf("Generate: skipping %s ids that no longer exist: %s", kind, strings.Join(missing, ", "))
+	return ret, nil
 }

@@ -6,14 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/stashapp/stash/pkg/database"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/sliceutil"
 )
 
 const (
@@ -78,12 +79,18 @@ func (r *savedFilterRow) resolve() *models.SavedFilter {
 		decodeJSON(r.FindFilter, &ret.FindFilter)
 	}
 	if r.ObjectFilter != "" {
-		ret.ObjectFilter = make(map[string]interface{})
-		decodeJSON(r.ObjectFilter, &ret.ObjectFilter)
+		var err error
+		ret.ObjectFilter, err = database.DecodeSavedFilterMap(r.ObjectFilter)
+		if err != nil {
+			logger.Errorf("error decoding saved filter ObjectFilter: %v", err)
+		}
 	}
 	if r.UIOptions != "" {
-		ret.UIOptions = make(map[string]interface{})
-		decodeJSON(r.UIOptions, &ret.UIOptions)
+		var err error
+		ret.UIOptions, err = database.DecodeSavedFilterMap(r.UIOptions)
+		if err != nil {
+			logger.Errorf("error decoding saved filter UIOptions: %v", err)
+		}
 	}
 
 	return ret
@@ -187,6 +194,7 @@ func (qb *SavedFilterStore) Find(ctx context.Context, id int) (*models.SavedFilt
 
 func (qb *SavedFilterStore) FindMany(ctx context.Context, ids []int, ignoreNotFound bool) ([]*models.SavedFilter, error) {
 	ret := make([]*models.SavedFilter, len(ids))
+	positions := sliceutil.KeyPositions(ids)
 
 	if len(ids) == 0 {
 		return ret, nil
@@ -199,10 +207,7 @@ func (qb *SavedFilterStore) FindMany(ctx context.Context, ids []int, ignoreNotFo
 		return nil, err
 	}
 
-	for _, s := range unsorted {
-		i := slices.Index(ids, s.ID)
-		ret[i] = s
-	}
+	sliceutil.PlaceByKey(ret, positions, unsorted, func(s *models.SavedFilter) int { return s.ID })
 
 	if !ignoreNotFound {
 		for i := range ret {
@@ -217,7 +222,11 @@ func (qb *SavedFilterStore) FindMany(ctx context.Context, ids []int, ignoreNotFo
 
 // returns nil, sql.ErrNoRows if not found
 func (qb *SavedFilterStore) find(ctx context.Context, id int) (*models.SavedFilter, error) {
-	q := qb.selectDataset(ctx).Where(qb.tableMgr.byID(id))
+	if idOutOfRange(id) {
+		return nil, sql.ErrNoRows
+	}
+
+	q := qb.selectDataset(ctx).Prepared(true).Where(qb.tableMgr.byID(id))
 
 	ret, err := qb.get(ctx, q)
 	if err != nil {
@@ -277,7 +286,7 @@ func (qb *SavedFilterStore) FindByMode(ctx context.Context, mode models.FilterMo
 		whereClause = table.Col("mode").Eq(mode)
 	}
 
-	sq := qb.selectDataset(ctx).Prepared(true).Where(whereClause).Order(table.Col("name").Asc())
+	sq := qb.selectDataset(ctx).Prepared(true).Where(whereClause).Order(savedFilterByteOrder(table.Col("name")).Asc())
 	ret, err := qb.getMany(ctx, sq)
 
 	if err != nil {
@@ -287,6 +296,17 @@ func (qb *SavedFilterStore) FindByMode(ctx context.Context, mode models.FilterMo
 	return ret, nil
 }
 
+// savedFilterByteOrder sorts col by its bytes, as SQLite's BINARY collation
+// does, rather than by the database's language collation. So SCENES comes
+// before SCENE_MARKERS, capitals before lower case, and _ and accented letters
+// are not skipped or folded, as on SQLite.
+func savedFilterByteOrder(col exp.IdentifierExpression) exp.LiteralExpression {
+	return goqu.L(`? COLLATE "C"`, col)
+}
+
+// All returns the current user's saved filters ordered by mode and then name,
+// on both databases.
 func (qb *SavedFilterStore) All(ctx context.Context) ([]*models.SavedFilter, error) {
-	return qb.getMany(ctx, qb.selectDataset(ctx))
+	table := qb.table()
+	return qb.getMany(ctx, qb.selectDataset(ctx).Order(savedFilterByteOrder(table.Col("mode")).Asc(), savedFilterByteOrder(table.Col("name")).Asc()))
 }

@@ -364,6 +364,9 @@ type ScanFileResult struct {
 	Updated            bool
 	FingerprintChanged bool
 	HandlerRequired    bool
+	// NoLongerMissing is set when a file had missing_since cleared.
+	// Zip contents are marked missing along with the zip, so they must be rescanned to clear them too.
+	NoLongerMissing bool
 }
 
 func (r ScanFileResult) IsUnchanged() bool {
@@ -857,6 +860,7 @@ func (s *Scanner) onExistingFile(ctx context.Context, f ScannedFile, existing mo
 		File:               existing,
 		Updated:            true,
 		FingerprintChanged: fingerprintChanged,
+		NoLongerMissing:    oldBase.MissingSince != nil,
 	}, nil
 }
 
@@ -898,7 +902,8 @@ func (s *Scanner) removeOutdatedFingerprints(existing models.File, fp models.Fin
 func (s *Scanner) onUnchangedFile(ctx context.Context, f ScannedFile, existing models.File) (*ScanFileResult, error) {
 	var err error
 
-	if existing.Base().MissingSince != nil {
+	wasMissing := existing.Base().MissingSince != nil
+	if wasMissing {
 		logger.Infof("Marking file %q as no longer missing.", existing.Base().Path)
 		if err := s.Repository.WithTxn(ctx, func(ctx context.Context) error {
 			if err := s.Repository.File.SetMissing(ctx, existing.Base().ID, nil); err != nil {
@@ -908,6 +913,7 @@ func (s *Scanner) onUnchangedFile(ctx context.Context, f ScannedFile, existing m
 		}); err != nil {
 			return nil, err
 		}
+		existing.Base().MissingSince = nil
 	}
 
 	isMissingMetdata := s.isMissingMetadata(ctx, f, existing)
@@ -937,15 +943,10 @@ func (s *Scanner) onUnchangedFile(ctx context.Context, f ScannedFile, existing m
 	if !handlerRequired {
 		// if this file is a zip file, then we need to rescan the contents
 		// as well. We do this by indicating that the file is updated.
-		if isMissingMetdata {
-			return &ScanFileResult{
-				File:    existing,
-				Updated: true,
-			}, nil
-		}
-
 		return &ScanFileResult{
-			File: existing,
+			File:            existing,
+			Updated:         isMissingMetdata,
+			NoLongerMissing: wasMissing,
 		}, nil
 	}
 
@@ -965,6 +966,7 @@ func (s *Scanner) onUnchangedFile(ctx context.Context, f ScannedFile, existing m
 		File:            existing,
 		Updated:         true,
 		HandlerRequired: true,
+		NoLongerMissing: wasMissing,
 	}, nil
 }
 

@@ -224,9 +224,10 @@ func makeGenerateOptions(input ScanMetadataInput) ScanGenerateOptions {
 	return ScanGenerateOptions{
 		// covers should be generated synchronously to ensure they are available
 		// when the scene is created, as they are used as the default cover
-		GenerateCovers:        setTimingSync(input.ScanGenerateCovers),
-		GeneratePreviews:      setTiming(input.ScanGeneratePreviews),
-		GenerateImagePreviews: setTiming(input.ScanGenerateImagePreviews),
+		GenerateCovers:   setTimingSync(input.ScanGenerateCovers),
+		GeneratePreviews: setTiming(input.ScanGeneratePreviews),
+		// image previews are a sub-option of video previews in the scan UI
+		GenerateImagePreviews: setTiming(input.ScanGeneratePreviews && input.ScanGenerateImagePreviews),
 		GenerateSprites:       setTiming(input.ScanGenerateSprites),
 		GenerateVideoPhashes:  setTiming(input.ScanGeneratePhashes),
 		GenerateThumbnails:    setTiming(input.ScanGenerateThumbnails),
@@ -249,23 +250,9 @@ func (s *Manager) Scan(ctx context.Context, input ScanMetadataInput) (int, error
 
 	// we want the generate task to run concurrently, but it shouldn't be created first
 	jobID := s.JobManager.Add(ctx, "Scanning...", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
-		taskQueueChan := make(chan *job.TaskQueue)
-
-		// add the generate task in here
-		s.JobManager.Start(ctx, "Generating for scanned files...", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
-			const taskQueueSize = 200000
-			nTasks := s.Config.GetParallelTasksWithAutoDetection()
-			taskQueue := job.NewTaskQueue(ctx, progress, taskQueueSize, nTasks)
-
-			taskQueueChan <- taskQueue
-			close(taskQueueChan)
-
-			taskQueue.Wait()
-			logger.Debug("Finished generating from scanned files")
-			return nil
-		}))
-
-		taskQueue := <-taskQueueChan
+		taskQueue := s.startGenerateJob(ctx, "Generating for scanned files...")
+		// close in defer so the generate job still finishes if the scan panics
+		defer taskQueue.Close()
 
 		scanJob := ScanJob{
 			scanner:         scanner,
@@ -278,13 +265,35 @@ func (s *Manager) Scan(ctx context.Context, input ScanMetadataInput) (int, error
 		// scan job does not return error
 		_ = scanJob.Execute(ctx, progress)
 
-		// close task queue
-		taskQueue.Close()
-
 		return nil
 	}))
 
 	return jobID, nil
+}
+
+// startGenerateJob immediately starts a job, concurrent with other jobs, that
+// runs the tasks added to the returned queue. The job finishes once the queue
+// is closed and all of its tasks are done.
+func (s *Manager) startGenerateJob(ctx context.Context, description string) *job.TaskQueue {
+	taskQueueChan := make(chan *job.TaskQueue)
+
+	// All scans share the worker limit chosen when the first scan starts.
+	s.generateSlotsOnce.Do(func() {
+		s.generateSlots = make(chan struct{}, s.Config.GetParallelTasksWithAutoDetection())
+	})
+
+	s.JobManager.Start(ctx, description, job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
+		const taskQueueSize = 200000
+		taskQueue := job.NewTaskQueueWithSlots(ctx, progress, taskQueueSize, s.generateSlots)
+
+		taskQueueChan <- taskQueue
+
+		taskQueue.Wait()
+		logger.Debugf("Finished %s", description)
+		return nil
+	}))
+
+	return <-taskQueueChan
 }
 
 type ScanFileInput struct {
@@ -309,20 +318,9 @@ func (s *Manager) scanFile(ctx context.Context, input ScanFileInput) (*file.Scan
 		return nil, err
 	}
 
-	taskQueueChan := make(chan *job.TaskQueue)
-
-	s.JobManager.Add(ctx, "Generating for scanned file...", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
-		nTasks := s.Config.GetParallelTasksWithAutoDetection()
-
-		const taskQueueSize = 200000
-		taskQueue := job.NewTaskQueue(ctx, progress, taskQueueSize, nTasks)
-		taskQueueChan <- taskQueue
-		close(taskQueueChan)
-		taskQueue.Wait()
-		return nil
-	}))
-
-	taskQueue := <-taskQueueChan
+	taskQueue := s.startGenerateJob(ctx, "Generating for scanned file...")
+	// close in defer so the generate job still finishes if the scan panics
+	defer taskQueue.Close()
 
 	scanner := s.makeScanner(utils.IsTrue(input.Rescan), time.Time{}, false)
 	scanner.FileHandlers = getScanHandlers(input.ScanGenerateOptions, taskQueue, nil)
@@ -333,7 +331,6 @@ func (s *Manager) scanFile(ctx context.Context, input ScanFileInput) (*file.Scan
 	}
 
 	r, err := scanJob.scanFile(ctx, input.Path)
-	taskQueue.Close()
 
 	s.scanSubs.notify()
 
@@ -473,6 +470,7 @@ func (s *Manager) generateScreenshot(ctx context.Context, sceneId string, at *fl
 }
 
 type AutoTagMetadataInput struct {
+	LongestMatchOnly bool `json:"longest_match_only"`
 	// Paths to tag, null for all files
 	Paths []string `json:"paths"`
 	// IDs of performers to tag files with, or "*" for all
@@ -678,11 +676,16 @@ func (s *Manager) batchTagPerformersByIds(ctx context.Context, input StashBoxBat
 			ids = input.PerformerIds //nolint:staticcheck
 		}
 
-		for _, performerID := range ids {
+		// tag each performer once, even if its id is listed more than once
+		for _, performerID := range uniqueIDStrings(ids) {
 			if id, err := strconv.Atoi(performerID); err == nil {
 				performer, err := performerQuery.Find(ctx, id)
 				if err != nil {
 					return err
+				}
+				if performer == nil {
+					logger.Errorf("performer with id %d not found", id)
+					continue
 				}
 
 				if err := performer.LoadStashIDs(ctx, performerQuery); err != nil {
@@ -879,11 +882,16 @@ func (s *Manager) batchTagStudiosByIds(ctx context.Context, input StashBoxBatchT
 	err := s.Repository.WithTxn(ctx, func(ctx context.Context) error {
 		studioQuery := s.Repository.Studio
 
-		for _, studioID := range input.Ids {
+		// tag each studio once, even if its id is listed more than once
+		for _, studioID := range uniqueIDStrings(input.Ids) {
 			if id, err := strconv.Atoi(studioID); err == nil {
 				studio, err := studioQuery.Find(ctx, id)
 				if err != nil {
 					return err
+				}
+				if studio == nil {
+					logger.Errorf("studio with id %d not found", id)
+					continue
 				}
 
 				if err := studio.LoadStashIDs(ctx, studioQuery); err != nil {
@@ -1013,11 +1021,16 @@ func (s *Manager) batchTagTagsByIds(ctx context.Context, input StashBoxBatchTagI
 	err := s.Repository.WithTxn(ctx, func(ctx context.Context) error {
 		tagQuery := s.Repository.Tag
 
-		for _, tagID := range input.Ids {
+		// tag each tag once, even if its id is listed more than once
+		for _, tagID := range uniqueIDStrings(input.Ids) {
 			if id, err := strconv.Atoi(tagID); err == nil {
 				t, err := tagQuery.Find(ctx, id)
 				if err != nil {
 					return err
+				}
+				if t == nil {
+					logger.Errorf("tag with id %d not found", id)
+					continue
 				}
 
 				if err := t.LoadStashIDs(ctx, tagQuery); err != nil {

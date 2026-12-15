@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"gopkg.in/guregu/null.v4"
 )
 
@@ -158,22 +158,9 @@ func (qb *FolderStore) SetMissing(ctx context.Context, id models.FolderID, missi
 		return err
 	}
 
-	table := qb.tableMgr.table
-
-	var timestampValue NullTimestamp
-	if missingSince != nil {
-		timestampValue = NullTimestamp{Timestamp: *missingSince, Valid: true}
-	}
-
-	q := dialect.Update(table).Set(goqu.Record{
-		"missing_since": timestampValue,
-	}).Where(qb.tableMgr.byID(id))
-
-	if _, err := exec(ctx, q); err != nil {
-		return fmt.Errorf("updating %s: %w", table.GetTable(), err)
-	}
-
-	return nil
+	return qb.tableMgr.updateByID(ctx, id, goqu.Record{
+		"missing_since": NullTimestampFromTimePtr(missingSince),
+	})
 }
 
 func (qb *FolderStore) Destroy(ctx context.Context, id models.FolderID) error {
@@ -303,16 +290,14 @@ func (qb *FolderStore) FindByIDs(ctx context.Context, ids []models.FolderID) ([]
 
 func (qb *FolderStore) FindMany(ctx context.Context, ids []models.FolderID) ([]*models.Folder, error) {
 	folders := make([]*models.Folder, len(ids))
+	positions := sliceutil.KeyPositions(ids)
 
 	unsorted, err := qb.FindByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 
-	for _, s := range unsorted {
-		i := slices.Index(ids, s.ID)
-		folders[i] = s
-	}
+	sliceutil.PlaceByKey(folders, positions, unsorted, func(s *models.Folder) models.FolderID { return s.ID })
 
 	for i := range folders {
 		if folders[i] == nil {
@@ -420,12 +405,15 @@ func (qb *FolderStore) GetManyParentFolderIDs(ctx context.Context, folderIDs []m
 	for i, folderID := range folderIDs {
 		var parents []models.FolderID
 		currentID := folderID
+		// stop at a folder already seen, so a loop of parent folders ends (#2224)
+		seen := map[models.FolderID]bool{folderID: true}
 
 		for {
 			parentID, exists := folderMap[currentID]
-			if !exists || parentID == 0 {
+			if !exists || parentID == 0 || seen[parentID] {
 				break
 			}
+			seen[parentID] = true
 			parents = append(parents, parentID)
 			currentID = parentID
 		}
@@ -526,14 +514,9 @@ func (qb *FolderStore) FindMissingInPaths(ctx context.Context, p []string, missi
 	q := qb.selectDataset().Prepared(true)
 	q = qb.allInPaths(q, p)
 
-	if missingSinceBefore != nil {
-		v := missingSinceBefore.Format(time.RFC3339)
-		q = q.Where(qb.table().Col("missing_since").Lt(v))
-	} else {
-		q = q.Where(qb.table().Col("missing_since").IsNotNull())
-	}
+	q = q.Where(missingSinceCondition(qb.table().Col("missing_since"), missingSinceBefore))
 
-	// stable order so that callers can page through the results
+	// stable order: purge pages past rows that failed to delete
 	q = q.Order(qb.table().Col(idColumn).Asc())
 
 	if limit > -1 {
@@ -554,12 +537,7 @@ func (qb *FolderStore) CountMissingInPaths(ctx context.Context, p []string, miss
 	q := qb.countDataset().Prepared(true)
 	q = qb.allInPaths(q, p)
 
-	if missingSinceBefore != nil {
-		v := missingSinceBefore.Format(time.RFC3339)
-		q = q.Where(qb.table().Col("missing_since").Lt(v))
-	} else {
-		q = q.Where(qb.table().Col("missing_since").IsNotNull())
-	}
+	q = q.Where(missingSinceCondition(qb.table().Col("missing_since"), missingSinceBefore))
 
 	return count(ctx, q)
 }

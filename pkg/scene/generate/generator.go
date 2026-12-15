@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	stashExec "github.com/stashapp/stash/pkg/exec"
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/fsutil"
 )
@@ -48,6 +49,7 @@ type ScenePaths interface {
 }
 
 type FFMpegConfig interface {
+	GetGenerationThreads() int
 	GetTranscodeInputArgs() []string
 	GetTranscodeOutputArgs() []string
 	GetGenerationHardwareAcceleration() bool
@@ -65,6 +67,9 @@ type Generator struct {
 	MarkerPaths  MarkerPaths
 	ScenePaths   ScenePaths
 	Overwrite    bool
+
+	// Range limits generation to a scene within its source file.
+	Range ffmpeg.StreamRange
 
 	// SampleAspectRatio is the source pixel ratio after automatic rotation.
 	SampleAspectRatio float64
@@ -85,7 +90,7 @@ func (g *Generator) DetermineCodecAndHW(ctx context.Context, path string, width,
 	codec := ffmpeg.VideoCodecLibX264
 	fullhw := false
 	if g.FFMpegConfig.GetGenerationHardwareAcceleration() {
-		codec = g.Encoder.HWCodecMP4Compatible(codec)
+		codec = g.Encoder.HWCodecGenerateCompatible(codec)
 		fullhw = codec != ffmpeg.VideoCodecLibX264 &&
 			g.Encoder.HWCanFullHWTranscode(ctx, codec, path, width, height, targetHeight)
 	}
@@ -180,7 +185,7 @@ func (g Generator) generate(ctx *fsutil.LockContext, args []string) error {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
-	if err := cmd.Start(); err != nil {
+	if err := stashExec.Start(cmd); err != nil {
 		return fmt.Errorf("error starting command: %w", err)
 	}
 
@@ -208,7 +213,7 @@ func (g Generator) generateOutput(lockCtx *fsutil.LockContext, args []string) ([
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
-	if err := cmd.Start(); err != nil {
+	if err := stashExec.Start(cmd); err != nil {
 		return nil, fmt.Errorf("error starting command: %w", err)
 	}
 

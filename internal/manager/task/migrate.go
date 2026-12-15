@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/stashapp/stash/internal/manager"
 	"github.com/stashapp/stash/internal/manager/config"
 	"github.com/stashapp/stash/pkg/database"
+	"github.com/stashapp/stash/pkg/database/migrationguard"
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/job"
 	"github.com/stashapp/stash/pkg/logger"
@@ -58,6 +60,14 @@ func (s *MigrateJob) Execute(ctx context.Context, progress *job.Progress) error 
 		return nil
 	}
 
+	// A stop waits until the upgrade has finished, or been rolled back, so that
+	// the database isn't left half upgraded (#2103).
+	end, err := migrationguard.Begin(migrationguard.Update)
+	if err != nil {
+		return err
+	}
+	defer end()
+
 	logger.Infof("Migrating database from %d to %d", schemaInfo.CurrentSchemaVersion, schemaInfo.RequiredSchemaVersion)
 
 	// set the number of tasks = backup + required steps + optimise
@@ -99,7 +109,17 @@ func (s *MigrateJob) Execute(ctx context.Context, progress *job.Progress) error 
 		return fmt.Errorf("error backing up database: %s", err)
 	}
 
-	err = s.runMigrations(ctx, progress)
+	// the upgrade lock, if the database has one, is kept until the backup has
+	// been put back, so no other Stash takes the upgrade as done meanwhile
+	releaseLock, err := s.runMigrations(ctx, progress)
+	defer releaseLock()
+
+	if errors.Is(err, database.ErrUpgradeUnfinishedElsewhere) {
+		// this one changed nothing, and its backup may be older than what the
+		// other Stash did, so it isn't put back (#2213)
+		s.removeBackup(backupPath, backedUp)
+		return fmt.Errorf("error performing migration: %w", err)
+	}
 
 	if err != nil {
 		errStr := fmt.Sprintf("error performing migration: %s", err)
@@ -109,22 +129,11 @@ func (s *MigrateJob) Execute(ctx context.Context, progress *job.Progress) error 
 		}
 
 		// roll back to the backed up version
-		restoreErr := db.RestoreFromBackup(backupPath)
-		if restoreErr != nil {
-			errStr = fmt.Sprintf("ERROR: unable to restore database from backup after migration failure: %s\n%s", restoreErr.Error(), errStr)
-		} else {
-			errStr = "An error occurred migrating the database to the latest schema version. The database was automatically restored from the backup.\n" + errStr
-		}
-
-		return errors.New(errStr)
+		return errors.New(restoreMessage(db.RestoreFromBackup(backupPath), errStr))
 	}
 
-	// if no backup path was provided, then delete the created backup
-	if s.BackupPath == "" && backedUp {
-		if err := os.Remove(backupPath); err != nil {
-			logger.Warnf("error removing unwanted database backup (%s): %s", backupPath, err.Error())
-		}
-	}
+	releaseLock()
+	s.removeBackup(backupPath, backedUp)
 
 	// reinitialise the database
 	if err := db.ReInitialise(); err != nil {
@@ -138,6 +147,29 @@ func (s *MigrateJob) Execute(ctx context.Context, progress *job.Progress) error 
 	logger.Infof("Database migration complete")
 
 	return nil
+}
+
+// restoreMessage says what happened when the backup was put back after the
+// migration failed with errStr.
+func restoreMessage(restoreErr error, errStr string) string {
+	switch {
+	case restoreErr == nil:
+		return "An error occurred migrating the database to the latest schema version. The database was automatically restored from the backup.\n" + errStr
+	case errors.Is(restoreErr, database.ErrRestoredNotReopened):
+		return fmt.Sprintf("ERROR: the database was restored from the backup after the migration failed, but it couldn't be opened again. Restart Stash: %s\n%s", restoreErr.Error(), errStr)
+	default:
+		return fmt.Sprintf("ERROR: unable to restore database from backup after migration failure: %s\n%s", restoreErr.Error(), errStr)
+	}
+}
+
+// removeBackup deletes the backup made before the upgrade, unless the backup
+// path was chosen.
+func (s *MigrateJob) removeBackup(backupPath string, backedUp bool) {
+	if s.BackupPath == "" && backedUp {
+		if err := os.Remove(backupPath); err != nil {
+			logger.Warnf("error removing unwanted database backup (%s): %s", backupPath, err.Error())
+		}
+	}
 }
 
 func (s *MigrateJob) required() (ret databaseSchemaInfo, err error) {
@@ -160,14 +192,35 @@ func (s *MigrateJob) required() (ret databaseSchemaInfo, err error) {
 	return
 }
 
-func (s *MigrateJob) runMigrations(ctx context.Context, progress *job.Progress) error {
+// upgradeLockKeeper is a migrator whose upgrade lock can outlive it.
+type upgradeLockKeeper interface {
+	KeepUpgradeLock() (release func())
+}
+
+// runMigrations upgrades the database. The returned function releases the
+// migrator's upgrade lock, which it keeps after closing; it can be called
+// more than once. If the upgrade panics, the lock isn't kept: Close releases
+// it, so no other Stash, and no retry, waits for it for good (review of
+// #2232).
+func (s *MigrateJob) runMigrations(ctx context.Context, progress *job.Progress) (releaseLock func(), err error) {
+	releaseLock = func() {}
 	m, err := s.Database.NewMigrator()
 	if err != nil {
-		return err
+		return releaseLock, err
 	}
-
 	defer m.Close()
 
+	err = s.migrate(ctx, progress, m)
+
+	if k, ok := m.(upgradeLockKeeper); ok {
+		var once sync.Once
+		release := k.KeepUpgradeLock()
+		releaseLock = func() { once.Do(release) }
+	}
+	return releaseLock, err
+}
+
+func (s *MigrateJob) migrate(ctx context.Context, progress *job.Progress, m database.MigrateStore) (err error) {
 	logger.Info("Running migrations")
 
 	for {
@@ -184,7 +237,7 @@ func (s *MigrateJob) runMigrations(ctx context.Context, progress *job.Progress) 
 		})
 
 		if err != nil {
-			return fmt.Errorf("error running migration for schema %d: %s", currentSchemaVersion+1, err)
+			return fmt.Errorf("error running migration for schema %d: %w", currentSchemaVersion+1, err)
 		}
 
 		progress.Increment()

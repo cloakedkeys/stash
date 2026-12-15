@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stashapp/stash/internal/api/loaders"
 	"github.com/stashapp/stash/internal/manager"
 	"github.com/stashapp/stash/internal/manager/config"
 	"github.com/stashapp/stash/pkg/logger"
@@ -152,6 +153,8 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()
+			// when the request came in, before its user is checked
+			requestTime := time.Now()
 
 			g := getUsers()
 			singleUserMode := g.IsSingleUserMode()
@@ -172,6 +175,7 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 				}
 
 				if !isLocalIP(requestIP) && !matchIPWhitelist(cfg, requestIP) {
+					logger.Debug("Denying external access for an address outside the public whitelist")
 					httpError(w, r, "Access denied: Stash is not configured to allow access from external IPs", http.StatusForbidden)
 					return
 				}
@@ -190,17 +194,14 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 				return
 			}
 
-			var defaultUser *models.User
-			if singleUserMode {
-				if err := txn.WithReadTxn(ctx, txnMgr, func(ctx context.Context) error {
-					var err error
-					defaultUser, err = g.GetSingleUser(ctx)
-					if err != nil {
-						return fmt.Errorf("error retrieving default user: %w", err)
-					}
+			var u *models.User
+			var err error
+			// login time of the session cookie that authenticated u, if any
+			var sessionLoginTime time.Time
 
-					return nil
-				}); err != nil {
+			if singleUserMode {
+				u, err = singleUser(ctx, txnMgr, g)
+				if err != nil {
 					logger.Error(err)
 					w.WriteHeader(http.StatusInternalServerError)
 					return
@@ -208,14 +209,6 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 			}
 
 			r = session.SetLocalRequest(r)
-
-			var u *models.User
-			var err error
-
-			if defaultUser != nil {
-				u = defaultUser
-				u.Roles = models.Roles{models.RoleEnumAdmin}
-			}
 
 			if singleUserMode {
 				if apiKey := session.GetRequestApiKey(r); apiKey != "" {
@@ -268,6 +261,8 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 
 					// Only a successfully checked key exempts a request from origin checks.
 					ctx = context.WithValue(ctx, authenticatedAPIKeyCtxKey, true)
+					// plugin cookies made for this request only work while the key does
+					ctx = session.SetAPIKeyFingerprint(ctx, session.APIKeyFingerprint(u.ApiKeyHash))
 				} else if signedUser, signedErr := authenticateSignedRequest(ctx, r, txnMgr, g); signedErr != nil {
 					logger.Errorf("error authenticating signed request: %v", signedErr)
 					httpError(w, r, "internal server error", http.StatusInternalServerError)
@@ -275,22 +270,26 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 				} else if signedUser != nil {
 					u = signedUser
 				} else {
-					session, getErr := sessions.GetSession(w, r)
+					sess, getErr := sessions.GetSession(w, r)
 					if getErr != nil {
 						logger.Errorf("error getting session user ID: %v", getErr)
 						httpError(w, r, "internal server error", http.StatusInternalServerError)
 						return
 					}
 
-					if session != nil {
-						if err := txn.WithReadTxn(ctx, txnMgr, func(ctx context.Context) error {
-							u, err = g.AuthenticateSession(ctx, session.UserID, session.LoginTime)
-							return err
-						}); err != nil {
-							if errors.Is(err, user.ErrInternalError) {
-								logger.Errorf("error authenticating user by ID: %v", err)
-								httpError(w, r, "internal server error", http.StatusInternalServerError)
-								return
+					if sess != nil {
+						var authErr error
+						u, authErr = authenticateSession(ctx, txnMgr, g, sess.UserID, sess.LoginTime, sess.APIKeyFingerprint)
+						if authErr != nil {
+							logger.Errorf("error authenticating user by ID: %v", authErr)
+							httpError(w, r, "internal server error", http.StatusInternalServerError)
+							return
+						}
+						if u != nil {
+							sessionLoginTime = sess.LoginTime
+							if sess.APIKeyFingerprint != "" {
+								// plugin cookies made for this request stay tied to the key
+								ctx = session.SetAPIKeyFingerprint(ctx, sess.APIKeyFingerprint)
 							}
 						}
 					}
@@ -319,9 +318,151 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 			if u != nil {
 				// set the user object in the context
 				ctx = session.SetCurrentUser(ctx, *u)
+				// Plugins started by this request keep the session's login
+				// time. A request without a session (API key, signed URL,
+				// single user mode) was checked when it came in, so that is
+				// its login time, even for a task that starts later. A
+				// password reset or role change after this then ends the
+				// plugin, as it ends the user's sessions.
+				loginTime := sessionLoginTime
+				if loginTime.IsZero() {
+					loginTime = requestTime
+				}
+				ctx = session.SetSessionLoginTime(ctx, loginTime)
 			}
 
 			r = r.WithContext(ctx)
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// authenticateSession checks the user of a session: the user must exist, not
+// be locked and not have changed since loginTime. If the session was made from
+// an API key request (apiKeyFingerprint is set), the user must still have that
+// key. It returns nil if the session is refused, and an error only for an
+// internal error.
+func authenticateSession(ctx context.Context, txnMgr models.TxnManager, g UserAuthenticator, username string, loginTime time.Time, apiKeyFingerprint string) (*models.User, error) {
+	var u *models.User
+	if err := txn.WithReadTxn(ctx, txnMgr, func(ctx context.Context) error {
+		var err error
+		u, err = g.AuthenticateSession(ctx, username, loginTime)
+		return err
+	}); err != nil {
+		if errors.Is(err, user.ErrInternalError) {
+			return nil, err
+		}
+		return nil, nil
+	}
+
+	if u != nil && apiKeyFingerprint != "" && !session.MatchesAPIKeyFingerprint(apiKeyFingerprint, u.ApiKeyHash) {
+		// a plugin session made from an API key request, and the key has
+		// since been deleted or replaced
+		logger.Infof("[authentication] API key of user %s has changed since the plugin session started", u.Username)
+		return nil, nil
+	}
+
+	return u, nil
+}
+
+// checkPluginCaller checks the user that an in-process plugin call acts as,
+// the same way a returning plugin cookie is checked. It returns the user as
+// stored now, or nil if the call is refused.
+func checkPluginCaller(ctx context.Context, txnMgr models.TxnManager, g UserAuthenticator, username string) (*models.User, error) {
+	loginTime, apiKeyFingerprint, ok := session.GetPluginCallAuth(ctx)
+	if !ok {
+		// the plugin context always carries a login time; without one the
+		// call can't be checked
+		logger.Infof("[authentication] plugin call for user %s has no login time", username)
+		return nil, nil
+	}
+
+	return authenticateSession(ctx, txnMgr, g, username, loginTime, apiKeyFingerprint)
+}
+
+// singleUser returns the single user, with the admin role, that every request
+// acts as in single-user mode. It returns nil if there is no such user.
+func singleUser(ctx context.Context, txnMgr models.TxnManager, g UserAuthenticator) (*models.User, error) {
+	var u *models.User
+	if err := txn.WithReadTxn(ctx, txnMgr, func(ctx context.Context) error {
+		var err error
+		u, err = g.GetSingleUser(ctx)
+		if err != nil {
+			return fmt.Errorf("error retrieving default user: %w", err)
+		}
+
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	if u != nil {
+		u.Roles = models.Roles{models.RoleEnumAdmin}
+	}
+
+	return u, nil
+}
+
+// pluginGQLHandler is the GraphQL handler that JavaScript plugins call
+// in-process. It sets the user first, as the dataloaders apply the user's
+// library limit, then reads the visited plugin hooks from the plugin's cookie.
+func pluginGQLHandler(gql http.Handler, txnMgr models.TxnManager, getUsers func() UserAuthenticator, visitedPlugins func(http.Handler) http.Handler, dataloaders loaders.Middleware) http.Handler {
+	return pluginUserHandler(txnMgr, getUsers)(visitedPlugins(dataloaders.Middleware(gql)))
+}
+
+// pluginUserHandler sets the current user for the GraphQL requests that
+// JavaScript plugins make in-process. Those requests don't pass through
+// authenticateHandler, so the plugin brings the user whose request started it
+// in the request context. In single-user mode every request acts as the single
+// user, as authenticateHandler does. In multi-user mode each call is checked
+// as a returning plugin cookie is, and a plugin that nobody started is treated
+// as an unauthenticated request: it acts as the guest account if there is one,
+// and is refused otherwise.
+func pluginUserHandler(txnMgr models.TxnManager, getUsers func() UserAuthenticator) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			g := getUsers()
+			if g.IsSingleUserMode() {
+				u, err := singleUser(r.Context(), txnMgr, g)
+				if err != nil {
+					logger.Error(err)
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+
+				if u != nil {
+					r = r.WithContext(session.SetCurrentUser(r.Context(), *u))
+				}
+			} else {
+				var u *models.User
+				if starter := session.GetCurrentUser(r.Context()); starter != nil {
+					var err error
+					u, err = checkPluginCaller(r.Context(), txnMgr, g, starter.Username)
+					if err != nil {
+						logger.Errorf("error checking plugin user: %v", err)
+						w.WriteHeader(http.StatusInternalServerError)
+						return
+					}
+				}
+
+				if u == nil {
+					// Nobody started the plugin, or its user was refused, as a
+					// returning plugin cookie can be. It acts as an
+					// unauthenticated request does: as the guest account if
+					// there is one, and refused otherwise. The role checks let a
+					// call with no user through, which is only meant for a new
+					// system that has no accounts yet.
+					u = g.GetGuestUser(r.Context())
+				}
+				if u == nil {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+
+				// the user as stored now, so role and library limit changes apply
+				r = r.WithContext(session.SetCurrentUser(r.Context(), *u))
+			}
 
 			next.ServeHTTP(w, r)
 		})

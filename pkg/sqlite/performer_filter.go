@@ -117,6 +117,14 @@ func (qb *performerFilterHandler) handle(ctx context.Context, f *filterBuilder) 
 		sub := &performerFilterHandler{&sfCopy}
 		handleSubFilter(ctx, sub, f, filter.OperatorFilter)
 	}
+
+	handleAllOf(ctx, f, filter.AllOf, func(sf *models.PerformerFilterType) criterionHandler {
+		sfCopy := *sf
+		if filter.StudioScope != nil {
+			sfCopy.StudioScope = filter.StudioScope
+		}
+		return &performerFilterHandler{&sfCopy}
+	})
 }
 
 func (qb *performerFilterHandler) criterionHandler() criterionHandler {
@@ -714,6 +722,10 @@ func (qb *performerFilterHandler) studiosCriterionHandler(studios *models.Hierar
 				return
 			}
 
+			if !supportedModifier(f, "studios", studios.Modifier, models.CriterionModifierIncludes, models.CriterionModifierIncludesAll, models.CriterionModifierExcludes) {
+				return
+			}
+
 			if len(studios.Value) == 0 && len(studios.Excludes) == 0 {
 				return
 			}
@@ -723,6 +735,9 @@ func (qb *performerFilterHandler) studiosCriterionHandler(studios *models.Hierar
 			switch studios.Modifier {
 			case models.CriterionModifierIncludes:
 				// return performers who appear in scenes/images/galleries with any of the given studios
+				clauseCondition = "NOT"
+			case models.CriterionModifierIncludesAll:
+				// return performers who appear in scenes/images/galleries with each of the given studios
 				clauseCondition = "NOT"
 			case models.CriterionModifierExcludes:
 				// exclude performers who appear in scenes/images/galleries with any of the given studios
@@ -744,12 +759,28 @@ func (qb *performerFilterHandler) studiosCriterionHandler(studios *models.Hierar
 		INNER JOIN {joinTable} ON {primaryTable}.id = {joinTable}.{primaryFK}
 		WHERE {primaryTable}.studio_id IN (SELECT item_id FROM studio)`
 
+				// For "includes all" each row also gives the chosen studio it
+				// matched, and a performer must match every chosen studio. With
+				// sub-studios, a sub-studio counts as the chosen studio above it,
+				// as in the other "includes all" filters (#2234).
+				includesAll := studios.Modifier == models.CriterionModifierIncludesAll
+				if includesAll {
+					templStr = `SELECT performer_id, studio.root_id AS root_id FROM {primaryTable}
+		INNER JOIN {joinTable} ON {primaryTable}.id = {joinTable}.{primaryFK}
+		INNER JOIN studio ON {primaryTable}.studio_id = studio.item_id`
+				}
+
 				var unions []string
 				for _, c := range formatMaps {
 					unions = append(unions, utils.StrFormat(templStr, c))
 				}
 
-				f.addWith(fmt.Sprintf("%s AS (%s)", derivedPerformerStudioTable, strings.Join(unions, " UNION ")))
+				performerQuery := strings.Join(unions, " UNION ")
+				if includesAll {
+					performerQuery = fmt.Sprintf("SELECT performer_id FROM (%s) AS performer_studio_roots GROUP BY performer_id HAVING COUNT(DISTINCT root_id) = %d", performerQuery, len(studios.Value))
+				}
+
+				f.addWith(fmt.Sprintf("%s AS (%s)", derivedPerformerStudioTable, performerQuery))
 
 				f.addLeftJoin(derivedPerformerStudioTable, "", fmt.Sprintf("performers.id = %s.performer_id", derivedPerformerStudioTable))
 				f.addWhere(fmt.Sprintf("%s.performer_id IS %s NULL", derivedPerformerStudioTable, clauseCondition))
@@ -799,6 +830,24 @@ func (qb *performerFilterHandler) groupsCriterionHandler(groups *models.Hierarch
 				return
 			}
 
+			if !supportedModifier(f, "groups", groups.Modifier, models.CriterionModifierIncludes, models.CriterionModifierIncludesAll, models.CriterionModifierExcludes) {
+				return
+			}
+
+			// the excludes list leaves out performers in scenes with any of those
+			// groups, with sub-groups to the same depth, as in the Tags filter (#2235)
+			if len(groups.Excludes) > 0 {
+				excludeValuesClause, err := getHierarchicalValues(ctx, groups.Excludes, groupTable, groupRelationsTable, "containing_id", "sub_id", groups.Depth)
+				if err != nil {
+					f.setError(err)
+					return
+				}
+				f.addWith("exclude_group(root_id, item_id) AS (" + excludeValuesClause + ")")
+				f.addWhere(`performers.id NOT IN (SELECT performers_scenes.performer_id FROM performers_scenes
+	INNER JOIN groups_scenes ON performers_scenes.scene_id = groups_scenes.scene_id
+	WHERE groups_scenes.group_id IN (SELECT item_id FROM exclude_group))`)
+			}
+
 			if len(groups.Value) == 0 {
 				return
 			}
@@ -809,6 +858,9 @@ func (qb *performerFilterHandler) groupsCriterionHandler(groups *models.Hierarch
 			case models.CriterionModifierIncludes:
 				// return performers who appear in scenes with any of the given groups
 				clauseCondition = "NOT"
+			case models.CriterionModifierIncludesAll:
+				// return performers who appear in scenes with each of the given groups
+				clauseCondition = "NOT"
 			case models.CriterionModifierExcludes:
 				// exclude performers who appear in scenes with any of the given groups
 				clauseCondition = ""
@@ -818,10 +870,35 @@ func (qb *performerFilterHandler) groupsCriterionHandler(groups *models.Hierarch
 
 			const derivedPerformerGroupTable = "performer_group"
 
+			// For "includes all" each scene row also gives the chosen group it
+			// matched, and a performer must match every chosen group. With
+			// sub-groups, a sub-group counts as the chosen group above it, as in
+			// the other "includes all" filters (#2225).
+			includesAll := groups.Modifier == models.CriterionModifierIncludesAll
+			performerSelect := func(rootColumn string) string {
+				if includesAll {
+					return "performer_id, " + rootColumn + " AS root_id"
+				}
+				return "performer_id"
+			}
+			performerQuery := func(unions []string) string {
+				q := strings.Join(unions, " UNION ")
+				if includesAll {
+					q = fmt.Sprintf("SELECT performer_id FROM (%s) AS performer_group_roots GROUP BY performer_id HAVING COUNT(DISTINCT root_id) = %d", q, len(groups.Value))
+				}
+				return q
+			}
+
 			// Simplified approach: direct group-scene-performer relationship without hierarchy
+			// an id that isn't a number is refused, the same on both databases (#2235)
+			ids, err := idValues(groups.Value)
+			if err != nil {
+				f.setError(err)
+				return
+			}
 			var args []interface{}
-			for _, val := range groups.Value {
-				args = append(args, val)
+			for _, id := range ids {
+				args = append(args, id)
 			}
 
 			// If depth is specified and not 0, we need hierarchy, otherwise use simple approach
@@ -834,7 +911,7 @@ func (qb *performerFilterHandler) groupsCriterionHandler(groups *models.Hierarch
 				// Simple case: no hierarchy, direct group relationship
 				f.addWith(fmt.Sprintf("group_values(id) AS (VALUES %s)", strings.Repeat("(?),", len(groups.Value)-1)+"(?)"), args...)
 
-				templStr := `SELECT performer_id FROM {joinTable}
+				templStr := `SELECT ` + performerSelect("group_values.id") + ` FROM {joinTable}
 	INNER JOIN {primaryTable} ON {joinTable}.scene_id = {primaryTable}.scene_id
 	INNER JOIN group_values ON {primaryTable}.{groupFK} = group_values.id`
 
@@ -852,24 +929,28 @@ func (qb *performerFilterHandler) groupsCriterionHandler(groups *models.Hierarch
 					unions = append(unions, utils.StrFormat(templStr, c))
 				}
 
-				f.addWith(fmt.Sprintf("%s AS (%s)", derivedPerformerGroupTable, strings.Join(unions, " UNION ")))
+				f.addWith(fmt.Sprintf("%s AS (%s)", derivedPerformerGroupTable, performerQuery(unions)))
 			} else {
 				// Complex case: with hierarchy
+				// With no depth limit the depth stays the same, so UNION drops a
+				// row it has already found and a loop of sub-groups ends (#2217).
 				var depthCondition string
+				nextDepth := "depth"
 				if depthVal != -1 {
 					depthCondition = fmt.Sprintf("WHERE depth < %d", depthVal)
+					nextDepth = "depth + 1"
 				}
 
 				// Build recursive CTE for group hierarchy
 				hierarchyQuery := fmt.Sprintf(`group_hierarchy AS (
 SELECT id AS root_id, id AS item_id, 0 AS depth FROM groups WHERE id IN%s
 UNION
-SELECT root_id, sub_id, depth + 1 FROM groups_relations INNER JOIN group_hierarchy ON item_id = containing_id %s
-)`, getInBinding(len(groups.Value)), depthCondition)
+SELECT root_id, sub_id, %s FROM groups_relations INNER JOIN group_hierarchy ON item_id = containing_id %s
+)`, getInBinding(len(groups.Value)), nextDepth, depthCondition)
 
 				f.addRecursiveWith(hierarchyQuery, args...)
 
-				templStr := `SELECT performer_id FROM {joinTable}
+				templStr := `SELECT ` + performerSelect("group_hierarchy.root_id") + ` FROM {joinTable}
 	INNER JOIN {primaryTable} ON {joinTable}.scene_id = {primaryTable}.scene_id
 	INNER JOIN group_hierarchy ON {primaryTable}.{groupFK} = group_hierarchy.item_id`
 
@@ -887,7 +968,7 @@ SELECT root_id, sub_id, depth + 1 FROM groups_relations INNER JOIN group_hierarc
 					unions = append(unions, utils.StrFormat(templStr, c))
 				}
 
-				f.addWith(fmt.Sprintf("%s AS (%s)", derivedPerformerGroupTable, strings.Join(unions, " UNION ")))
+				f.addWith(fmt.Sprintf("%s AS (%s)", derivedPerformerGroupTable, performerQuery(unions)))
 			}
 
 			f.addLeftJoin(derivedPerformerGroupTable, "", fmt.Sprintf("performers.id = %s.performer_id", derivedPerformerGroupTable))
@@ -917,15 +998,55 @@ func (qb *performerFilterHandler) appearsWithCriterionHandler(performers *models
 				},
 			}
 
-			if len(performers.Value) == '0' {
+			// "equals", "excludes", "is null" and "not null" have no meaning
+			// defined here yet, so they are refused rather than ignored, as the
+			// gallery parent folder filter refuses "includes all" (#2235)
+			if !supportedModifier(f, "performers", performers.Modifier, models.CriterionModifierIncludes, models.CriterionModifierIncludesAll) {
+				return
+			}
+
+			// the ids are passed as values, not written into the query text,
+			// and an id that isn't a number is refused (#2235)
+			includeIDs, err := idValues(performers.Value)
+			if err != nil {
+				f.setError(err)
+				return
+			}
+			excludeIDs, err := idValues(performers.Excludes)
+			if err != nil {
+				f.setError(err)
+				return
+			}
+
+			// the excludes list leaves out performers who appear with any of
+			// those performers, as in the Tags filter (#2235)
+			if len(excludeIDs) > 0 {
+				var args []interface{}
+				var unions []string
+				for _, c := range formatMaps {
+					c["inBinding"] = getInBinding(len(excludeIDs))
+					unions = append(unions, utils.StrFormat(`SELECT {primaryTable}2.performer_id FROM {primaryTable}
+			INNER JOIN {primaryTable} AS {primaryTable}2 ON {primaryTable}.{primaryFK} = {primaryTable}2.{primaryFK}
+			WHERE {primaryTable}.performer_id IN {inBinding} AND {primaryTable}2.performer_id != {primaryTable}.performer_id`, c))
+					for _, id := range excludeIDs {
+						args = append(args, id)
+					}
+				}
+				f.addWhere("performers.id NOT IN ("+strings.Join(unions, " UNION ")+")", args...)
+			}
+
+			// with no performers chosen there's nothing more to match
+			if len(includeIDs) == 0 {
 				return
 			}
 
 			const derivedPerformerPerformersTable = "performer_performers"
 
-			valuesClause := strings.Join(performers.Value, "),(")
-
-			f.addWith("performer(id) AS (VALUES(" + valuesClause + "))")
+			var args []interface{}
+			for _, id := range includeIDs {
+				args = append(args, id)
+			}
+			f.addWith("performer(id) AS (VALUES "+strings.Repeat("(?),", len(includeIDs)-1)+"(?))", args...)
 
 			templStr := `SELECT {primaryTable}2.performer_id FROM {primaryTable}
 			INNER JOIN {primaryTable} AS {primaryTable}2 ON {primaryTable}.{primaryFK} = {primaryTable}2.{primaryFK}

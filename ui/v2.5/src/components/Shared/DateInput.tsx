@@ -5,11 +5,13 @@ import ReactDatePicker from "react-datepicker";
 import TextUtils from "src/utils/text";
 import { normalizeDateString } from "src/utils/yup";
 import { Icon } from "./Icon";
+import { isComposing } from "./Modal";
 
 import "react-datepicker/dist/react-datepicker.css";
 import { useIntl } from "react-intl";
 import { PatchComponent } from "src/patch";
 import { faBan, faTimes } from "@fortawesome/free-solid-svg-icons";
+import { LockFieldButton, useFieldLocked } from "./LockFieldButton";
 
 interface IProps {
   groupClassName?: string;
@@ -31,15 +33,27 @@ const ShowPickerButton = forwardRef<
   HTMLButtonElement,
   {
     onClick: (event: React.MouseEvent) => void;
+    onKeyDown?: (event: React.KeyboardEvent) => void;
   }
->(({ onClick }, ref) => (
-  <Button variant="secondary" onClick={onClick} ref={ref}>
+>(({ onClick, onKeyDown }, ref) => (
+  <Button
+    variant="secondary"
+    onClick={onClick}
+    // let the picker close its open calendar on Esc, so that Esc in a dialog
+    // closes the calendar rather than the dialog
+    onKeyDown={(e: React.KeyboardEvent) => {
+      if (e.key === "Escape" && !isComposing(e.nativeEvent)) onKeyDown?.(e);
+    }}
+    ref={ref}
+  >
     <Icon icon={faCalendar} />
   </Button>
 ));
 
-const _DateInput: React.FC<IProps> = (props: IProps) => {
+const _DateInput: React.FC<IProps> = (origProps: IProps) => {
   const intl = useIntl();
+  const locked = useFieldLocked();
+  const props = locked ? { ...origProps, disabled: true } : origProps;
 
   const {
     groupClassName = "date-input-group",
@@ -126,6 +140,7 @@ const _DateInput: React.FC<IProps> = (props: IProps) => {
         }
         isInvalid={!!props.error}
       />
+      <LockFieldButton />
       <InputGroup.Append>
         {props.appendBefore}
         {maybeRenderButton()}

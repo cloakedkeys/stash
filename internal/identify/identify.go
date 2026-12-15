@@ -272,53 +272,64 @@ func (t *SceneIdentifier) getSceneUpdater(ctx context.Context, s *models.Scene, 
 	setOrganized := utils.IsTrue(options.SetOrganized)
 	ret.Partial = getScenePartial(s, scraped, fieldOptions, setOrganized)
 
-	studioID, err := rel.studio(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("error getting studio: %w", err)
+	// Don't create a missing studio for a locked field.
+	if !s.IsLocked(models.SceneLockableFieldStudio) {
+		studioID, err := rel.studio(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("error getting studio: %w", err)
+		}
+
+		if studioID != nil {
+			ret.Partial.StudioID = models.NewOptionalInt(*studioID)
+		}
 	}
 
-	if studioID != nil {
-		ret.Partial.StudioID = models.NewOptionalInt(*studioID)
-	}
+	scene.SkipLockedFields(s, &ret.Partial, "Identify")
 
 	// Determine allowed genders for performer filtering
 	// nil allowedGenders means include all performers
 	allowedGenders := resolveAllowedGenders(options)
 
 	addSkipSingleNamePerformerTag := false
-	performerIDs, err := rel.performers(ctx, allowedGenders)
-	if err != nil {
-		if errors.Is(err, ErrSkipSingleNamePerformer) {
-			addSkipSingleNamePerformerTag = true
-		} else {
-			return nil, err
+	if !s.IsLocked(models.SceneLockableFieldPerformers) {
+		performerIDs, err := rel.performers(ctx, allowedGenders)
+		if err != nil {
+			if errors.Is(err, ErrSkipSingleNamePerformer) {
+				addSkipSingleNamePerformerTag = true
+			} else {
+				return nil, err
+			}
 		}
-	}
-	if performerIDs != nil {
-		ret.Partial.PerformerIDs = &models.UpdateIDs{
-			IDs:  performerIDs,
-			Mode: models.RelationshipUpdateModeSet,
+		if performerIDs != nil {
+			ret.Partial.PerformerIDs = &models.UpdateIDs{
+				IDs:  performerIDs,
+				Mode: models.RelationshipUpdateModeSet,
+			}
 		}
 	}
 
-	tagIDs, err := rel.tags(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if addSkipSingleNamePerformerTag && options.SkipSingleNamePerformerTag != nil {
-		tagID, err := parseTagID(*options.SkipSingleNamePerformerTag)
+	if !s.IsLocked(models.SceneLockableFieldTags) {
+		tagIDs, err := rel.tags(ctx)
 		if err != nil {
 			return nil, err
 		}
+		if addSkipSingleNamePerformerTag && options.SkipSingleNamePerformerTag != nil {
+			tagID, err := parseTagID(*options.SkipSingleNamePerformerTag)
+			if err != nil {
+				return nil, err
+			}
 
-		tagIDs = sliceutil.AppendUnique(tagIDs, tagID)
-	}
-	if tagIDs != nil {
-		ret.Partial.TagIDs = &models.UpdateIDs{
-			IDs:  tagIDs,
-			Mode: models.RelationshipUpdateModeSet,
+			tagIDs = sliceutil.AppendUnique(tagIDs, tagID)
+		}
+		if tagIDs != nil {
+			ret.Partial.TagIDs = &models.UpdateIDs{
+				IDs:  tagIDs,
+				Mode: models.RelationshipUpdateModeSet,
+			}
 		}
 	}
+
+	var err error
 
 	// SetCoverImage defaults to true if unset
 	if options.SetCoverImage == nil || *options.SetCoverImage {
@@ -349,7 +360,7 @@ func (t *SceneIdentifier) modifyScene(ctx context.Context, s *models.Scene, resu
 	var updater *scene.UpdateSet
 	if err := txn.WithTxn(ctx, t.TxnManager, func(ctx context.Context) error {
 		// load scene relationships
-		if err := s.LoadURLs(ctx, t.SceneReaderUpdater); err != nil {
+		if err := s.LoadLockState(ctx, t.SceneReaderUpdater); err != nil {
 			return err
 		}
 		if err := s.LoadPerformerIDs(ctx, t.SceneReaderUpdater); err != nil {
@@ -405,6 +416,14 @@ func (t *SceneIdentifier) addTagToScene(ctx context.Context, s *models.Scene, ta
 		tagID, err := strconv.Atoi(tagToAdd)
 		if err != nil {
 			return fmt.Errorf("error converting tag ID %s: %w", tagToAdd, err)
+		}
+
+		locked, err := s.LoadIsLocked(ctx, t.SceneReaderUpdater, models.SceneLockableFieldTags)
+		if err != nil {
+			return err
+		}
+		if locked {
+			return nil
 		}
 
 		if err := s.LoadTagIDs(ctx, t.SceneReaderUpdater); err != nil {

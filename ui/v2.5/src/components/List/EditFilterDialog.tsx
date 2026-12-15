@@ -1,4 +1,5 @@
 import cloneDeep from "lodash-es/cloneDeep";
+import isEqual from "lodash-es/isEqual";
 import React, {
   useCallback,
   useEffect,
@@ -14,11 +15,15 @@ import {
 } from "src/models/list-filter/criteria/criterion";
 import { FormattedMessage, useIntl } from "react-intl";
 import { useConfigurationContext } from "src/hooks/Config";
-import { ListFilterModel } from "src/models/list-filter/filter";
+import {
+  ListFilterModel,
+  supportsSubFilters,
+} from "src/models/list-filter/filter";
 import { getFilterOptions } from "src/models/list-filter/factory";
 import { FilterTags } from "./FilterTags";
 import { CriterionEditor } from "./CriterionEditor";
 import { Icon } from "../Shared/Icon";
+import { useEscapeToCancel } from "../Shared/Modal";
 import {
   faChevronDown,
   faChevronRight,
@@ -42,6 +47,8 @@ import {
   SaveFilterDialog,
 } from "./SavedFilterList";
 import { SearchTermInput } from "./ListFilter";
+import { CustomFieldsCriterion } from "src/models/list-filter/criteria/custom-fields";
+import { CriterionGroupControls } from "./CriterionGroupControls";
 
 interface ICriterionList {
   criteria: string[];
@@ -53,6 +60,11 @@ interface ICriterionList {
   optionSelected: (o?: CriterionOption) => void;
   onRemoveCriterion: (c: string) => void;
   onTogglePin: (c: CriterionOption) => void;
+  // set when the current criterion is in the filter: starts another
+  // condition of the same kind
+  onAddAnother?: () => void;
+  // shown under the editor of the current criterion
+  currentControls?: React.ReactNode;
   externallySelected?: boolean;
 }
 
@@ -66,6 +78,8 @@ const CriterionOptionList: React.FC<ICriterionList> = ({
   optionSelected,
   onRemoveCriterion,
   onTogglePin,
+  onAddAnother,
+  currentControls,
   externallySelected = false,
 }) => {
   const { configuration } = useConfigurationContext();
@@ -186,6 +200,17 @@ const CriterionOptionList: React.FC<ICriterionList> = ({
                 criterion={getReleventCriterion(c.type)!}
                 setCriterion={setCriterion}
               />
+              {type === c.type && currentControls}
+              {type === c.type && onAddAnother && (
+                <Button
+                  className="add-another-criterion-button"
+                  variant="link"
+                  size="sm"
+                  onClick={() => onAddAnother()}
+                >
+                  <FormattedMessage id="search_filter.add_another_condition" />
+                </Button>
+              )}
             </Card.Body>
           ) : (
             <Card.Body></Card.Body>
@@ -232,14 +257,51 @@ function filterModeToConfigKey(filterMode: FilterMode) {
 
 interface IEditFilterProps {
   filter: ListFilterModel;
-  editingCriterion?: string;
+  // the kind of criterion to open, or one of filter's criteria
+  editingCriterion?: string | Criterion;
+  // for searches that take only criteria, such as the duplicate checker
+  hideSearchTerm?: boolean;
   onApply: (filter: ListFilterModel) => void;
   onCancel: () => void;
+}
+
+// The filter that Apply gives back: when the conditions or search term
+// changed, the results change, so it shows the first page, as the filter bar
+// does (#2175). Otherwise it stays on the same page.
+export function filterToApply(
+  original: ListFilterModel,
+  edited: ListFilterModel
+) {
+  if (
+    edited.searchTerm === original.searchTerm &&
+    isEqual(edited.makeSavedFilter(), original.makeSavedFilter())
+  ) {
+    return edited;
+  }
+
+  const ret = edited.clone();
+  ret.currentPage = 1;
+  return ret;
+}
+
+// Save… saves the filter as edited in the dialog, not the one it opened
+// with (#2178), and returns it to be applied.
+export async function saveEditedFilter(
+  save: (f: ListFilterModel, name: string, id?: string) => Promise<unknown>,
+  original: ListFilterModel,
+  edited: ListFilterModel,
+  name: string,
+  id?: string
+) {
+  const toSave = filterToApply(original, edited);
+  await save(toSave, name, id);
+  return toSave;
 }
 
 export const EditFilterDialog: React.FC<IEditFilterProps> = ({
   filter,
   editingCriterion,
+  hideSearchTerm = false,
   onApply,
   onCancel,
 }) => {
@@ -254,6 +316,9 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
     cloneDeep(filter)
   );
   const [criterion, setCriterion] = useState<Criterion>();
+  // where criterion is in currentFilter.criteria; undefined while it is a new
+  // condition not added yet. There can be several conditions of one kind.
+  const [editingIndex, setEditingIndex] = useState<number>();
 
   const [searchRef, setSearchFocus] = useFocusOnce(!ScreenUtils.isTouch());
 
@@ -261,6 +326,13 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
   const [savingFilter, setSavingFilter] = useState(false);
 
   const [showLoadDialog, setShowLoadDialog] = useState(false);
+  // The save and load filter dialogs hide this one, which loses track of what
+  // was changed in it; once one has been open, Esc stays off.
+  const [leftDialog, setLeftDialog] = useState(false);
+  const escapeProps = useEscapeToCancel({
+    onCancel: () => onCancel(),
+    changed: leftDialog,
+  });
 
   const saveFilter = useSaveFilter();
 
@@ -296,22 +368,43 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
     (option?: CriterionOption) => {
       if (!option) {
         setCriterion(undefined);
+        setEditingIndex(undefined);
         return;
       }
 
       // find the existing criterion if present
-      const existing = criteria.find(
+      const existing = criteria.findIndex(
         (c) => c.criterionOption.type === option.type
       );
-      if (existing) {
-        setCriterion(existing);
+      if (existing !== -1) {
+        setCriterion(criteria[existing]);
+        setEditingIndex(existing);
       } else {
         const newCriterion = filter.makeCriterion(option.type);
         setCriterion(newCriterion);
+        setEditingIndex(undefined);
       }
     },
     [filter, criteria]
   );
+
+  // edits the criterion at index in currentFilter.criteria
+  const editCriterionAt = useCallback(
+    (index: number) => {
+      setCriterion(criteria[index]);
+      setEditingIndex(index);
+    },
+    [criteria]
+  );
+
+  function addAnother() {
+    if (!criterion) return;
+    const c = filter.makeCriterion(criterion.criterionOption.type);
+    // another condition of a grouped one goes into the same group
+    c.filterGroup = criterion.filterGroup;
+    setCriterion(c);
+    setEditingIndex(undefined);
+  }
 
   const ui = configuration?.ui ?? {};
   const [saveUI] = useConfigureUI();
@@ -349,15 +442,30 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
 
   useEffect(() => {
     if (editingCriterionChanged && editingCriterion) {
-      const option = criterionOptions.find((c) => c.type === editingCriterion);
+      if (typeof editingCriterion !== "string") {
+        // currentFilter's criteria are copies of filter's, in the same order
+        const index = filter.criteria.indexOf(editingCriterion);
+        if (index !== -1) {
+          editCriterionAt(index);
+          return;
+        }
+      }
+
+      const type =
+        typeof editingCriterion === "string"
+          ? editingCriterion
+          : editingCriterion.criterionOption.type;
+      const option = criterionOptions.find((c) => c.type === type);
       if (option) {
         optionSelected(option);
       }
     }
   }, [
+    filter,
     editingCriterion,
     criterionOptions,
     optionSelected,
+    editCriterionAt,
     editingCriterionChanged,
   ]);
 
@@ -408,71 +516,76 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
 
   function replaceCriterion(c: Criterion) {
     const newFilter = cloneDeep(currentFilter);
+    let newIndex = editingIndex;
 
     if (!c.isValid()) {
       // remove from the filter if present
-      const newCriteria = criteria.filter((cc) => {
-        return cc.criterionOption.type !== c.criterionOption.type;
-      });
-
-      newFilter.criteria = newCriteria;
-    } else {
-      let found = false;
-
-      const newCriteria = criteria.map((cc) => {
-        if (cc.criterionOption.type === c.criterionOption.type) {
-          found = true;
-          return c;
-        }
-
-        return cc;
-      });
-
-      if (!found) {
-        newCriteria.push(c);
+      if (editingIndex !== undefined) {
+        newFilter.criteria = criteria.filter((_, i) => i !== editingIndex);
       }
-
-      newFilter.criteria = newCriteria;
+      newIndex = undefined;
+    } else if (editingIndex !== undefined) {
+      newFilter.criteria = criteria.map((cc, i) =>
+        i === editingIndex ? c : cc
+      );
+    } else {
+      newFilter.criteria = [...criteria, c];
+      newIndex = newFilter.criteria.length - 1;
     }
 
     setCurrentFilter(newFilter);
     setCriterion(c);
+    setEditingIndex(newIndex);
+  }
+
+  // changes the criterion being edited, once it is in the filter
+  function updateEditing(change: (c: Criterion) => void) {
+    if (editingIndex === undefined || !criterion) return;
+    const c = criterion.clone();
+    change(c);
+    const newFilter = cloneDeep(currentFilter);
+    newFilter.criteria = criteria.map((cc, i) => (i === editingIndex ? c : cc));
+    setCurrentFilter(newFilter);
+    setCriterion(c);
+  }
+
+  // removes the given criteria, which are in currentFilter.criteria
+  function removeCriteria(removed: Criterion[]) {
+    const newFilter = cloneDeep(currentFilter);
+    newFilter.criteria = criteria.filter((cc) => !removed.includes(cc));
+    setCurrentFilter(newFilter);
+
+    if (editingIndex === undefined) return;
+    if (removed.includes(criteria[editingIndex])) {
+      optionSelected(undefined);
+    } else {
+      // the edited criterion moves up past those removed before it
+      const before = criteria
+        .slice(0, editingIndex)
+        .filter((cc) => removed.includes(cc)).length;
+      setEditingIndex(editingIndex - before);
+    }
   }
 
   function removeCriterion(c: Criterion, valueIndex?: number) {
     if (valueIndex !== undefined) {
-      setCurrentFilter(
-        currentFilter.removeCustomFieldCriterion(
-          c.criterionOption.type,
-          valueIndex
-        )
-      );
+      setCurrentFilter(currentFilter.removeCustomFieldValue(c, valueIndex));
     } else {
-      const newFilter = cloneDeep(currentFilter);
-      const newCriteria = criteria.filter((cc) => {
-        return cc.getId() !== c.getId();
-      });
-
-      newFilter.criteria = newCriteria;
-
-      setCurrentFilter(newFilter);
-      if (criterion?.getId() === c.getId()) {
-        optionSelected(undefined);
-      }
+      removeCriteria([c]);
     }
   }
 
+  // the remove button of a kind of criterion removes all of that kind
   function removeCriterionString(c: string) {
-    const cc = criteria.find((ccc) => ccc.criterionOption.type === c);
-    if (cc) {
-      removeCriterion(cc);
-    }
+    removeCriteria(criteria.filter((cc) => cc.criterionOption.type === c));
   }
 
   function onClearAll() {
     const newFilter = cloneDeep(currentFilter);
     newFilter.criteria = [];
     setCurrentFilter(newFilter);
+    // an open condition is now a new one
+    setEditingIndex(undefined);
   }
 
   function onLoadFilter(f: SavedFilterDataFragment) {
@@ -496,7 +609,13 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
   async function onSaveFilter(name: string, id?: string) {
     try {
       setSavingFilter(true);
-      await saveFilter(filter, name, id);
+      const saved = await saveEditedFilter(
+        saveFilter,
+        filter,
+        currentFilter,
+        name,
+        id
+      );
 
       Toast.success(
         intl.formatMessage(
@@ -509,7 +628,7 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
         )
       );
       setShowSaveDialog(false);
-      onApply(currentFilter);
+      onApply(saved);
     } catch (err) {
       Toast.error(err);
     } finally {
@@ -546,6 +665,7 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
       <Modal
         show={!showSaveDialog && !showLoadDialog}
         onHide={() => onCancel()}
+        {...escapeProps}
         // need sfw mode class because dialog is outside body
         className={cx("edit-filter-dialog", {
           "sfw-content-mode": sfwContentMode,
@@ -569,15 +689,20 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
               "criterion-selected": !!criterion,
             })}
           >
-            <div className="search-term-row">
-              <span>
-                <FormattedMessage id="search_filter.search_term" />
-              </span>
-              <SearchTermInput
-                filter={currentFilter}
-                onFilterUpdate={setCurrentFilter}
-              />
-            </div>
+            {!hideSearchTerm && (
+              <div className="search-term-row">
+                <span>
+                  <FormattedMessage id="search_filter.search_term" />
+                </span>
+                <SearchTermInput
+                  filter={currentFilter}
+                  onFilterUpdate={setCurrentFilter}
+                  // nothing is fetched until Apply, which must see every key
+                  // press (#2179)
+                  immediate
+                />
+              </div>
+            )}
             <CriterionOptionList
               criteria={criteriaList}
               currentCriterion={criterion}
@@ -588,13 +713,38 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
               selected={criterion?.criterionOption}
               onRemoveCriterion={(c) => removeCriterionString(c)}
               onTogglePin={(c) => onTogglePinFilter(c)}
+              onAddAnother={
+                // custom fields already hold several conditions, and some
+                // lists can't send repeats
+                editingIndex !== undefined &&
+                !(criterion instanceof CustomFieldsCriterion) &&
+                supportsSubFilters(currentFilter.mode)
+                  ? addAnother
+                  : undefined
+              }
+              currentControls={
+                editingIndex !== undefined && criterion ? (
+                  <CriterionGroupControls
+                    filter={currentFilter}
+                    criterion={criterion}
+                    onChange={updateEditing}
+                  />
+                ) : undefined
+              }
               externallySelected={!!editingCriterion}
             />
             {criteria.length > 0 && (
               <div>
                 <FilterTags
                   criteria={criteria}
-                  onEditCriterion={(c) => optionSelected(c.criterionOption)}
+                  onEditCriterion={(c) => {
+                    const index = criteria.indexOf(c);
+                    if (index !== -1) {
+                      editCriterionAt(index);
+                    } else {
+                      optionSelected(c.criterionOption);
+                    }
+                  }}
                   onRemoveCriterion={removeCriterion}
                   onRemoveAll={() => onClearAll()}
                 />
@@ -606,14 +756,20 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
           <div>
             <Button
               variant="secondary"
-              onClick={() => setShowLoadDialog(true)}
+              onClick={() => {
+                setLeftDialog(true);
+                setShowLoadDialog(true);
+              }}
               title={intl.formatMessage({ id: "actions.load_filter" })}
             >
               <FormattedMessage id="actions.load" />…
             </Button>
             <Button
               variant="secondary"
-              onClick={() => setShowSaveDialog(true)}
+              onClick={() => {
+                setLeftDialog(true);
+                setShowSaveDialog(true);
+              }}
               title={intl.formatMessage({ id: "actions.save_filter" })}
             >
               <FormattedMessage id="actions.save" />…
@@ -623,7 +779,9 @@ export const EditFilterDialog: React.FC<IEditFilterProps> = ({
             <Button variant="secondary" onClick={() => onCancel()}>
               <FormattedMessage id="actions.cancel" />
             </Button>
-            <Button onClick={() => onApply(currentFilter)}>
+            <Button
+              onClick={() => onApply(filterToApply(filter, currentFilter))}
+            >
               <FormattedMessage id="actions.apply" />
             </Button>
           </div>
@@ -642,7 +800,7 @@ export function useShowEditFilter(props: {
   const { filter, setFilter, showModal, closeModal } = props;
 
   const showEditFilter = useCallback(
-    (editingCriterion?: string) => {
+    (editingCriterion?: string | Criterion) => {
       function onApplyEditFilter(f: ListFilterModel) {
         closeModal();
         setFilter(f);

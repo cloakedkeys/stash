@@ -95,6 +95,7 @@ const (
 
 	MaxTranscodeSize          = "max_transcode_size"
 	MaxStreamingTranscodeSize = "max_streaming_transcode_size"
+	TranscodeSkipCodecs       = "transcode_skip_codecs"
 
 	// ffmpeg extra args options
 	TranscodeInputArgs      = "ffmpeg.transcode.input_args"
@@ -102,6 +103,7 @@ const (
 	LiveTranscodeInputArgs  = "ffmpeg.live_transcode.input_args"
 	LiveTranscodeOutputArgs = "ffmpeg.live_transcode.output_args"
 
+	GenerationThreads    = "generation_threads"
 	ParallelTasks        = "parallel_tasks"
 	parallelTasksDefault = 1
 
@@ -121,6 +123,8 @@ const (
 	spriteScreenshotSizeDefault = 160
 
 	PreviewPreset                  = "preview_preset"
+	PreviewCodec                   = "preview_codec"
+	TranscodeCodec                 = "transcode_codec"
 	TranscodeHardwareAcceleration  = "ffmpeg.hardware_acceleration"
 	GenerationHardwareAcceleration = "ffmpeg.hardware_acceleration_generate"
 
@@ -356,6 +360,8 @@ var (
 	defaultGalleryExtensions = []string{"zip", "cbz"}
 	defaultStoryExtensions   = []string{"txt", "text", "md", "markdown"}
 	defaultMenuItems         = []string{"scenes", "audios", "images", "groups", "markers", "galleries", "stories", "folders", "performers", "voice-actors", "studios", "tags"}
+	// Preserve the codecs skipped by default before this setting was added.
+	defaultTranscodeSkipCodecs = []string{"h264", "h265", "hevc"}
 )
 
 type MissingConfigError struct {
@@ -501,8 +507,8 @@ func (i *Config) initialisePublicWhitelist() error {
 		_, ipNet, err := net.ParseCIDR(ip)
 		if err == nil {
 			i.publicIPWhitelist.nets = append(i.publicIPWhitelist.nets, *ipNet)
-		} else if ip := net.ParseIP(ip); ip == nil {
-			i.publicIPWhitelist.addrs = append(i.publicIPWhitelist.addrs, ip)
+		} else if addr := net.ParseIP(ip); addr != nil {
+			i.publicIPWhitelist.addrs = append(i.publicIPWhitelist.addrs, addr)
 		} else {
 			return fmt.Errorf("invalid entry in public whitelist: %s", ip)
 		}
@@ -607,7 +613,7 @@ func (i *Config) set(key string, value interface{}) {
 
 	// test for nil interface as well
 	refVal := reflect.ValueOf(value)
-	if refVal.Kind() == reflect.Ptr && refVal.IsNil() {
+	if refVal.Kind() == reflect.Pointer && refVal.IsNil() {
 		return
 	}
 
@@ -857,7 +863,16 @@ func (i *Config) GetExtraBlobsPaths() []string {
 }
 
 func (i *Config) GetBlobsStorage() BlobsStorageType {
-	ret := BlobsStorageType(i.getString(BlobsStorage))
+	i.RLock()
+	defer i.RUnlock()
+
+	return i.getBlobsStorage()
+}
+
+// getBlobsStorage is GetBlobsStorage without locking, for use by methods that
+// already hold the lock. Assumes read lock held.
+func (i *Config) getBlobsStorage() BlobsStorageType {
+	ret := BlobsStorageType(i.forKey(BlobsStorage).String(BlobsStorage))
 
 	if !ret.IsValid() {
 		// default to database storage
@@ -1162,6 +1177,11 @@ func (i *Config) GetPreviewSegmentDuration() float64 {
 	return i.getFloat64(PreviewSegmentDuration)
 }
 
+// GetGenerationThreads returns ffmpeg encoder threads; zero or less lets ffmpeg choose.
+func (i *Config) GetGenerationThreads() int {
+	return max(0, i.getInt(GenerationThreads))
+}
+
 // GetParallelTasks returns the number of parallel tasks that should be started
 // by scan or generate task.
 func (i *Config) GetParallelTasks() int {
@@ -1261,6 +1281,24 @@ func (i *Config) GetPreviewPreset() models.PreviewPreset {
 	return models.PreviewPreset(ret)
 }
 
+// GetPreviewCodec returns the codec for generated previews and marker previews. Defaults to H264.
+func (i *Config) GetPreviewCodec() models.GeneratedVideoCodec {
+	return getGeneratedVideoCodec(i.getString(PreviewCodec))
+}
+
+// GetTranscodeCodec returns the codec for generated transcodes. Defaults to H264.
+func (i *Config) GetTranscodeCodec() models.GeneratedVideoCodec {
+	return getGeneratedVideoCodec(i.getString(TranscodeCodec))
+}
+
+func getGeneratedVideoCodec(v string) models.GeneratedVideoCodec {
+	ret := models.GeneratedVideoCodec(v)
+	if !ret.IsValid() {
+		return models.GeneratedVideoCodecH264
+	}
+	return ret
+}
+
 func (i *Config) GetTranscodeHardwareAcceleration() bool {
 	return i.getBool(TranscodeHardwareAcceleration)
 }
@@ -1304,6 +1342,23 @@ func (i *Config) GetMaxStreamingTranscodeSize() models.StreamingResolutionEnum {
 	}
 
 	return models.StreamingResolutionEnum(ret)
+}
+
+// GetTranscodeSkipCodecs returns the video codecs for which generated
+// transcodes are skipped. Defaults to h264, h265 and hevc.
+func (i *Config) GetTranscodeSkipCodecs() []string {
+	var ret []string
+	for _, c := range i.getStringSlice(TranscodeSkipCodecs) {
+		if c = strings.ToLower(strings.TrimSpace(c)); c != "" {
+			ret = append(ret, c)
+		}
+	}
+
+	if len(ret) == 0 {
+		return defaultTranscodeSkipCodecs
+	}
+
+	return ret
 }
 
 func (i *Config) GetTranscodeInputArgs() []string {
@@ -1412,10 +1467,12 @@ func (i *Config) GetGuestUserEnabled() bool {
 }
 
 func (i *Config) SetGuestUserEnabled(enabled bool) {
-	i.RLock()
-	defer i.RUnlock()
+	// The write lock, held for both the change and the write: Write takes it
+	// itself, so calling it while holding the read lock would wait forever.
+	i.Lock()
+	defer i.Unlock()
 	i.set(GuestAccountEnabled, enabled)
-	_ = i.Write()
+	_ = i.writeNoLock()
 }
 
 func (i *Config) GetUserGraphqlRateLimit() int {
@@ -2113,7 +2170,7 @@ func (i *Config) Validate() error {
 		}
 	}
 
-	if i.GetBlobsStorage() == BlobStorageTypeFilesystem && i.forKey(BlobsPath).String(BlobsPath) == "" {
+	if i.getBlobsStorage() == BlobStorageTypeFilesystem && i.forKey(BlobsPath).String(BlobsPath) == "" {
 		return MissingConfigError{
 			missingFields: []string{BlobsPath},
 		}
@@ -2136,6 +2193,7 @@ func (i *Config) setDefaultValues() {
 	i.setDefault(Host, hostDefault)
 	i.setDefault(Port, portDefault)
 
+	i.setDefault(GenerationThreads, 4)
 	i.setDefault(ParallelTasks, parallelTasksDefault)
 	i.setDefault(SequentialScanning, SequentialScanningDefault)
 	i.setDefault(PreviewSegmentDuration, previewSegmentDurationDefault)

@@ -56,6 +56,10 @@ func (qb *fileFilterHandler) handle(ctx context.Context, f *filterBuilder) {
 		sub := &fileFilterHandler{sf, qb.isRelated}
 		handleSubFilter(ctx, sub, f, fileFilter.OperatorFilter)
 	}
+
+	handleAllOf(ctx, f, fileFilter.AllOf, func(sf *models.FileFilterType) criterionHandler {
+		return &fileFilterHandler{sf, qb.isRelated}
+	})
 }
 
 func (qb *fileFilterHandler) criterionHandler() criterionHandler {
@@ -71,9 +75,9 @@ func (qb *fileFilterHandler) criterionHandler() criterionHandler {
 			filter: fileFilter.ImageFileFilter,
 		},
 
-		pathCriterionHandler(fileFilter.Path, "folders.path", "files.basename", nil),
+		pathCriterionHandler(fileFilter.Path, "folders.path", "files.basename", qb.addFoldersTable),
 		stringCriterionHandler(fileFilter.Basename, "files.basename"),
-		stringCriterionHandler(fileFilter.Dir, "folders.path"),
+		qb.dirCriterionHandler(fileFilter.Dir),
 		&timestampCriterionHandler{fileFilter.ModTime, "files.mod_time", nil},
 
 		qb.parentFolderCriterionHandler(fileFilter.ParentFolder),
@@ -138,6 +142,26 @@ func (qb *fileFilterHandler) zipFileCriterionHandler(criterion *models.MultiCrit
 				return
 			}
 
+			if !supportedModifier(f, "zip file", criterion.Modifier, models.CriterionModifierIncludes, models.CriterionModifierExcludes) {
+				return
+			}
+
+			inRange, ok := multiCriterionIDsInRange(f, *criterion)
+			if !ok {
+				return
+			}
+			criterion := &inRange
+
+			// the excludes list leaves out items in any of those zip files, and keeps
+			// items that aren't in a zip file, as in the Tags filter (#2235)
+			if len(criterion.Excludes) > 0 {
+				var args []interface{}
+				for _, id := range criterion.Excludes {
+					args = append(args, id)
+				}
+				f.addWhere("(files.zip_file_id IS NULL OR files.zip_file_id NOT IN "+getInBinding(len(criterion.Excludes))+")", args...)
+			}
+
 			if len(criterion.Value) == 0 {
 				return
 			}
@@ -153,7 +177,9 @@ func (qb *fileFilterHandler) zipFileCriterionHandler(criterion *models.MultiCrit
 			case models.CriterionModifierIncludes:
 				whereClause = "files.zip_file_id IN " + getInBinding(len(criterion.Value))
 			case models.CriterionModifierExcludes:
-				whereClause = "files.zip_file_id NOT IN " + getInBinding(len(criterion.Value))
+				// keep files that aren't in a zip file, as the Tags filter's excludes
+				// keeps scenes with no tags (#2235)
+				whereClause = "(files.zip_file_id IS NULL OR files.zip_file_id NOT IN " + getInBinding(len(criterion.Value)) + ")"
 			}
 
 			f.addWhere(whereClause, args...)
@@ -425,4 +451,21 @@ func (qb *imageFileFilterHandler) criterionHandler() criterionHandler {
 
 func (qb *imageFileFilterHandler) addImageFilesTable(f *filterBuilder, joinType joinType) {
 	f.addJoin(joinType, imageFileTable, "", "image_files.file_id = files.id")
+}
+
+// addFoldersTable joins the folder of the file. The query for files joins
+// it too, under the same name, so the two are merged. A filter level that
+// has its own subquery (ALL_OF, OR, NOT) needs its own join, or the
+// condition would refer to the outer query's row (#2169).
+func (qb *fileFilterHandler) addFoldersTable(f *filterBuilder, _ joinType) {
+	f.addLeftJoin(folderTable, "", "files.parent_folder_id = folders.id")
+}
+
+func (qb *fileFilterHandler) dirCriterionHandler(c *models.StringCriterionInput) criterionHandlerFunc {
+	return func(ctx context.Context, f *filterBuilder) {
+		if c != nil {
+			qb.addFoldersTable(f, joinTypeLeft)
+			stringCriterionHandler(c, "folders.path")(ctx, f)
+		}
+	}
 }

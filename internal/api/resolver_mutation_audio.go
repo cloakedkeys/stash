@@ -98,9 +98,16 @@ func (r *mutationResolver) AudioCreate(ctx context.Context, input models.AudioCr
 		}
 	}
 
-	customFields := convertMapJSONNumbers(input.CustomFields)
+	customFields, err := convertCustomFields(input.CustomFields)
+	if err != nil {
+		return nil, err
+	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := r.linkedStudioExists(ctx, models.NewOptionalIntPtr(newAudio.StudioID)); err != nil {
+			return err
+		}
+
 		ret, err = r.Resolver.audioService.Create(ctx, models.CreateAudioInput{
 			Audio:        &newAudio,
 			FileIDs:      fileIDs,
@@ -304,11 +311,15 @@ func (r *mutationResolver) audioUpdate(ctx context.Context, input models.AudioUp
 
 	var customFields *models.CustomFieldsInput
 	if input.CustomFields != nil {
-		cfCopy := *input.CustomFields
-		customFields = &cfCopy
-		// convert json.Numbers to int/float
-		customFields.Full = convertMapJSONNumbers(customFields.Full)
-		customFields.Partial = convertMapJSONNumbers(customFields.Partial)
+		cf, err := handleUpdateCustomFields(*input.CustomFields)
+		if err != nil {
+			return nil, err
+		}
+		customFields = &cf
+	}
+
+	if err := r.linkedStudioExists(ctx, updatedAudio.StudioID); err != nil {
+		return nil, err
 	}
 
 	audio, err := qb.UpdatePartial(ctx, audioID, *updatedAudio)
@@ -395,7 +406,10 @@ func (r *mutationResolver) BulkAudioUpdate(ctx context.Context, input BulkAudioU
 
 	var customFields *models.CustomFieldsInput
 	if input.CustomFields != nil {
-		cf := handleUpdateCustomFields(*input.CustomFields)
+		cf, err := handleUpdateCustomFields(*input.CustomFields)
+		if err != nil {
+			return nil, err
+		}
 		customFields = &cf
 	}
 
@@ -404,6 +418,13 @@ func (r *mutationResolver) BulkAudioUpdate(ctx context.Context, input BulkAudioU
 	// Start the transaction and save the audios
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Audio
+
+		// with no ids nothing is written, so a missing studio is not refused, as before
+		if len(audioIDs) > 0 {
+			if err := r.linkedStudioExists(ctx, updatedAudio.StudioID); err != nil {
+				return err
+			}
+		}
 
 		for _, audioID := range audioIDs {
 			if err := userDataObjectExists(ctx, qb.Find, "audio", audioID); err != nil {
@@ -519,6 +540,9 @@ func (r *mutationResolver) AudioAssignFile(ctx context.Context, input AssignAudi
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := userDataObjectExists(ctx, r.repository.Audio.Find, "audio", audioID); err != nil {
+			return err
+		}
 		return r.Resolver.audioService.AssignFile(ctx, audioID, models.FileID(fileID))
 	}); err != nil {
 		return false, fmt.Errorf("assigning file to audio: %w", err)
@@ -552,7 +576,10 @@ func (r *mutationResolver) AudioMerge(ctx context.Context, input AudioMergeInput
 		}
 
 		if input.Values.CustomFields != nil {
-			cf := handleUpdateCustomFields(*input.Values.CustomFields)
+			cf, err := handleUpdateCustomFields(*input.Values.CustomFields)
+			if err != nil {
+				return nil, err
+			}
 			customFields = &cf
 		}
 	} else {

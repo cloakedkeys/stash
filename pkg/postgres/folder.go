@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"gopkg.in/guregu/null.v4"
 )
 
@@ -267,7 +267,7 @@ func (qb *FolderStore) getMany(ctx context.Context, q *goqu.SelectDataset) ([]*m
 }
 
 func (qb *FolderStore) Find(ctx context.Context, id models.FolderID) (*models.Folder, error) {
-	q := qb.selectDataset().Where(qb.tableMgr.byID(id))
+	q := qb.selectDataset().Prepared(true).Where(qb.tableMgr.byID(id))
 
 	ret, err := qb.get(ctx, q)
 	if err != nil {
@@ -303,16 +303,14 @@ func (qb *FolderStore) FindByIDs(ctx context.Context, ids []models.FolderID) ([]
 
 func (qb *FolderStore) FindMany(ctx context.Context, ids []models.FolderID) ([]*models.Folder, error) {
 	folders := make([]*models.Folder, len(ids))
+	positions := sliceutil.KeyPositions(ids)
 
 	unsorted, err := qb.FindByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 
-	for _, s := range unsorted {
-		i := slices.Index(ids, s.ID)
-		folders[i] = s
-	}
+	sliceutil.PlaceByKey(folders, positions, unsorted, func(s *models.Folder) models.FolderID { return s.ID })
 
 	for i := range folders {
 		if folders[i] == nil {
@@ -420,12 +418,15 @@ func (qb *FolderStore) GetManyParentFolderIDs(ctx context.Context, folderIDs []m
 	for i, folderID := range folderIDs {
 		var parents []models.FolderID
 		currentID := folderID
+		// stop at a folder already seen, so a loop of parent folders ends (#2224)
+		seen := map[models.FolderID]bool{folderID: true}
 
 		for {
 			parentID, exists := folderMap[currentID]
-			if !exists || parentID == 0 {
+			if !exists || parentID == 0 || seen[parentID] {
 				break
 			}
+			seen[parentID] = true
 			parents = append(parents, parentID)
 			currentID = parentID
 		}

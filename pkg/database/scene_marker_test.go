@@ -15,7 +15,7 @@ import (
 )
 
 func TestMarkerFindBySceneID(t *testing.T) {
-	withTxn(func(ctx context.Context) error {
+	runTxn(t, func(ctx context.Context) error {
 		mqb := db.SceneMarker()
 
 		sceneID := sceneIDs[sceneIdxWithMarkers]
@@ -43,7 +43,7 @@ func TestMarkerFindBySceneID(t *testing.T) {
 }
 
 func TestMarkerCountByTagID(t *testing.T) {
-	withTxn(func(ctx context.Context) error {
+	runTxn(t, func(ctx context.Context) error {
 		mqb := db.SceneMarker()
 
 		markerCount, err := mqb.CountByTagID(ctx, tagIDs[tagIdxWithPrimaryMarkers])
@@ -75,7 +75,7 @@ func TestMarkerCountByTagID(t *testing.T) {
 }
 
 func TestMarkerQueryQ(t *testing.T) {
-	withTxn(func(ctx context.Context) error {
+	runTxn(t, func(ctx context.Context) error {
 		q := getSceneTitle(sceneIdxWithMarkers)
 		m, _, err := db.SceneMarker().Query(ctx, nil, &models.FindFilterType{
 			Q: &q,
@@ -96,7 +96,7 @@ func TestMarkerQueryQ(t *testing.T) {
 }
 
 func TestMarkerQuerySortBySceneUpdated(t *testing.T) {
-	withTxn(func(ctx context.Context) error {
+	runTxn(t, func(ctx context.Context) error {
 		sort := "scenes_updated_at"
 		_, _, err := db.SceneMarker().Query(ctx, nil, &models.FindFilterType{
 			Sort: &sort,
@@ -151,7 +151,7 @@ func TestMarkerQueryTags(t *testing.T) {
 		findFilter   *models.FindFilterType
 	}
 
-	withTxn(func(ctx context.Context) error {
+	runTxn(t, func(ctx context.Context) error {
 		testTags := func(t *testing.T, m *models.SceneMarker, markerFilter *models.SceneMarkerFilterType) {
 			tagIDs, err := db.SceneMarker().GetTagIDs(ctx, m.ID)
 			if err != nil {
@@ -274,7 +274,7 @@ func TestMarkerQuerySceneTags(t *testing.T) {
 		findFilter   *models.FindFilterType
 	}
 
-	withTxn(func(ctx context.Context) error {
+	runTxn(t, func(ctx context.Context) error {
 		testTags := func(t *testing.T, m *models.SceneMarker, markerFilter *models.SceneMarkerFilterType) {
 			s, err := db.Scene().Find(ctx, m.SceneID)
 			if err != nil {
@@ -499,6 +499,84 @@ func TestMarkerQueryDuration(t *testing.T) {
 		})
 	}
 
+}
+
+// The marker list's "Scene ..." criteria send the scene's fields inside
+// scene_filter (#1548). Only markers whose scene matches are returned.
+func TestMarkerQuerySceneFilter(t *testing.T) {
+	markersOfScenes := func(match func(sceneIdx int) bool) []int {
+		var ret []int
+		for i, s := range markerSpecs {
+			if match(s.sceneIdx) {
+				ret = append(ret, markerIDs[i])
+			}
+		}
+		return ret
+	}
+
+	sceneTitle := getSceneTitle(sceneIdxWithMarkers)
+	sceneID := strconv.Itoa(sceneIDs[sceneIdxWithMarkers])
+
+	cases := []struct {
+		name         string
+		markerFilter *models.SceneMarkerFilterType
+		want         []int
+	}{
+		{
+			"scene title equals",
+			&models.SceneMarkerFilterType{
+				SceneFilter: &models.SceneFilterType{
+					Title: &models.StringCriterionInput{
+						Value:    sceneTitle,
+						Modifier: models.CriterionModifierEquals,
+					},
+				},
+			},
+			markersOfScenes(func(i int) bool { return i == sceneIdxWithMarkers }),
+		},
+		{
+			"scene title not equals",
+			&models.SceneMarkerFilterType{
+				SceneFilter: &models.SceneFilterType{
+					Title: &models.StringCriterionInput{
+						Value:    sceneTitle,
+						Modifier: models.CriterionModifierNotEquals,
+					},
+				},
+			},
+			markersOfScenes(func(i int) bool { return i != sceneIdxWithMarkers }),
+		},
+		{
+			"scene filter with a marker criterion",
+			&models.SceneMarkerFilterType{
+				Scenes: &models.MultiCriterionInput{
+					Value:    []string{sceneID},
+					Modifier: models.CriterionModifierExcludes,
+				},
+				SceneFilter: &models.SceneFilterType{
+					Title: &models.StringCriterionInput{
+						Value:    sceneTitle,
+						Modifier: models.CriterionModifierEquals,
+					},
+				},
+			},
+			nil,
+		},
+	}
+
+	qb := db.SceneMarker()
+
+	for _, tt := range cases {
+		runWithRollbackTxn(t, tt.name, func(t *testing.T, ctx context.Context) {
+			got, _, err := qb.Query(ctx, tt.markerFilter, nil)
+			if err != nil {
+				t.Errorf("SceneMarkerStore.Query() error = %v", err)
+				return
+			}
+
+			assert.ElementsMatch(t, tt.want, markersToIDs(got))
+		})
+	}
 }
 
 func queryMarkers(ctx context.Context, t *testing.T, sqb models.SceneMarkerReader, markerFilter *models.SceneMarkerFilterType, findFilter *models.FindFilterType) []*models.SceneMarker {

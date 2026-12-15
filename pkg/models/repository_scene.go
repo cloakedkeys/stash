@@ -28,7 +28,7 @@ type SceneFinder interface {
 	FindByPerformerID(ctx context.Context, performerID int) ([]*Scene, error)
 	FindByGalleryID(ctx context.Context, performerID int) ([]*Scene, error)
 	FindByGroupID(ctx context.Context, groupID int) ([]*Scene, error)
-	FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *SceneFilterType) ([][]*Scene, error)
+	FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *SceneFilterType, stashID bool) ([][]*Scene, error)
 }
 
 // SceneQueryer provides methods to query scenes.
@@ -39,6 +39,7 @@ type SceneQueryer interface {
 
 // SceneCounter provides methods to count scenes.
 type SceneCounter interface {
+	GetManyGroupSceneCount(ctx context.Context, groupIDs []int) ([]int, error)
 	Count(ctx context.Context) (int, error)
 	CountByPerformerID(ctx context.Context, performerID int) (int, error)
 	CountByFileID(ctx context.Context, fileID FileID) (int, error)
@@ -96,6 +97,7 @@ type SceneReader interface {
 	SceneCounter
 
 	URLLoader
+	LockedFieldLoader
 	ViewDateReader
 	ODateReader
 	FileIDLoader
@@ -114,6 +116,9 @@ type SceneReader interface {
 	PlayDuration(ctx context.Context) (float64, error)
 	GetCover(ctx context.Context, sceneID int) ([]byte, error)
 	HasCover(ctx context.Context, sceneID int) (bool, error)
+
+	FindPendingFingerprintSubmissions(ctx context.Context, endpoint string) (map[int]string, error)
+	CountPendingFingerprintSubmissions(ctx context.Context, endpoint string) (int, error)
 }
 
 type OHistoryWriter interface {
@@ -145,6 +150,9 @@ type SceneWriter interface {
 	// MergeUserData moves the per-user data of all users from the source scenes to the destination scene.
 	MergeUserData(ctx context.Context, destinationID int, sourceIDs []int, includeViewHistory bool, includeOHistory bool) error
 	CustomFieldsWriter
+
+	QueueFingerprintSubmissions(ctx context.Context, endpoint string, sceneIDs []int) error
+	ClearFingerprintSubmissions(ctx context.Context, endpoint string, stashIDs map[int]string) error
 }
 
 // SceneReaderWriter provides all scene methods.

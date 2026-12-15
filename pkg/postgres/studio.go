@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/stashapp/stash/pkg/librarylimit"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/studio"
 	"github.com/stashapp/stash/pkg/utils"
 )
@@ -389,6 +389,7 @@ func (qb *StudioStore) FindMany(ctx context.Context, ids []int) ([]*models.Studi
 	}
 
 	ret := make([]*models.Studio, len(ids))
+	positions := sliceutil.KeyPositions(ids)
 
 	if len(ids) == 0 {
 		return ret, nil
@@ -402,10 +403,7 @@ func (qb *StudioStore) FindMany(ctx context.Context, ids []int) ([]*models.Studi
 			return err
 		}
 
-		for _, s := range unsorted {
-			i := slices.Index(ids, s.ID)
-			ret[i] = s
-		}
+		sliceutil.PlaceByKey(ret, positions, unsorted, func(s *models.Studio) int { return s.ID })
 
 		return nil
 	}); err != nil {
@@ -423,7 +421,11 @@ func (qb *StudioStore) FindMany(ctx context.Context, ids []int) ([]*models.Studi
 
 // returns nil, sql.ErrNoRows if not found
 func (qb *StudioStore) find(ctx context.Context, id int) (*models.Studio, error) {
-	q := qb.selectDataset().Where(qb.tableMgr.byID(id))
+	if idOutOfRange(id) {
+		return nil, sql.ErrNoRows
+	}
+
+	q := qb.selectDataset().Prepared(true).Where(qb.tableMgr.byID(id))
 
 	ret, err := qb.get(ctx, q)
 	if err != nil {
@@ -774,11 +776,12 @@ func (qb *StudioStore) sortByLatestScene(direction string) string {
 	return " ORDER BY (" + selectStudioLatestSceneSQL + ") " + direction
 }
 
+// UNION drops a studio already found, so a loop of parent studios ends (#2217)
 func (qb *StudioStore) sortByScenesCountAll(direction string) string {
 	return fmt.Sprintf(` ORDER BY (
 		WITH RECURSIVE sub_studios AS (
 			SELECT s.id FROM %[1]s s WHERE s.id = %[1]s.id
-			UNION ALL
+			UNION
 			SELECT s.id FROM %[1]s s
 			INNER JOIN sub_studios ss ON s.parent_id = ss.id
 		)
@@ -793,11 +796,12 @@ func (qb *StudioStore) sortByPerformerCount(direction string) string {
 	return " ORDER BY (" + selectStudioPerformerCountSQL + ") " + getSortDirection(direction)
 }
 
+// UNION drops a studio already found, so a loop of parent studios ends (#2217)
 func (qb *StudioStore) sortByPerformerCountAll(direction string) string {
 	return fmt.Sprintf(` ORDER BY (
 		WITH RECURSIVE sub_studios AS (
 			SELECT s.id FROM %[1]s s WHERE s.id = %[1]s.id
-			UNION ALL
+			UNION
 			SELECT s.id FROM %[1]s s
 			INNER JOIN sub_studios ss ON s.parent_id = ss.id
 		)
@@ -843,11 +847,12 @@ func (qb *StudioStore) sortByOCounter(ctx context.Context, direction string) str
 	) %[6]s`, studioTable, studioIDColumn, sceneTable, scenesODatesTable, imageTable, getSortDirection(direction), currentUserID(ctx), imagesUserDataTable, galleryTable, galleriesUserDataTable, audioTable, audiosODatesTable)
 }
 
+// UNION drops a studio already found, so a loop of parent studios ends (#2217)
 func (qb *StudioStore) sortByOCounterAll(ctx context.Context, direction string) string {
 	return fmt.Sprintf(` ORDER BY (
 		WITH RECURSIVE sub_studios AS (
 			SELECT s.id FROM %[1]s s WHERE s.id = %[1]s.id
-			UNION ALL
+			UNION
 			SELECT ch.id FROM %[1]s ch
 			INNER JOIN sub_studios ss ON ch.parent_id = ss.id
 		)

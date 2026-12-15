@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -44,7 +45,7 @@ const (
 	stampBusyTimeout = time.Second
 )
 
-var appSchemaVersion uint = 107
+var appSchemaVersion uint = 112
 
 //go:embed migrations/*.sql
 var migrationsBox embed.FS
@@ -78,6 +79,10 @@ type Database struct {
 	dbPath  string
 
 	schemaVersion uint
+
+	// privateFile is set for a file that only this Stash opens, so its upgrade
+	// takes no upgrade lock (SetPrivateFile)
+	privateFile bool
 
 	// resetMu drains active database users and excludes new ones throughout reset.
 	resetMu sync.RWMutex
@@ -152,6 +157,12 @@ func (db *Database) Ready() error {
 // ready is called with resetMu held.
 func (db *Database) ready() error {
 	if db.readDB == nil || db.writeDB == nil {
+		if db.schemaVersion != 0 && db.schemaVersion < appSchemaVersion {
+			return &database.MigrationNeededError{
+				CurrentSchemaVersion:  db.schemaVersion,
+				RequiredSchemaVersion: appSchemaVersion,
+			}
+		}
 		return database.ErrDatabaseNotInitialized
 	}
 
@@ -175,7 +186,7 @@ func (db *Database) Open(ctx context.Context, dbPath string) error {
 
 	db.dbPath, _ = strings.CutPrefix(dbPath, string(database.SqliteBackend)+":")
 
-	databaseSchemaVersion, err := db.getDatabaseSchemaVersion()
+	databaseSchemaVersion, err := db.getDatabaseSchemaVersion(ctx)
 	if err != nil {
 		return fmt.Errorf("getting database schema version: %w", err)
 	}
@@ -194,6 +205,15 @@ func (db *Database) Open(ctx context.Context, dbPath string) error {
 			return &database.MismatchedSchemaVersionError{
 				CurrentSchemaVersion:  databaseSchemaVersion,
 				RequiredSchemaVersion: appSchemaVersion,
+			}
+		}
+
+		// the upgrade isn't done until a follow-up step that didn't finish has
+		// run. A database that still needs migrating isn't used until then, and
+		// the migration runs them first, so it stays open to be migrated.
+		if databaseSchemaVersion == appSchemaVersion {
+			if err := db.runPendingPostMigrations(ctx); err != nil {
+				return err
 			}
 		}
 
@@ -251,10 +271,52 @@ func (db *Database) Close() error {
 		db.writeDB = nil
 	}
 
+	db.removeWAL()
+
 	return nil
 }
 
+// removeWAL has SQLite delete the -wal and -shm files that closing the pools
+// left behind. SQLite deletes them when the last connection to the database
+// closes, but only if that connection can write. Until the database is
+// upgraded nothing uses the write pool, so the last connection is a read-only
+// one and the files stay (#2111). Closing a writable connection, which doesn't
+// run PRAGMA optimize, removes them. If another connection still has the
+// database open, SQLite leaves them alone.
+func (db *Database) removeWAL() {
+	if db.dbPath == "" {
+		return
+	}
+	if exists, _ := fsutil.FileExists(db.dbPath + "-wal"); !exists {
+		return
+	}
+	// never create a database: the file may have been deleted while Stash ran
+	if exists, _ := fsutil.FileExists(db.dbPath); !exists {
+		return
+	}
+
+	// mode=rw can't create the file either. Don't wait for another program's
+	// lock: if it has the database, the files are its to keep, so give up at
+	// once, as PRAGMA optimize on close does (#2082).
+	conn, err := sqlx.Open(sqlite3DriverNoOptimize, "file:"+db.dbPath+"?mode=rw&_journal=WAL&_busy_timeout=0")
+	if err != nil {
+		logger.Warnf("removing the database's temporary files: %v", err)
+		return
+	}
+	// opening the connection sets WAL mode, which opens the -wal file
+	if err := conn.Ping(); err != nil {
+		logger.Warnf("removing the database's temporary files: %v", err)
+	}
+	if err := conn.Close(); err != nil {
+		logger.Warnf("removing the database's temporary files: %v", err)
+	}
+}
+
 func (db *Database) open(disableForeignKeys bool, writable bool) (*sqlx.DB, error) {
+	return db.openWithDriver(sqlite3Driver, disableForeignKeys, writable)
+}
+
+func (db *Database) openWithDriver(driverName string, disableForeignKeys bool, writable bool) (*sqlx.DB, error) {
 	// https://github.com/mattn/go-sqlite3
 	// 5s timeout is the default.
 	url := "file:" + db.dbPath + fmt.Sprintf("?_journal=WAL&_sync=NORMAL&_busy_timeout=%d", busyTimeout.Milliseconds())
@@ -274,7 +336,7 @@ func (db *Database) open(disableForeignKeys bool, writable bool) (*sqlx.DB, erro
 		url += "&_cache_size=" + cacheSize
 	}
 
-	conn, err := sqlx.Open(sqlite3Driver, url)
+	conn, err := sqlx.Open(driverName, url)
 	if err != nil {
 		return nil, fmt.Errorf("db.Open(): %w", err)
 	}
@@ -335,29 +397,43 @@ func (db *Database) stampAppVersionOn(ctx context.Context) error {
 }
 
 func (db *Database) openReadDB() error {
+	return db.openReadDBWithDriver(sqlite3Driver)
+}
+
+func (db *Database) openReadDBWithDriver(driverName string) error {
 	const (
 		disableForeignKeys = false
 		writable           = false
 	)
 	var err error
-	db.readDB, err = db.open(disableForeignKeys, writable)
+	db.readDB, err = db.openWithDriver(driverName, disableForeignKeys, writable)
+	if err != nil {
+		return err
+	}
 	db.readDB.SetMaxOpenConns(maxReadConnections)
 	db.readDB.SetMaxIdleConns(maxReadConnections)
 	db.readDB.SetConnMaxIdleTime(dbConnTimeout)
-	return err
+	return nil
 }
 
 func (db *Database) openWriteDB() error {
+	return db.openWriteDBWithDriver(sqlite3Driver)
+}
+
+func (db *Database) openWriteDBWithDriver(driverName string) error {
 	const (
 		disableForeignKeys = false
 		writable           = true
 	)
 	var err error
-	db.writeDB, err = db.open(disableForeignKeys, writable)
+	db.writeDB, err = db.openWithDriver(driverName, disableForeignKeys, writable)
+	if err != nil {
+		return err
+	}
 	db.writeDB.SetMaxOpenConns(maxWriteConnections)
 	db.writeDB.SetMaxIdleConns(maxWriteConnections)
 	db.writeDB.SetConnMaxIdleTime(dbConnTimeout)
-	return err
+	return nil
 }
 
 func (db *Database) Remove() error {
@@ -461,9 +537,142 @@ func (db *Database) Anonymise(outPath string) error {
 	return anon.Anonymise(context.Background())
 }
 
+// RestoreFromBackup replaces the database file with the backup, which is moved
+// into its place. The database is closed first: Windows won't replace a file
+// that's open (#2117), and an old -wal file left beside the restored database
+// would be applied to it. If it was open, it's opened again afterwards. If the
+// backup can't be moved into place, it's left where it was.
 func (db *Database) RestoreFromBackup(backupPath string) error {
+	db.resetMu.Lock()
+	defer db.resetMu.Unlock()
+
 	logger.Infof("Restoring backup database %s into %s", backupPath, db.dbPath)
-	return os.Rename(backupPath, db.dbPath)
+
+	wasOpen := db.readDB != nil || db.writeDB != nil
+
+	err := db.Close()
+	if err != nil {
+		// a pool that failed to close can't be used again either
+		db.dropPools()
+		err = fmt.Errorf("closing the database: %w", err)
+	} else {
+		err = db.checkClosed()
+	}
+	if err == nil {
+		err = moveIntoPlace(backupPath, db.dbPath)
+		if err == nil {
+			if wasOpen {
+				if err := db.Open(context.Background(), db.dbPath); err != nil {
+					return fmt.Errorf("%w (from %s): %w", database.ErrRestoredNotReopened, backupPath, err)
+				}
+			}
+			return nil
+		}
+	}
+	err = fmt.Errorf("restoring the backup %s, which is left as it was: %w", backupPath, err)
+
+	// back to the database as it was
+	if wasOpen {
+		if openErr := db.Open(context.Background(), db.dbPath); openErr != nil {
+			err = fmt.Errorf("%w; opening the database again also failed: %v", err, openErr)
+		}
+	}
+	return err
+}
+
+// renameFile is os.Rename. Tests replace it to stand in for a move between
+// drives, and syncFile and syncDir to stand in for a failing disk.
+var (
+	renameFile = os.Rename
+	// Windows only syncs a file opened for writing
+	syncFile = func(path string) error { return syncPath(path, os.O_RDWR) }
+	syncDir  = func(dir string) error {
+		// Windows can't sync a directory, and doesn't need to
+		if runtime.GOOS == "windows" {
+			return nil
+		}
+		return syncPath(dir, os.O_RDONLY)
+	}
+)
+
+// syncPath writes the file or directory at path to disk.
+func syncPath(path string, flag int) error {
+	f, err := os.OpenFile(path, flag, 0)
+	if err != nil {
+		return err
+	}
+	err = f.Sync()
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
+// moveIntoPlace moves the backup over the database file. A rename can't move
+// a file to another drive or volume (#2123), so when it fails, the backup is
+// copied beside the database, and the copy renamed over it. That way the
+// database is still replaced in one step, and a failed copy leaves it alone.
+// fsutil.SafeMove can't be used, because its copy won't replace a file. The
+// backup is removed once it's in place, as a move would.
+func moveIntoPlace(backupPath, dbPath string) error {
+	renameErr := renameFile(backupPath, dbPath)
+	if renameErr == nil {
+		return nil
+	}
+
+	tmp := dbPath + ".restoring"
+	// left by an earlier restore that stopped part way
+	_ = os.Remove(tmp)
+	if err := fsutil.CopyFile(backupPath, tmp); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("copying it failed: %w; moving it failed first: %v", err, renameErr)
+	}
+	// on disk before it replaces the database, so a power cut can't leave a
+	// half-written database
+	if err := syncFile(tmp); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("saving a copy of it to disk failed: %w; moving it failed first: %v", err, renameErr)
+	}
+	if err := renameFile(tmp, dbPath); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("replacing the database with a copy of it failed: %w; moving it failed first: %v", err, renameErr)
+	}
+	// and the rename too. The database is already restored, so if this fails,
+	// keep the backup in case the rename is lost.
+	if err := syncDir(filepath.Dir(dbPath)); err != nil {
+		logger.Warnf("The backup %s was restored, but saving the change to disk failed, so the backup is kept: %v", backupPath, err)
+		return nil
+	}
+	if err := os.Remove(backupPath); err != nil {
+		logger.Warnf("The backup %s was restored, but couldn't be removed: %v", backupPath, err)
+	}
+	return nil
+}
+
+// dropPools closes whatever Close left open after an error, ignoring further
+// errors, so that the pools can be opened again.
+func (db *Database) dropPools() {
+	db.lock()
+	defer db.unlock()
+
+	for _, pool := range []**sqlx.DB{&db.readDB, &db.writeDB} {
+		if *pool != nil {
+			_ = (*pool).Close()
+			*pool = nil
+		}
+	}
+}
+
+// checkClosed returns an error if the database's -wal or -shm file is still
+// there after closing it, which means another connection still has it open.
+// Restoring over it then would mix the backup with that connection's changes.
+func (db *Database) checkClosed() error {
+	for _, f := range []string{db.dbPath + "-wal", db.dbPath + "-shm"} {
+		if exists, _ := fsutil.FileExists(f); exists {
+			return fmt.Errorf("the database is still open elsewhere: %s is still there", f)
+		}
+	}
+	return nil
 }
 
 func (db *Database) AppSchemaVersion() uint {

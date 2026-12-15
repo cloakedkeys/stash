@@ -1,3 +1,4 @@
+import { GroupPartLabel } from "../Groups/GroupPartLabel";
 import ImageUtils from "src/utils/image";
 import { FavoriteIcon } from "../Shared/FavoriteIcon";
 import { useSceneUserDataUpdate } from "src/core/StashService";
@@ -153,6 +154,7 @@ interface ISceneCardProps {
   zoomIndex?: number;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   fromGroupId?: string;
+  onMove?: (srcIds: string[], targetId: string, after: boolean) => void;
 }
 
 const Description: React.FC<{
@@ -225,6 +227,10 @@ const SceneCardPopovers = React.memo(
     function maybeRenderGroupPopoverButton() {
       if (props.scene.groups.length <= 0) return;
 
+      const numberedGroups = props.scene.groups.filter(
+        (g) => g.scene_index != null
+      );
+      const part = numberedGroups.length === 1 ? numberedGroups[0] : undefined;
       const popoverContent = props.scene.groups.map((sceneGroup) => (
         <GroupTag key={sceneGroup.group.id} group={sceneGroup.group} />
       ));
@@ -239,6 +245,14 @@ const SceneCardPopovers = React.memo(
             <Icon icon={faFilm} />
             <span>{props.scene.groups.length}</span>
           </Button>
+          {part && (
+            <span className="ml-2">
+              <GroupPartLabel
+                group={part.group}
+                sceneNumber={part.scene_index!}
+              />
+            </span>
+          )}
         </HoverPopover>
       );
     }
@@ -535,6 +549,8 @@ export const SceneCard = React.memo(
     return (
       <GridCard
         className={`scene-card ${zoomIndex()} ${filelessClass()}`}
+        objectId={props.scene.id}
+        onMove={props.onMove}
         url={sceneLink}
         title={objectTitle(props.scene)}
         width={props.width}

@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"errors"
 	"fmt"
 	"math/rand"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/utils"
 )
 
 func selectAll(tableName string) string {
@@ -139,7 +141,7 @@ func getRandomSort(tableName string, direction string, seed uint64) string {
 	// ORDER BY ((n+seed)*(n+seed)*p1 + (n+seed)*p2) % p3
 	// since sqlite converts overflowing numbers to reals, a custom db function that uses uints with overflow should be faster,
 	// however in practice the overhead of calling a custom function vastly outweighs the benefits
-	return fmt.Sprintf(" ORDER BY (%[1]s + %[2]d) * (%[1]s + %[2]d) * 52959209 + (%[1]s + %[2]d) * 1047483763 %% 2147483647 %[3]s", colName, seed, direction)
+	return fmt.Sprintf(" ORDER BY mod((%[1]s + %[2]d) * (%[1]s + %[2]d) * 52959209 + (%[1]s + %[2]d) * 1047483763, 2147483647) %[3]s", colName, seed, direction)
 }
 
 func getCountSort(primaryTable, joinTable, primaryFK, direction string) string {
@@ -373,6 +375,42 @@ func getMultiCriterionClause(primaryTable, foreignTable, joinTable, primaryFK, f
 	}
 
 	return whereClause, havingClause
+}
+
+// supportedModifier refuses a modifier that a filter doesn't handle, with
+// an error, instead of ignoring it and returning everything. It uses the
+// same error as the gallery parent folder filter (#2235).
+func supportedModifier(f *filterBuilder, name string, m models.CriterionModifier, supported ...models.CriterionModifier) bool {
+	for _, s := range supported {
+		if m == s {
+			return true
+		}
+	}
+	f.setError(fmt.Errorf("invalid modifier for %s criterion: %s", name, m))
+	return false
+}
+
+// idValues checks that criterion ids are numbers, so that an id that isn't a
+// number is refused instead of reaching the query text (#2235). It returns
+// each as a number literal that is safe in the query text. A number too
+// large for 64 bits is kept as its digits: SQLite reads it as a real number
+// that no id equals, so it matches nothing, as on PostgreSQL (#2248).
+func idValues(values []string) ([]string, error) {
+	ret := make([]string, len(values))
+	for i, v := range values {
+		id, err := strconv.ParseInt(v, 10, 64)
+		switch {
+		case err == nil:
+			ret[i] = strconv.FormatInt(id, 10)
+		case errors.Is(err, strconv.ErrRange) && utils.IsIntegerText(v):
+			// ParseInt stops reading at the overflow, so the whole value is
+			// checked to be a sign and digits before it goes in the query text
+			ret[i] = v
+		default:
+			return nil, fmt.Errorf("invalid id %q: must be a number", v)
+		}
+	}
+	return ret, nil
 }
 
 func getCountCriterionClause(primaryTable, joinTable, primaryFK string, criterion models.IntCriterionInput) (string, []interface{}) {

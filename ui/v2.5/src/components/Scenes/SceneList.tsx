@@ -1,4 +1,6 @@
+import { Criterion } from "src/models/list-filter/criteria/criterion";
 import { useListOperationShortcuts } from "../List/keyboardShortcuts";
+import { useToast } from "src/hooks/Toast";
 import { useCanModify } from "src/hooks/CurrentUser";
 import React, { useCallback, useEffect, useMemo } from "react";
 import cloneDeep from "lodash-es/cloneDeep";
@@ -10,6 +12,7 @@ import { queryFindScenes, useFindScenes } from "src/core/StashService";
 import { ListFilterModel } from "src/models/list-filter/filter";
 import { DisplayMode } from "src/models/list-filter/types";
 import { Tagger } from "../Tagger/scenes/SceneTagger";
+import { GroupSceneNumbers } from "../Groups/GroupDetails/GroupSceneNumbers";
 import { IPlaySceneOptions, SceneQueue } from "src/models/sceneQueue";
 import { SceneWallPanel } from "./SceneWallPanel";
 import { SceneListTable } from "./SceneListTable";
@@ -29,7 +32,10 @@ import { View } from "../List/views";
 import { FileSize } from "../Shared/FileSize";
 import { LoadedContent } from "../List/PagedList";
 import { useCloseEditDelete, useFilterOperations } from "../List/util";
-import { ListOperations } from "../List/ListOperationButtons";
+import {
+  IListFilterOperation,
+  ListOperations,
+} from "../List/ListOperationButtons";
 import { useFilteredItemList } from "../List/ItemList";
 import {
   Sidebar,
@@ -59,7 +65,10 @@ import { Pagination, PaginationIndex } from "../List/Pagination";
 import { Button } from "react-bootstrap";
 import useFocus from "src/utils/focus";
 import { useZoomKeybinds } from "../List/ZoomSlider";
-import { FilteredListToolbar } from "../List/FilteredListToolbar";
+import {
+  FilteredListToolbar,
+  IItemListOperation,
+} from "../List/FilteredListToolbar";
 import { FilterTags } from "../List/FilterTags";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
 
@@ -195,9 +204,18 @@ const SceneList: React.FC<{
   onSelectChange: (id: string, selected: boolean, shiftKey: boolean) => void;
   fromGroupId?: string;
   onSort?: (value: string) => void;
+  onMove?: (srcIds: string[], targetId: string, after: boolean) => void;
 }> = PatchComponent(
   "SceneList",
-  ({ scenes, filter, selectedIds, onSelectChange, fromGroupId, onSort }) => {
+  ({
+    scenes,
+    filter,
+    selectedIds,
+    onSelectChange,
+    fromGroupId,
+    onSort,
+    onMove,
+  }) => {
     const canModify = useCanModify();
     const activeSortColumn = sortFieldToColumn(
       sceneSortColumnMap,
@@ -222,6 +240,7 @@ const SceneList: React.FC<{
           selectedIds={selectedIds}
           onSelectChange={onSelectChange}
           fromGroupId={fromGroupId}
+          onMove={canModify ? onMove : undefined}
         />
       );
     }
@@ -275,7 +294,7 @@ const SidebarContent: React.FC<{
   view?: View;
   sidebarOpen: boolean;
   onClose?: () => void;
-  showEditFilter: (editingCriterion?: string) => void;
+  showEditFilter: (editingCriterion?: string | Criterion) => void;
   count?: number;
   focus?: ReturnType<typeof useFocus>;
 }> = ({
@@ -372,6 +391,14 @@ const SidebarContent: React.FC<{
 };
 
 interface IFilteredScenes {
+  manualSortBy?: string;
+  onMove?: (
+    srcIds: string[],
+    targetId: string,
+    after: boolean,
+    direction: GQL.SortDirectionEnum
+  ) => Promise<void>;
+  extraOperations?: IItemListOperation<GQL.FindScenesQueryResult>[];
   filterHook?: (filter: ListFilterModel) => ListFilterModel;
   defaultSort?: string;
   view?: View;
@@ -383,12 +410,23 @@ export const FilteredSceneList = PatchComponent(
   "FilteredSceneList",
   (props: IFilteredScenes) => {
     const intl = useIntl();
+    const Toast = useToast();
+    const canModify = useCanModify();
     const history = useHistory();
     const location = useLocation();
 
     const searchFocus = useFocus();
 
-    const { filterHook, defaultSort, view, alterQuery, fromGroupId } = props;
+    const {
+      filterHook,
+      defaultSort,
+      view,
+      alterQuery,
+      fromGroupId,
+      extraOperations = [],
+      manualSortBy,
+      onMove,
+    } = props;
 
     // States
     const {
@@ -433,6 +471,20 @@ export const FilteredSceneList = PatchComponent(
 
     const { effectiveFilter, result, cachedResult, items, totalCount } =
       queryResult;
+    const canMove = canModify && manualSortBy && filter.sortBy === manualSortBy;
+    async function moveScenes(
+      srcIds: string[],
+      targetId: string,
+      after: boolean
+    ) {
+      if (!canMove || !onMove) return;
+      try {
+        await onMove(srcIds, targetId, after, filter.sortDirection);
+        await result.refetch();
+      } catch (e) {
+        Toast.error(e);
+      }
+    }
 
     const {
       selectedIds,
@@ -565,7 +617,19 @@ export const FilteredSceneList = PatchComponent(
       );
     }
 
+    const convertedExtraOperations: IListFilterOperation[] =
+      extraOperations.map((o) => ({
+        ...o,
+        isDisplayed: o.isDisplayed
+          ? () => o.isDisplayed!(result, filter, selectedIds)
+          : undefined,
+        onClick: () => {
+          o.onClick(result, filter, selectedIds);
+        },
+      }));
+
     const otherOperations = [
+      ...convertedExtraOperations,
       {
         text: intl.formatMessage({ id: "actions.play" }),
         onClick: () => onPlay(),
@@ -628,7 +692,7 @@ export const FilteredSceneList = PatchComponent(
         isDisplayed: () => hasSelection,
       },
       {
-        text: `${intl.formatMessage({ id: "actions.merge" })}…`,
+        text: `${intl.formatMessage({ id: "actions.merge_metadata" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: () => onMerge(),
         isDisplayed: () => hasSelection,
@@ -703,9 +767,7 @@ export const FilteredSceneList = PatchComponent(
                 <FilterTags
                   view={view}
                   criteria={filter.criteria}
-                  onEditCriterion={(c) =>
-                    showEditFilter(c.criterionOption.type)
-                  }
+                  onEditCriterion={(c) => showEditFilter(c)}
                   onRemoveCriterion={removeCriterion}
                   onRemoveAll={clearAllCriteria}
                 />
@@ -726,16 +788,24 @@ export const FilteredSceneList = PatchComponent(
                   />
                 </div>
 
-                <LoadedContent loading={result.loading} error={result.error}>
-                  <SceneList
-                    filter={effectiveFilter}
-                    scenes={items}
-                    selectedIds={selectedIds}
-                    onSelectChange={onSelectChange}
-                    fromGroupId={fromGroupId}
-                    onSort={onSort}
-                  />
-                </LoadedContent>
+                <GroupSceneNumbers
+                  key={`${fromGroupId}-${filter.currentPage}`}
+                  scenes={items}
+                  groupId={fromGroupId}
+                  onSaved={() => result.refetch()}
+                >
+                  <LoadedContent loading={result.loading} error={result.error}>
+                    <SceneList
+                      filter={effectiveFilter}
+                      scenes={items}
+                      selectedIds={selectedIds}
+                      onSelectChange={onSelectChange}
+                      fromGroupId={fromGroupId}
+                      onSort={onSort}
+                      onMove={canMove && onMove ? moveScenes : undefined}
+                    />
+                  </LoadedContent>
+                </GroupSceneNumbers>
 
                 {totalCount > filter.itemsPerPage && (
                   <div className="pagination-footer-container">

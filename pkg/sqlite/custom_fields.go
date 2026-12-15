@@ -11,6 +11,7 @@ import (
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/sliceutil"
 )
 
 const maxCustomFieldNameLength = 64
@@ -103,16 +104,12 @@ func (s *customFieldsStore) validateCustomFieldName(fieldName string) error {
 func getSQLValueFromCustomFieldInput(input interface{}) (interface{}, error) {
 	switch v := input.(type) {
 	case json.Number:
-		if i, err := v.Int64(); err == nil {
-			return i, nil
-		}
-
-		f, err := v.Float64()
+		n, err := models.JSONNumberValue(v)
 		if err != nil {
-			return nil, fmt.Errorf("invalid custom field number %q: %w", v, err)
+			return nil, fmt.Errorf("invalid custom field number: %w", err)
 		}
 
-		return f, nil
+		return n, nil
 	case []interface{}, map[string]interface{}:
 		// TODO - in future it would be nice to convert to a JSON string
 		// however, we would need some way to differentiate between a JSON string and a regular string
@@ -209,10 +206,7 @@ func (s *customFieldsStore) GetCustomFieldsBulk(ctx context.Context, ids []int) 
 		ret[i] = make(map[string]interface{})
 	}
 
-	idi := make(map[int]int, len(ids))
-	for i, id := range ids {
-		idi[id] = i
-	}
+	idi := idToIndexMap(ids)
 
 	err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
 		var id int
@@ -235,6 +229,8 @@ func (s *customFieldsStore) GetCustomFieldsBulk(ctx context.Context, ids []int) 
 	if err != nil {
 		return nil, fmt.Errorf("getting custom fields: %w", err)
 	}
+
+	sliceutil.FillRepeats(ret, ids)
 
 	return ret, nil
 }

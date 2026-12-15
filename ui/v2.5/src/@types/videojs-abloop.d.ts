@@ -2,10 +2,12 @@
 
 declare module "videojs-abloop" {
   import videojs from "video.js";
+  import type Player from "video.js/dist/types/player";
+  import type VjsPlugin from "video.js/dist/types/plugin";
 
   declare function abLoopPlugin(
     window: Window & typeof globalThis,
-    player: videojs
+    player: typeof videojs
   ): abLoopPlugin.Plugin;
 
   declare namespace abLoopPlugin {
@@ -19,23 +21,19 @@ declare module "videojs-abloop" {
       pauseAfterLooping: boolean;
     }
 
-    class Plugin extends videojs.Plugin {
+    class Plugin extends VjsPlugin {
       getOptions(): Options;
       setOptions(o: Options): void;
       // assignable by callers to be notified whenever the loop options
       // change, whether via setOptions() or any other API method
-      onOptionsChange?: (
-        details: unknown,
-        api: Plugin,
-        player: videojs.Player
-      ) => void;
+      onOptionsChange?: (details: unknown, api: Plugin, player: Player) => void;
     }
   }
 
   export = abLoopPlugin;
 
-  declare module "video.js" {
-    interface VideoJsPlayer {
+  declare module "video.js/dist/types/player" {
+    export default interface Player {
       abLoopPlugin: abLoopPlugin.Plugin;
     }
   }

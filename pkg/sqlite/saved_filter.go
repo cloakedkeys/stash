@@ -6,14 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/stashapp/stash/pkg/database"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/sliceutil"
 )
 
 const (
@@ -78,12 +79,18 @@ func (r *savedFilterRow) resolve() *models.SavedFilter {
 		decodeJSON(r.FindFilter, &ret.FindFilter)
 	}
 	if r.ObjectFilter != "" {
-		ret.ObjectFilter = make(map[string]interface{})
-		decodeJSON(r.ObjectFilter, &ret.ObjectFilter)
+		var err error
+		ret.ObjectFilter, err = database.DecodeSavedFilterMap(r.ObjectFilter)
+		if err != nil {
+			logger.Errorf("error decoding saved filter ObjectFilter: %v", err)
+		}
 	}
 	if r.UIOptions != "" {
-		ret.UIOptions = make(map[string]interface{})
-		decodeJSON(r.UIOptions, &ret.UIOptions)
+		var err error
+		ret.UIOptions, err = database.DecodeSavedFilterMap(r.UIOptions)
+		if err != nil {
+			logger.Errorf("error decoding saved filter UIOptions: %v", err)
+		}
 	}
 
 	return ret
@@ -187,6 +194,7 @@ func (qb *SavedFilterStore) Find(ctx context.Context, id int) (*models.SavedFilt
 
 func (qb *SavedFilterStore) FindMany(ctx context.Context, ids []int, ignoreNotFound bool) ([]*models.SavedFilter, error) {
 	ret := make([]*models.SavedFilter, len(ids))
+	positions := sliceutil.KeyPositions(ids)
 
 	table := qb.table()
 	q := qb.selectDataset(ctx).Prepared(true).Where(table.Col(idColumn).In(ids))
@@ -195,10 +203,7 @@ func (qb *SavedFilterStore) FindMany(ctx context.Context, ids []int, ignoreNotFo
 		return nil, err
 	}
 
-	for _, s := range unsorted {
-		i := slices.Index(ids, s.ID)
-		ret[i] = s
-	}
+	sliceutil.PlaceByKey(ret, positions, unsorted, func(s *models.SavedFilter) int { return s.ID })
 
 	if !ignoreNotFound {
 		for i := range ret {
@@ -283,6 +288,9 @@ func (qb *SavedFilterStore) FindByMode(ctx context.Context, mode models.FilterMo
 	return ret, nil
 }
 
+// All returns the current user's saved filters ordered by mode and then name,
+// on both databases.
 func (qb *SavedFilterStore) All(ctx context.Context) ([]*models.SavedFilter, error) {
-	return qb.getMany(ctx, qb.selectDataset(ctx))
+	table := qb.table()
+	return qb.getMany(ctx, qb.selectDataset(ctx).Order(table.Col("mode").Asc(), table.Col("name").Asc()))
 }

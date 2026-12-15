@@ -33,8 +33,10 @@
     "add_sub_groups": "Add Sub-Groups",
     "add_o": "Add O",
     "add_play": "Add play",
+    "add_scenes": "Add scenes…",
     "add_stash_id": "Add Stash ID",
     "add_to_entity": "Add to {entityType}",
+    "add_to_gallery": "Add to gallery…",
     "allow": "Allow",
     "allow_temporarily": "Allow temporarily",
     "anonymise": "Anonymise",
@@ -54,8 +56,11 @@
     "close": "Close",
     "confirm": "Confirm",
     "continue": "Continue",
+    "copy_from_linked_gallery": "Copy from linked gallery",
+    "copy_from_linked_scene": "Copy from linked scene",
     "copy_to_clipboard": "Copy to clipboard",
     "create": "Create",
+    "create_all": "Create all",
     "create_chapters": "Create Chapter",
     "create_entity": "Create {entityType}",
     "create_marker": "Create Marker",
@@ -101,12 +106,17 @@
     "import_story": "Import Story…",
     "load": "Load",
     "load_filter": "Load filter",
+    "lock_field": "Lock {field}",
+    "lock_field_save_first": "Save the change to {field} before locking it again",
     "logout": "Log out",
     "loop_off": "Loop: off",
     "loop_queue": "Loop: queue",
     "loop_scene": "Loop: scene",
+    "make_group_from_scene": "Make a group from this scene\u2026",
     "make_primary": "Make Primary",
     "merge": "Merge",
+    "merge_metadata": "Merge metadata",
+    "merge_metadata_into_this": "Merge metadata into this",
     "migrate_blobs": "Migrate blobs",
     "migrate_scene_screenshots": "Migrate scene screenshots",
     "migrate_screenshots": "Migrate Screenshots",
@@ -117,6 +127,7 @@
     "open_random": "Open Random",
     "optimise_database": "Optimise database",
     "overwrite": "Overwrite",
+    "pin_scraper": "Pin scraper",
     "play": "Play",
     "play_random": "Play Random",
     "play_selected": "Play selected",
@@ -132,6 +143,7 @@
     "remove_date": "Remove date",
     "remove_from_containing_group": "Remove from Group",
     "remove_from_gallery": "Remove from Gallery",
+    "remove_from_group": "Remove from group",
     "rename": "Rename",
     "rename_gen_files": "Rename generated files",
     "reveal_in_file_manager": "Reveal in File Manager",
@@ -163,6 +175,7 @@
     "selective_verify": "Selective verify",
     "set_as_default": "Set as default",
     "set_as_performer_image": "Set as performer image",
+    "set_as_tag_image": "Set as tag image",
     "set_back_image": "Back image…",
     "set_cover": "Set as Cover",
     "set_from_scene_cover": "Set from a scene cover",
@@ -193,6 +206,8 @@
     },
     "temp_disable": "Disable temporarily…",
     "temp_enable": "Enable temporarily…",
+    "unlock_field": "Unlock {field}",
+    "unpin_scraper": "Unpin scraper",
     "unset": "Unset",
     "use_default": "Use default",
     "verify_files": "Verify files",
@@ -284,7 +299,7 @@
     "verb_matched": "Matched",
     "verb_scrape_all": "Scrape All",
     "verb_scrape_selected": "Scrape Selected",
-    "verb_submit_fp": "Submit {fpCount, plural, one{# Fingerprint} other{# Fingerprints}}",
+    "verb_submit_fp": "Submit Fingerprints ({fpCount, plural, one{# Scene} other{# Scenes}})",
     "verb_toggle_config": "{toggle} {configuration}",
     "verb_toggle_unmatched": "{toggle} unmatched scenes"
   },
@@ -499,6 +514,8 @@
       "generated_file_naming_hash_head": "Generated file naming hash",
       "generated_files_location": "Directory location for the generated files (scene markers, scene previews, sprites, etc).",
       "generated_path_head": "Generated path",
+      "generation_threads_desc": "Number of ffmpeg threads for transcodes, previews and marker previews. Defaults to 4. 0 or less lets ffmpeg choose. Transcode output args can override this value where supported.",
+      "generation_threads_head": "Generation threads",
       "hashing": "Hashing",
       "heatmap_generation": "Funscript Heatmap Generation",
       "image_ext_desc": "Comma-delimited list of file extensions that will be identified as images.",
@@ -523,6 +540,8 @@
         "description": "Directory location of plugin configuration files.",
         "heading": "Plugins path"
       },
+      "preview_codec_desc": "Video codec for generated previews and marker previews. Applies to newly generated previews; run Generate with Overwrite to regenerate existing ones.",
+      "preview_codec_head": "Preview codec",
       "preview_generation": "Preview Generation",
       "python_path": {
         "description": "Path to the python executable (not just the folder). Used for script scrapers and plugins. If blank, Python will be resolved from the environment.",
@@ -545,8 +564,14 @@
       "sprite_screenshot_size_desc": "Desired size of each sprite in pixels.",
       "sprite_screenshot_size_head": "Sprite size",
       "sqlite_location": "File location for the SQLite database (requires restart). WARNING: storing the database on a different system to where the Stash server is run from (i.e. over the network) is unsupported!",
+      "transcode_codec_desc": "Video codec for generated transcodes. Transcodes exist so the browser can play otherwise unsupported files, so pick a codec your browsers can decode. Applies to newly generated transcodes; run Generate with Overwrite to regenerate existing ones.",
+      "transcode_codec_head": "Transcode codec",
+      "transcode_skip_codecs_desc": "List of video codecs that your devices can play natively. Generating transcodes is skipped for these codecs. Use the codec names reported by ffprobe, for example h264, hevc, vp9, av1. MKV files are always transcoded. The default list is h264, h265 and hevc. Your entries replace the entire list.",
+      "transcode_skip_codecs_head": "Codecs that skip transcoding",
       "use_custom_sprite_interval_head": "Use custom sprite interval",
       "use_custom_sprite_interval_desc": "Enable the custom sprite interval according to the settings below.",
+      "video_codec_browser_unsupported": "This browser cannot play the selected codec, so videos generated with it will not play here.",
+      "video_codec_unavailable": "not supported by ffmpeg",
       "audio_ext_desc": "Comma-delimited list of file extensions that will be identified as audio.",
       "audio_ext_head": "Audio extensions",
       "story_download_path": {
@@ -577,7 +602,7 @@
       "available_scrapers": "Available Scrapers",
       "entity_metadata": "{entityType} Metadata",
       "entity_scrapers": "{entityType} scrapers",
-      "excluded_tag_patterns_desc": "Regexps of tag names to exclude from scraping results.",
+      "excluded_tag_patterns_desc": "Regexps of tag names to exclude from scraping results. Matching ignores case; start a pattern with (?-i) to match case exactly.",
       "excluded_tag_patterns_head": "Excluded tag patterns",
       "installed_scrapers": "Installed Scrapers",
       "scraper": "Scraper",
@@ -587,7 +612,7 @@
       "supported_urls": "URLs",
       "url_conflict": {
         "confirm_uninstall": "Are you sure you want to uninstall {name}?{hasSiblings, select, 1 { This will also remove: {siblings}} other {}}",
-        "description": "These installed scrapers claim the same web addresses, so Stash can't tell which one to use when scraping by address. Usually one replaces the other: uninstall the older one.",
+        "description": "These installed scrapers claim the same web addresses, so Stash can't tell which one to use when scraping by address. Check which scrapers you still use before uninstalling a package.",
         "heading": "Conflicting URL patterns",
         "no_package": "Could not determine which package provides this scraper: it must be removed manually.",
         "older": "(older)",
@@ -620,6 +645,10 @@
         "disable_warning": {
           "description": "Disable the confirmation warning shown before running auto tag.",
           "heading": "Disable auto tag warning"
+        },
+        "longest_match_only": {
+          "description": "Skip shorter performer names inside longer matches, such as Jane inside Jane Doe.",
+          "heading": "Only match the longest performer names"
         }
       },
       "auto_tag_based_on_filenames": "Auto tag content based on file paths.",
@@ -639,9 +668,6 @@
         "warning_blobs": "Blob files will not be included in the backup. This means that to successfully restore from the backup, the blob files must be present in the blob storage location.",
         "zip": "SQLite database file and blob files will be zipped into a single file, with the filename {filename_format}"
       },
-      "cleanup_desc": "Check for missing files and remove them from the database. This is a destructive action.",
-      "clean_ignore_zip_contents": "Ignore zip file contents",
-      "clean_ignore_zip_contents_desc": "Faster but will miss files removed inside zip files. Safe to enable if you don't delete files within zips.",
       "clean_generated": {
         "blob_files": "Blob files",
         "description": "Removes generated files without a corresponding database entry.",
@@ -889,6 +915,15 @@
       "funscript_offset": {
         "description": "Time offset in milliseconds for interactive scripts playback.",
         "heading": "Funscript offset (ms)"
+      },
+      "group_panel": {
+        "heading": "Group View",
+        "options": {
+          "show_child_group_content": {
+            "description": "In the group Scenes tab, display scenes from sub-groups as well.",
+            "heading": "Show sub-group content by default"
+          }
+        }
       },
       "handy_connection": {
         "connect": "Connect",
@@ -1150,6 +1185,7 @@
   "details": "Details",
   "developmentVersion": "Development Version",
   "dialogs": {
+    "bulk_edit_locked_fields_warning": "{count, plural, one {# scene has} other {# scenes have}} locked fields that will not be changed.",
     "clear_o_history_confirm": "Are you sure you want to clear the O history?",
     "clear_o_history_confirm_sfw": "Are you sure you want to clear the like history?",
     "clear_play_history_confirm": "Are you sure you want to clear the play history?",
@@ -1212,9 +1248,12 @@
     },
     "merge": {
       "combined": "Combined",
+      "delete_source_files": "Delete the files merged in from the other scenes",
       "destination": "Destination",
+      "destination_help": "Target scene where source will be merged into",
       "empty_results": "Destination field values will be unchanged.",
-      "source": "Source"
+      "source": "Source",
+      "source_help": "Scene to merge"
     },
     "overwrite_filter_warning": "Saved filter \"{entityName}\" will be overwritten.",
     "performers_found": "{count} performers found",
@@ -1227,6 +1266,8 @@
       "story_removed": "This story has no title, so it's removed once its file moves.",
       "text_replaced": "The story you choose will show this file's text. Any text stored with it is removed."
     },
+    "remove_scenes_from_group": "Remove {count} {count, plural, one {scene} other {scenes}} from this group? The {count, plural, one {scene is} other {scenes are}} kept.",
+    "renumber_group_scenes": "Moving this scene renumbers all {count} scenes in this group from 1 to {count}. Scenes without a number get one, and gaps and repeated numbers are removed.",
     "scene_gen": {
       "clip_previews": "Image clip previews",
       "covers": "Scene covers",
@@ -1273,6 +1314,8 @@
     "tags_found": "{count} tags found",
     "scrape_entity_query": "{entity_type} Scrape Query",
     "scrape_entity_title": "{entity_type} Scrape Results",
+    "scrape_merge_default": "Merge by default",
+    "scrape_merge_description": "Keep current values and add scraped values without duplicates",
     "scrape_results_existing": "Existing",
     "scrape_results_missing": "Missing",
     "scrape_results_scraped": "Scraped",
@@ -1301,6 +1344,7 @@
       "equal": "Equal"
     },
     "found_sets": "{setCount, plural, one{# set of duplicates found.} other {# sets of duplicates found.}}",
+    "match_stash_id": "Match by Stash ID",
     "only_select_matching_codecs": "Only select if all codecs match in the duplicate group",
     "options": {
       "exact": "Exact",
@@ -1309,6 +1353,8 @@
       "medium": "Medium"
     },
     "preferred_codec_label": "Preferred Video Codec",
+    "scene_filter": "Scene Filter",
+    "scene_filter_description": "Only scenes that match this filter are checked, for example to leave out organized scenes, a folder, a tag or short clips.",
     "search_accuracy_label": "Search Accuracy",
     "select_all_but_largest_file": "Select every file in each duplicated group, except the largest file",
     "select_all_but_largest_resolution": "Select every file in each duplicated group, except the file with highest resolution",
@@ -1410,9 +1456,20 @@
     "TRANSGENDER_MALE": "Transgender Male"
   },
   "group": "Group",
+  "group_add_scenes": {
+    "invalid_number": "Enter a whole number.",
+    "missing_scene": "A selected scene could not be loaded. Please select the scenes again.",
+    "number_help": "Optional. New scenes are numbered in the order you pick them. Leave empty to add without scene numbers. Scenes already in the group keep their numbers.",
+    "starting_number": "Starting scene number"
+  },
   "group_count": "Group Count",
   "group_audio_number": "Audio Number",
   "group_scene_number": "Scene Number",
+  "group_scene_numbers": {
+    "edit": "Edit scene numbers",
+    "help": "Edit scene numbers for this group on this page. Leave a number empty to clear it.",
+    "invalid": "Enter a whole number."
+  },
   "groups": "Groups",
   "hair_color": "Hair Colour",
   "hertz": "{value} Hz",
@@ -1449,6 +1506,7 @@
   "interactive": "Interactive",
   "interactive_speed": "Interactive Speed",
   "isMissing": "Is Missing",
+  "is_clip": "Is clip",
   "language": "Language",
   "last_o_at": "Last O At",
   "last_o_at_sfw": "Last Like At",
@@ -1459,6 +1517,7 @@
     "generic": "Loading…",
     "plugins": "Loading plugins…"
   },
+  "locked": "Locked",
   "login": {
     "login": "Login",
     "username": "Username",
@@ -1638,6 +1697,7 @@
   "rating": "Rating",
   "recently_added_objects": "Recently Added {objects}",
   "recently_released_objects": "Recently Released {objects}",
+  "recently_used_galleries": "Recently used galleries",
   "refer_to": "Please see {link}.",
   "related_studios": "Related",
   "release_notes": "Release Notes",
@@ -1664,14 +1724,42 @@
     "set_from_current_time": "Set from current time",
     "start_time": "Start time"
   },
+  "scene_duration": "Scene Duration",
+  "scene_groups": "Scene Groups",
   "scene_has_no_file": "This scene has no file.",
   "scene_id": "Scene ID",
+  "scene_interactive": "Scene Interactive",
+  "scene_o_counter": "Scene O Count",
+  "scene_o_counter_sfw": "Scene Likes",
+  "scene_organized": "Scene Organised",
+  "scene_orientation": "Scene Orientation",
+  "scene_part": "Part {number}",
+  "scene_part_of": "{count, plural, one {Part {number} of #} other {Part {number} of #}}",
+  "scene_path": "Scene Path",
+  "scene_performer_age": "Scene Performer Age",
+  "scene_performer_count": "Scene Performer Count",
+  "scene_performer_favorite": "Scene Performer Favourited",
+  "scene_performer_tags": "Scene Performer Tags",
+  "scene_play_count": "Scene Play Count",
+  "scene_rating": "Scene Rating",
+  "scene_resolution": "Scene Resolution",
+  "scene_studios": "Scene Studios",
   "scene_tags": "Scene Tags",
+  "scene_title": "Scene Title",
   "scene_updated_at": "Scene Updated At",
   "scenes": "Scenes",
   "scenes_updated_at": "Scene Updated At",
   "search_filter": {
+    "add_another_condition": "+ Add another condition of this kind",
+    "all_of_conditions": "All of (must match)",
+    "any_of_group": "Any of {number}",
+    "condition_match": "Match",
     "edit_filter": "Edit Filter",
+    "new_any_of_group": "New Any of group (at least one must match)",
+    "new_none_of_group": "New None of group (none may match)",
+    "none_of_group": "None of {number}",
+    "or_empty": "Also match items where this is empty",
+    "or_empty_suffix": "(or empty)",
     "name": "Filter",
     "saved_filters": "Saved filters",
     "search_term": "Search term",
@@ -1959,7 +2047,9 @@
     "filter_name_exists": "A filter named \"{entityName}\" already exists.",
     "generating_screenshot": "Generating screenshot…",
     "screenshot_generated": "Screenshot generated",
+    "scenes_skipped_locked": "{count, plural, one {# scene} other {# scenes}} skipped ({field} locked)",
     "image_index_too_large": "Error: Image index is larger than the number of images in the Gallery",
+    "images_added_to_gallery": "Added {count, plural, one {# image} other {# images}} to gallery",
     "merged_audios": "Merged audio",
     "merged_performers": "Merged performers",
     "merged_scenes": "Merged scenes",
@@ -1970,10 +2060,12 @@
     "rescanning_entity": "Rescanning {count, plural, one {{singularEntity}} other {{pluralEntity}}}…",
     "saved_entity": "Saved {entity}",
     "scene_markers_copy_failed": "{count, plural, one {# marker could not be copied} other {# markers could not be copied}}. The new scene was created.",
+    "scenes_added_to_group": "{existing, plural, =0 {Added {added, plural, one {# scene} other {# scenes}} to the group} other {{added, plural, =0 {{existing, plural, one {# scene was} other {# scenes were}} already in the group; nothing added.} other {# added, {existing, plural, one {# was} other {# were}} already in the group}}}}",
     "started_auto_tagging": "Started auto tagging",
     "started_generating": "Started generating",
     "started_importing": "Started importing",
-    "updated_entity": "Updated {entity}"
+    "updated_entity": "Updated {entity}",
+    "video_clip_picture": "Video clips can't be used as a picture"
   },
   "total": "Total",
   "true": "True",

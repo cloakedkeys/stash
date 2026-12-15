@@ -50,12 +50,16 @@ func (qb *galleryFilterHandler) handle(ctx context.Context, f *filterBuilder) {
 		sub := &galleryFilterHandler{sf}
 		handleSubFilter(ctx, sub, f, galleryFilter.OperatorFilter)
 	}
+
+	handleAllOf(ctx, f, galleryFilter.AllOf, func(sf *models.GalleryFilterType) criterionHandler {
+		return &galleryFilterHandler{sf}
+	})
 }
 
 func (qb *galleryFilterHandler) criterionHandler() criterionHandler {
 	filter := qb.galleryFilter
 	return compoundHandler{
-		intCriterionHandler(filter.ID, "galleries.id", nil),
+		idCriterionHandler(filter.ID, "galleries.id"),
 		stringCriterionHandler(filter.Title, "galleries.title"),
 		stringCriterionHandler(filter.Code, "galleries.code"),
 		stringCriterionHandler(filter.Details, "galleries.details"),
@@ -306,6 +310,11 @@ func (qb *galleryFilterHandler) parentFolderCriterionHandler(folder *models.Hier
 		// only allow includes or excludes filters
 		if criterion.Modifier != models.CriterionModifierIncludes && criterion.Modifier != models.CriterionModifierExcludes {
 			f.setError(fmt.Errorf("invalid modifier for parent folder criterion: %s", criterion.Modifier))
+		}
+
+		var ok bool
+		if criterion, ok = hierarchicalCriterionIDsInRange(f, criterion); !ok {
+			return
 		}
 
 		if len(criterion.Value) == 0 && len(criterion.Excludes) == 0 {

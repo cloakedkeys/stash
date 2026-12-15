@@ -49,6 +49,10 @@ func (qb *tagFilterHandler) handle(ctx context.Context, f *filterBuilder) {
 		sub := &tagFilterHandler{sf}
 		handleSubFilter(ctx, sub, f, tagFilter.OperatorFilter)
 	}
+
+	handleAllOf(ctx, f, tagFilter.AllOf, func(sf *models.TagFilterType) criterionHandler {
+		return &tagFilterHandler{sf}
+	})
 }
 
 var tagHierarchyHandler = hierarchicalRelationshipHandler{
@@ -234,11 +238,12 @@ func (qb *tagFilterHandler) isMissingCriterionHandler(isMissing *string) criteri
 // depth >= 0 limits the recursion to that many levels from the root tag.
 func (qb *tagFilterHandler) addHierarchicalCountCTE(f *filterBuilder, cteAlias string, depth int) {
 	if depth < 0 {
-		// unlimited recursion — no depth tracking needed
+		// unlimited recursion — no depth tracking needed. UNION drops a pair
+		// that was already found, so a loop of parents ends (#2208).
 		f.addRecursiveWith(fmt.Sprintf(
 			`%[1]s(root_id, descendant_id) AS (
 				SELECT id, id FROM tags
-				UNION ALL
+				UNION
 				SELECT td.root_id, tr.child_id
 				FROM tags_relations tr
 				INNER JOIN %[1]s td ON td.descendant_id = tr.parent_id
@@ -274,17 +279,37 @@ func (qb *tagFilterHandler) hierarchicalCountHandlerOnCol(input *models.Hierarch
 		}
 
 		if input.Depth != nil {
-			cteAlias := joinTable + "_desc"
-			qb.addHierarchicalCountCTE(f, cteAlias, *input.Depth)
-			f.addLeftJoin(cteAlias, "", fmt.Sprintf("%s.root_id = tags.id", cteAlias))
-			f.addLeftJoin(joinTable, "", fmt.Sprintf("%[1]s.%[2]s = %[3]s.descendant_id", joinTable, tagCol, cteAlias))
-		} else {
-			f.addLeftJoin(joinTable, "", fmt.Sprintf("%s.%s = tags.id", joinTable, tagCol))
+			items := fmt.Sprintf("SELECT %s AS tag_id, %s AS item_id FROM %s", tagCol, entityIDCol, joinTable)
+			qb.addHierarchicalCount(f, joinTable, *input.Depth, items, intInput)
+			return
 		}
 
+		f.addLeftJoin(joinTable, "", fmt.Sprintf("%s.%s = tags.id", joinTable, tagCol))
 		clause, args := getIntCriterionWhereClause(fmt.Sprintf("count(distinct %s.%s)", joinTable, entityIDCol), intInput)
 		f.addHaving(clause, args...)
 	}
+}
+
+// addHierarchicalCount filters on the number of items that have a tag or one
+// of its sub-tags down to depth. items selects the tag_id and item_id pairs.
+//
+// The items of all tags are counted in one table, joined on the tag. An item
+// with several tags under the same tag, or a tag reached on two paths, counts
+// once. Joining the tag's sub-tags and their items into the tag query instead
+// looked up the items of a tag once for each of its parents, which was slow
+// in SQLite on large libraries (#2180).
+func (qb *tagFilterHandler) addHierarchicalCount(f *filterBuilder, name string, depth int, items string, intInput models.IntCriterionInput) {
+	cteAlias := name + "_desc"
+	countAlias := name + "_count"
+	qb.addHierarchicalCountCTE(f, cteAlias, depth)
+	f.addLeftJoin(fmt.Sprintf(`(SELECT %[1]s.root_id, COUNT(DISTINCT items.item_id) AS item_count
+		FROM (%[2]s) AS items
+		INNER JOIN %[1]s ON %[1]s.descendant_id = items.tag_id
+		GROUP BY %[1]s.root_id)`, cteAlias, items), countAlias, countAlias+".root_id = tags.id")
+
+	// tags without items aren't in the joined table
+	clause, args := getIntCriterionWhereClause(fmt.Sprintf("COALESCE(%s.item_count, 0)", countAlias), intInput)
+	f.addWhere(clause, args...)
 }
 
 func (qb *tagFilterHandler) sceneCountCriterionHandler(sceneCount *models.HierarchicalCountInput) criterionHandlerFunc {
@@ -327,18 +352,23 @@ func (qb *tagFilterHandler) markerCountCriterionHandler(markerCount *models.Hier
 			Modifier: markerCount.Modifier,
 		}
 
+		// a marker has its primary tag and its other tags
+		items := "SELECT tag_id, scene_marker_id AS item_id FROM scene_markers_tags UNION ALL SELECT primary_tag_id, id FROM scene_markers"
 		if markerCount.Depth != nil {
-			cteAlias := "scene_markers_desc"
-			qb.addHierarchicalCountCTE(f, cteAlias, *markerCount.Depth)
-			f.addLeftJoin(cteAlias, "", fmt.Sprintf("%s.root_id = tags.id", cteAlias))
-			f.addLeftJoin("scene_markers_tags", "", fmt.Sprintf("scene_markers_tags.tag_id = %s.descendant_id", cteAlias))
-			f.addLeftJoin("scene_markers", "", "scene_markers_tags.scene_marker_id = scene_markers.id OR scene_markers.primary_tag_id = "+cteAlias+".descendant_id")
-		} else {
-			f.addLeftJoin("scene_markers_tags", "", "scene_markers_tags.tag_id = tags.id")
-			f.addLeftJoin("scene_markers", "", "scene_markers_tags.scene_marker_id = scene_markers.id OR scene_markers.primary_tag_id = tags.id")
+			qb.addHierarchicalCount(f, "scene_markers", *markerCount.Depth, items, intInput)
+			return
 		}
 
-		clause, args := getIntCriterionWhereClause("count(distinct scene_markers.id)", intInput)
-		f.addHaving(clause, args...)
+		// The markers of every tag are counted in one table, joined on the tag.
+		// Joining the markers that have the tag as either tag with OR was slow
+		// on large libraries (#2207).
+		const countAlias = "scene_markers_tag_count"
+		f.addLeftJoin(fmt.Sprintf(`(SELECT items.tag_id, COUNT(DISTINCT items.item_id) AS item_count
+		FROM (%s) AS items
+		GROUP BY items.tag_id)`, items), countAlias, countAlias+".tag_id = tags.id")
+
+		// tags without markers aren't in the joined table
+		clause, args := getIntCriterionWhereClause("COALESCE("+countAlias+".item_count, 0)", intInput)
+		f.addWhere(clause, args...)
 	}
 }

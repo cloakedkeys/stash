@@ -38,7 +38,10 @@ func FilterTags(excludeRegexps []*regexp.Regexp, tags []*models.ScrapedTag) (new
 	for _, t := range tags {
 		ignore := false
 		for _, reg := range excludeRegexps {
-			if reg.MatchString(strings.ToLower(t.Name)) {
+			// Patterns ignore case by default (see CompileExclusionRegexps), so the
+			// name is matched as written; a pattern with (?-i) can then ask for
+			// capital letters.
+			if reg.MatchString(foldSpecialLetters(t.Name)) {
 				ignore = true
 				ignoredTags = sliceutil.AppendUnique(ignoredTags, t.Name)
 				break
@@ -53,13 +56,34 @@ func FilterTags(excludeRegexps []*regexp.Regexp, tags []*models.ScrapedTag) (new
 	return newTags, ignoredTags
 }
 
+// foldSpecialLetters lower-cases the only two letters whose lower-case form a
+// case-insensitive pattern doesn't treat as the same letter: the Turkish
+// capital dotted I and the Kelvin sign. Names used to be lower-cased before
+// matching, so this keeps "istanbul" matching "İstanbul".
+func foldSpecialLetters(s string) string {
+	if !strings.ContainsAny(s, "İK") {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		switch r {
+		case 'İ':
+			return 'i'
+		case 'K':
+			return 'k'
+		}
+		return r
+	}, s)
+}
+
 // CompileExclusionRegexps compiles a list of tag exclusion patterns into a list of regular expressions
 func CompileExclusionRegexps(patterns []string) []*regexp.Regexp {
 	excludePatterns := patterns
 	var excludeRegexps []*regexp.Regexp
 
 	for _, excludePattern := range excludePatterns {
-		reg, err := regexp.Compile(strings.ToLower(excludePattern))
+		// Match without regard to case. Lower-casing the pattern itself would turn
+		// escapes like \S, \D, \W and \B into their opposites.
+		reg, err := regexp.Compile("(?i)" + excludePattern)
 		if err != nil {
 			logger.Errorf("Invalid tag exclusion pattern: %v", err)
 		} else {

@@ -1,3 +1,4 @@
+import { sceneTimeToFileTime } from "src/utils/scenePlayback";
 import { FavoriteIcon } from "src/components/Shared/FavoriteIcon";
 import { Tab, Nav, Dropdown, Button } from "react-bootstrap";
 import React, {
@@ -431,7 +432,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
       const result = await generateScreenshot({
         variables: {
           id: scene.id,
-          at,
+          at: at === undefined ? undefined : sceneTimeToFileTime(scene, at),
         },
       });
       const jobID = result.data?.sceneGenerateScreenshot;
@@ -502,6 +503,13 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
         <Icon icon={faEllipsisV} />
       </Dropdown.Toggle>
       <Dropdown.Menu className="bg-secondary text-white">
+        <Dropdown.Item
+          key="make-group"
+          className="bg-secondary text-white"
+          onClick={() => history.push(`/groups/new?from_scene_id=${scene.id}`)}
+        >
+          <FormattedMessage id="actions.make_group_from_scene" />
+        </Dropdown.Item>
         {canAdminister && !!scene.files.length && (
           <Dropdown.Item
             key="rescan"
@@ -1311,8 +1319,17 @@ const SceneLoader: React.FC<RouteComponentProps<ISceneParams>> = ({
           />
         ) : (
           <div className="VideoPlayer">
-            <div className="video-wrapper scene-player-no-file">
-              <FormattedMessage id="scene_has_no_file" />
+            <div
+              className="video-wrapper scene-player-no-file"
+              style={
+                scene.paths.screenshot
+                  ? { backgroundImage: `url("${scene.paths.screenshot}")` }
+                  : undefined
+              }
+            >
+              <span>
+                <FormattedMessage id="scene_has_no_file" />
+              </span>
             </div>
           </div>
         )}

@@ -152,7 +152,12 @@ func MigrateFromSQLite(ctx context.Context, sqlitePath string, postgresPath stri
 	}
 
 	fmt.Fprintln(out, "Updating PostgreSQL's statistics")
-	if _, err := conn.Exec(ctx, "ANALYZE"); err != nil {
+	var ownTables string
+	err = conn.QueryRow(ctx, ownTablesQuery).Scan(&ownTables)
+	if err == nil && ownTables != "" {
+		_, err = conn.Exec(ctx, "ANALYZE "+ownTables)
+	}
+	if err != nil {
 		fmt.Fprintf(out, "WARNING: the library was copied, but updating PostgreSQL's statistics failed, so some pages may be slow until it next runs: %v\n", err)
 	}
 
@@ -208,6 +213,20 @@ func checkSQLiteVersion(source *sqlx.Tx) error {
 		return fmt.Errorf("the SQLite database is at version %d, and this build needs %d. Start this build of Stash on the SQLite database once to upgrade it, stop Stash, then run this again", version, want)
 	case version > want:
 		return fmt.Errorf("the SQLite database is at version %d, which is newer than this build's %d. Use a build of Stash at least as new as the one that last opened it", version, want)
+	}
+
+	// a follow-up step that didn't finish runs when Stash next opens it (#2221)
+	var pending int
+	if err := source.Get(&pending, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", pendingPostMigrationsTable); err != nil {
+		return fmt.Errorf("can't read this as a Stash SQLite database: %w", err)
+	}
+	if pending > 0 {
+		if err := source.Get(&pending, "SELECT count(*) FROM "+pendingPostMigrationsTable); err != nil {
+			return fmt.Errorf("can't read this as a Stash SQLite database: %w", err)
+		}
+	}
+	if pending > 0 {
+		return errors.New("an upgrade of the SQLite database didn't finish. Start this build of Stash on the SQLite database once to finish it, stop Stash, then run this again")
 	}
 	return nil
 }
@@ -302,15 +321,15 @@ func isCustomFieldType(table, column string) bool {
 	return column == "type" && strings.HasSuffix(table, customFieldsSuffix)
 }
 
-// loadTargetColumns leaves out the migrations table and the version stamp, which
-// belong to each database rather than to the library.
+// loadTargetColumns leaves out the migrations tables and the version stamp,
+// which belong to each database rather than to the library.
 func loadTargetColumns(ctx context.Context, conn *pgx.Conn) (map[string][]copyColumn, error) {
 	rows, err := conn.Query(ctx, `SELECT c.table_name, c.column_name, c.data_type, COALESCE(c.character_maximum_length, 0), c.is_nullable = 'YES',
 		c.is_identity = 'YES' OR COALESCE(c.column_default, '') LIKE 'nextval(%'
 		FROM information_schema.columns c
 		JOIN pg_tables t ON t.schemaname = c.table_schema AND t.tablename = c.table_name
-		WHERE c.table_schema = current_schema() AND c.table_name NOT IN ($1, $2) AND c.is_generated = 'NEVER'
-		ORDER BY c.table_name, c.ordinal_position`, sqliteMigrationsTable, database.AppVersionTable)
+		WHERE c.table_schema = current_schema() AND c.table_name NOT IN ($1, $2, $3) AND c.is_generated = 'NEVER'
+		ORDER BY c.table_name, c.ordinal_position`, sqliteMigrationsTable, database.AppVersionTable, pendingPostMigrationsTable)
 	if err != nil {
 		return nil, fmt.Errorf("reading PostgreSQL tables: %w", err)
 	}
@@ -332,7 +351,7 @@ func loadTargetColumns(ctx context.Context, conn *pgx.Conn) (map[string][]copyCo
 
 func loadSQLiteColumns(source *sqlx.Tx) (map[string]map[string]bool, error) {
 	var tables []string
-	if err := source.Select(&tables, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN (?, ?)", sqliteMigrationsTable, database.AppVersionTable); err != nil {
+	if err := source.Select(&tables, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN (?, ?, ?)", sqliteMigrationsTable, database.AppVersionTable, pendingPostMigrationsTable); err != nil {
 		return nil, fmt.Errorf("reading SQLite tables: %w", err)
 	}
 

@@ -27,6 +27,22 @@ func post42(ctx context.Context, db *sqlx.DB) error {
 		},
 	}
 
+	// the unique indexes are made last, so once both are there the step has
+	// finished, and running the passes below again could change names
+	// that are already right (#2221)
+	done := true
+	for _, index := range []string{"performers_name_disambiguation_unique", "performers_name_unique"} {
+		exists, err := m.schemaObjectExists(ctx, "index", index)
+		if err != nil {
+			return err
+		}
+		done = done && exists
+	}
+	if done {
+		logger.Info("Schema version 42 post-migration has already finished")
+		return nil
+	}
+
 	if err := m.migrate(ctx); err != nil {
 		return fmt.Errorf("migrating performer aliases: %w", err)
 	}
@@ -164,8 +180,12 @@ func (m *schema42Migrator) migratePerformersDisam(ctx context.Context) error {
 		gotSome := false
 
 		if err := m.withTxn(ctx, func(tx *sqlx.Tx) error {
+			// A performer the pass above gave a number shares its name with
+			// an earlier one, so splitting it would give it the same name and
+			// disambiguation as the earlier one; it keeps its name as it is
+			// (#2241).
 			query := `
-SELECT id, name FROM performers WHERE performers.name like '% (%)'`
+SELECT id, name FROM performers WHERE performers.name like '% (%)' AND performers.disambiguation IS NULL`
 
 			if lastID != 0 {
 				query += fmt.Sprintf(" AND `id` > %d ", lastID)
@@ -257,10 +277,16 @@ func (m *schema42Migrator) migrateDuplicatePerformers(ctx context.Context) error
 		gotSome := false
 
 		if err := m.withTxn(ctx, func(tx *sqlx.Tx) error {
+			// The first performer of a name keeps no disambiguation, so it is
+			// the one the others clash with. Only it counts: a performer that
+			// the pass below gave a disambiguation from its name, in a run that
+			// stopped part way, isn't a clash, and wasn't one in a run that
+			// didn't stop (#2231).
 			query := `
 SELECT id, name FROM performers WHERE performers.disambiguation IS NULL AND EXISTS (
-  SELECT 1 FROM performers p2 WHERE 
+  SELECT 1 FROM performers p2 WHERE
     performers.name = p2.name AND
+	p2.disambiguation IS NULL AND
 	performers.rowid > p2.rowid
 )`
 
@@ -309,9 +335,11 @@ SELECT id, name FROM performers WHERE performers.disambiguation IS NULL AND EXIS
 }
 
 func (m *schema42Migrator) migrateDuplicatePerformer(tx *sqlx.Tx, performerID int, name string) error {
-	// get the highest value of disambiguation for this performer name
+	// get the highest value of disambiguation for this performer name, as a
+	// number: as text, "9" comes after "10", which would give "10" twice
+	// (#2238)
 	query := `
-SELECT disambiguation FROM performers WHERE name = ? ORDER BY disambiguation DESC LIMIT 1`
+SELECT disambiguation FROM performers WHERE name = ? ORDER BY CAST(disambiguation AS INTEGER) DESC, disambiguation DESC LIMIT 1`
 
 	var disambiguation sql.NullString
 	if err := tx.Get(&disambiguation, query, name); err != nil {
@@ -331,9 +359,19 @@ SELECT disambiguation FROM performers WHERE name = ? ORDER BY disambiguation DES
 		newDisambiguation = numericDis + 1
 	}
 
+	// A performer called "<name> (<number>)" gets that number when the names
+	// are split below, so the number isn't free (#2239).
+	taken, err := m.numbersInNames(tx, name)
+	if err != nil {
+		return err
+	}
+	for taken[newDisambiguation] {
+		newDisambiguation++
+	}
+
 	logger.Infof("Adding disambiguation '%d' for performer %q", newDisambiguation, name)
 
-	_, err := tx.Exec("UPDATE performers SET disambiguation = ? WHERE id = ?", strconv.Itoa(newDisambiguation), performerID)
+	_, err = tx.Exec("UPDATE performers SET disambiguation = ? WHERE id = ?", strconv.Itoa(newDisambiguation), performerID)
 	if err != nil {
 		return err
 	}
@@ -341,10 +379,35 @@ SELECT disambiguation FROM performers WHERE name = ? ORDER BY disambiguation DES
 	return nil
 }
 
+// numbersInNames returns the numbers that performers called
+// "<name> (<number>)" will get as their disambiguation when
+// massagePerformerName splits their names.
+func (m *schema42Migrator) numbersInNames(tx *sqlx.Tx, name string) (map[int]bool, error) {
+	prefix := name + " ("
+	var names []string
+	if err := tx.Select(&names, "SELECT name FROM performers WHERE substr(name, 1, length(?)) = ? AND name LIKE '%)'", prefix, prefix); err != nil {
+		return nil, err
+	}
+	taken := make(map[int]bool)
+	for _, n := range names {
+		r := performerDisRE.FindStringSubmatch(n)
+		if len(r) != 3 || strings.TrimSuffix(r[1], " ") != name {
+			// not split, or split into another name
+			continue
+		}
+		// only the same text clashes: "01" isn't "1"
+		if number, err := strconv.Atoi(r[2]); err == nil && strconv.Itoa(number) == r[2] {
+			taken[number] = true
+		}
+	}
+	return taken, nil
+}
+
 func (m *schema42Migrator) executeSchemaChanges() error {
 	return m.execAll([]string{
-		"CREATE UNIQUE INDEX `performers_name_disambiguation_unique` on `performers` (`name`, `disambiguation`) WHERE `disambiguation` IS NOT NULL",
-		"CREATE UNIQUE INDEX `performers_name_unique` on `performers` (`name`) WHERE `disambiguation` IS NULL",
+		// IF NOT EXISTS, in case Stash stopped between the two (#2221)
+		"CREATE UNIQUE INDEX IF NOT EXISTS `performers_name_disambiguation_unique` on `performers` (`name`, `disambiguation`) WHERE `disambiguation` IS NOT NULL",
+		"CREATE UNIQUE INDEX IF NOT EXISTS `performers_name_unique` on `performers` (`name`) WHERE `disambiguation` IS NULL",
 	})
 }
 

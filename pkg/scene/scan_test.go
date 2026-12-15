@@ -283,6 +283,7 @@ func TestHandle_ContentChangedAtSamePath(t *testing.T) {
 			db.Scene.On("GetFiles", mock.Anything, testSceneID).Return([]*models.VideoFile{oldFile}, nil)
 			db.Scene.On("UpdatePartial", mock.Anything, testSceneID, mock.Anything).
 				Return(&models.Scene{ID: testSceneID}, nil)
+			db.Scene.On("GetLockedFields", mock.Anything, mock.Anything).Return(nil, nil)
 			db.Gallery.On("FindByPath", mock.Anything, mock.Anything).Return(nil, nil)
 			db.Scene.On("FindByFingerprints", mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			if tt.generatedCover && tt.expectInvalidation {
@@ -359,6 +360,7 @@ func TestHandle_ContentChangedAtSamePath_SecondaryFile(t *testing.T) {
 	db.Scene.On("GetFiles", mock.Anything, testSceneID).Return([]*models.VideoFile{primaryFile, oldFile}, nil)
 	db.Scene.On("UpdatePartial", mock.Anything, testSceneID, mock.Anything).
 		Return(&models.Scene{ID: testSceneID}, nil)
+	db.Scene.On("GetLockedFields", mock.Anything, mock.Anything).Return(nil, nil)
 	db.Gallery.On("FindByPath", mock.Anything, mock.Anything).Return(nil, nil)
 
 	h := newTestScanHandler(db, &p)
@@ -431,6 +433,7 @@ func TestHandle_ContentChangedAtSamePath_SharedHashSibling(t *testing.T) {
 	db.Scene.On("GetFiles", mock.Anything, testSceneID).Return([]*models.VideoFile{primaryFile, oldFile}, nil)
 	db.Scene.On("UpdatePartial", mock.Anything, testSceneID, mock.Anything).
 		Return(&models.Scene{ID: testSceneID}, nil)
+	db.Scene.On("GetLockedFields", mock.Anything, mock.Anything).Return(nil, nil)
 	db.Gallery.On("FindByPath", mock.Anything, mock.Anything).Return(nil, nil)
 
 	h := newTestScanHandler(db, &p)
@@ -490,6 +493,7 @@ func TestHandle_ContentChangedAtSamePath_RollbackDoesNotDeleteFiles(t *testing.T
 		Return(&models.Scene{ID: testSceneID}, nil)
 	// a later step (gallery association) fails, forcing Handle() to
 	// return an error and the transaction to roll back
+	db.Scene.On("GetLockedFields", mock.Anything, mock.Anything).Return(nil, nil)
 	db.Gallery.On("FindByPath", mock.Anything, mock.Anything).Return(nil, assert.AnError)
 	db.Scene.On("FindByFingerprints", mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 

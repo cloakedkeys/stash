@@ -302,9 +302,8 @@ export function useCriterion(
   setFilter: (f: ListFilterModel) => void
 ) {
   const criterion = useMemo(() => {
-    const ret = filter.criteria.find(
-      (c) => c.criterionOption.type === option.type
-    );
+    // conditions in Any of / None of groups aren't shown here
+    const [ret] = filter.criteriaFor(option.type);
     if (ret) return ret as ModifierCriterion<ILabeledValueListValue>;
 
     const newCriterion = filter.makeCriterion(
@@ -315,13 +314,8 @@ export function useCriterion(
 
   const setCriterion = useCallback(
     (c: ModifierCriterion<ILabeledValueListValue>) => {
-      const newCriteria = filter.criteria.filter(
-        (cc) => cc.criterionOption.type !== option.type
-      );
-
-      if (c.isValid()) newCriteria.push(c);
-
-      setFilter(filter.setCriteria(newCriteria));
+      // replaces only the condition shown, keeping others of the same kind
+      setFilter(filter.replaceCriteria(option.type, c.isValid() ? [c] : []));
     },
     [option.type, setFilter, filter]
   );

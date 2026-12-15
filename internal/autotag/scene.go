@@ -13,15 +13,18 @@ import (
 type SceneFinderUpdater interface {
 	models.SceneQueryer
 	models.SceneUpdater
+	models.LockedFieldLoader
 }
 
 type ScenePerformerUpdater interface {
 	models.PerformerIDLoader
+	models.LockedFieldLoader
 	models.SceneUpdater
 }
 
 type SceneTagUpdater interface {
 	models.TagIDLoader
+	models.LockedFieldLoader
 	models.SceneUpdater
 }
 
@@ -40,7 +43,16 @@ func getSceneFileTagger(s *models.Scene, cache *match.Cache) tagger {
 // (no outer write txn needed); a fresh write txn is opened only when a match
 // is applied.
 func (tagger *Tagger) ScenePerformersAtPath(ctx context.Context, s *models.Scene, rw ScenePerformerUpdater, performerReader models.PerformerAutoTagQueryer) error {
+	locked, err := s.LoadIsLocked(ctx, rw, models.SceneLockableFieldPerformers)
+	if err != nil {
+		return err
+	}
+	if locked {
+		return nil
+	}
+
 	t := getSceneFileTagger(s, tagger.Cache)
+	t.longestMatchOnly = tagger.LongestMatchOnly
 
 	return t.tagPerformers(ctx, performerReader, func(subjectID, otherID int) (bool, error) {
 		if err := s.LoadPerformerIDs(ctx, rw); err != nil {
@@ -72,6 +84,14 @@ func (tagger *Tagger) SceneStudiosAtPath(ctx context.Context, s *models.Scene, r
 		return nil
 	}
 
+	locked, err := s.LoadIsLocked(ctx, rw, models.SceneLockableFieldStudio)
+	if err != nil {
+		return err
+	}
+	if locked {
+		return nil
+	}
+
 	t := getSceneFileTagger(s, tagger.Cache)
 
 	return t.tagStudios(ctx, studioReader, func(subjectID, otherID int) (bool, error) {
@@ -90,6 +110,14 @@ func (tagger *Tagger) SceneStudiosAtPath(ctx context.Context, s *models.Scene, r
 // SceneTagsAtPath tags the provided scene with tags whose name matches the
 // scene's path.
 func (tagger *Tagger) SceneTagsAtPath(ctx context.Context, s *models.Scene, rw SceneTagUpdater, tagReader models.TagAutoTagQueryer) error {
+	locked, err := s.LoadIsLocked(ctx, rw, models.SceneLockableFieldTags)
+	if err != nil {
+		return err
+	}
+	if locked {
+		return nil
+	}
+
 	t := getSceneFileTagger(s, tagger.Cache)
 
 	return t.tagTags(ctx, tagReader, func(subjectID, otherID int) (bool, error) {

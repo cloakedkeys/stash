@@ -440,9 +440,17 @@ export const queryFindPerformer = (id: string) =>
     variables: { id },
   });
 
+export interface IPerformerCountFilters {
+  scene_filter?: GQL.SceneFilterType;
+  image_filter?: GQL.ImageFilterType;
+  gallery_filter?: GQL.GalleryFilterType;
+  group_filter?: GQL.GroupFilterType;
+}
+
 export const useFindPerformers = (
   filter?: ListFilterModel,
-  studioScope?: GQL.StudioScopeInput
+  studioScope?: GQL.StudioScopeInput,
+  countFilters?: IPerformerCountFilters
 ) =>
   GQL.useFindPerformersQuery({
     skip: filter === undefined,
@@ -450,12 +458,14 @@ export const useFindPerformers = (
       filter: filter?.makeFindFilter(),
       performer_filter: { ...filter?.makeFilter(), studio_scope: studioScope },
       studio_scope: studioScope,
+      ...countFilters,
     },
   });
 
 export const queryFindPerformers = (
   filter: ListFilterModel,
-  studioScope?: GQL.StudioScopeInput
+  studioScope?: GQL.StudioScopeInput,
+  countFilters?: IPerformerCountFilters
 ) =>
   client.query<GQL.FindPerformersQuery>({
     query: GQL.FindPerformersDocument,
@@ -463,6 +473,7 @@ export const queryFindPerformers = (
       filter: filter.makeFindFilter(),
       performer_filter: { ...filter.makeFilter(), studio_scope: studioScope },
       studio_scope: studioScope,
+      ...countFilters,
     },
   });
 

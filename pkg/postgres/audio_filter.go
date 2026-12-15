@@ -49,12 +49,16 @@ func (qb *audioFilterHandler) handle(ctx context.Context, f *filterBuilder) {
 		sub := &audioFilterHandler{sf}
 		handleSubFilter(ctx, sub, f, audioFilter.OperatorFilter)
 	}
+
+	handleAllOf(ctx, f, audioFilter.AllOf, func(sf *models.AudioFilterType) criterionHandler {
+		return &audioFilterHandler{sf}
+	})
 }
 
 func (qb *audioFilterHandler) criterionHandler() criterionHandler {
 	audioFilter := qb.audioFilter
 	return compoundHandler{
-		intCriterionHandler(audioFilter.ID, "audios.id", nil),
+		idCriterionHandler(audioFilter.ID, "audios.id"),
 		pathCriterionHandler(audioFilter.Path, "folders.path", "files.basename", qb.addFoldersTable),
 		qb.fileCountCriterionHandler(audioFilter.FileCount),
 		stringCriterionHandler(audioFilter.Title, "audios.title"),

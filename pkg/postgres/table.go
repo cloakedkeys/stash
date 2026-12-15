@@ -5,7 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
+	"math"
+	"slices"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
@@ -74,8 +75,30 @@ func (t *table) byIDInts(ids ...int) exp.Expression {
 	return t.idColumn.In(ii...)
 }
 
+// idOutOfRange reports whether id is outside the range of the 32-bit id columns. No row has
+// such an id, and it can't be sent as an integer parameter, so lookups by it find nothing
+// without asking the database.
+func idOutOfRange(id int) bool {
+	return id < math.MinInt32 || id > math.MaxInt32
+}
+
+// idsInRange returns the ids that are inside the range of the id columns.
+func idsInRange(ids []int) []int {
+	ret := ids[:0:0]
+	for _, id := range ids {
+		if !idOutOfRange(id) {
+			ret = append(ret, id)
+		}
+	}
+	return ret
+}
+
 func (t *table) idExists(ctx context.Context, id interface{}) (bool, error) {
-	q := dialect.Select(goqu.COUNT("*")).From(t.table).Where(t.byID(id))
+	if i, ok := id.(int); ok && idOutOfRange(i) {
+		return false, nil
+	}
+
+	q := dialect.Select(goqu.COUNT("*")).From(t.table).Prepared(true).Where(t.byID(id))
 
 	var count int
 	if err := querySimple(ctx, q, &count); err != nil {
@@ -117,7 +140,13 @@ func (t *table) destroyExisting(ctx context.Context, ids []int) error {
 }
 
 func (t *table) destroy(ctx context.Context, ids []int) error {
-	q := dialect.Delete(t.table).Where(t.idColumn.In(ids))
+	// callers always give at least one id, and an id out of range has no row to delete
+	ids = idsInRange(ids)
+	if len(ids) == 0 {
+		return nil
+	}
+
+	q := dialect.Delete(t.table).Prepared(true).Where(t.idColumn.In(ids))
 
 	if _, err := exec(ctx, q); err != nil {
 		return fmt.Errorf("destroying %s: %w", t.table.GetTable(), err)
@@ -186,7 +215,11 @@ func (t *joinTable) invert() *joinTable {
 }
 
 func (t *joinTable) get(ctx context.Context, id int) ([]int, error) {
-	q := dialect.Select(t.fkColumn).From(t.table.table).Where(t.idColumn.Eq(id))
+	if idOutOfRange(id) {
+		return nil, nil
+	}
+
+	q := dialect.Select(t.fkColumn).From(t.table.table).Prepared(true).Where(t.idColumn.Eq(id))
 
 	if t.orderBy != nil {
 		if t.foreignTable != nil {
@@ -214,24 +247,18 @@ func (t *joinTable) get(ctx context.Context, id int) ([]int, error) {
 }
 
 func (t *joinTable) insertJoins(ctx context.Context, id int, foreignIDs []int) error {
-	// manually create SQL so that we can prepare once
-	// ignore duplicates
+	// ignore duplicates. The driver keeps this statement prepared on the connection, so
+	// preparing it here would cost two more round trips on every call.
 	q := fmt.Sprintf("INSERT INTO %s (%s, %s) VALUES (?, ?) ON CONFLICT (%[2]s, %s) DO NOTHING", t.table.table.GetTable(), t.idColumn.GetCol(), t.fkColumn.GetCol())
-
-	stmt, err := dbWrapper.Prepare(ctx, q)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
 
 	// eliminate duplicates
 	foreignIDs = sliceutil.AppendUniques(nil, foreignIDs)
 
 	for _, fk := range foreignIDs {
-		if _, err := dbWrapper.ExecStmt(ctx, stmt, id, fk); err != nil {
+		if _, err := dbWrapper.Exec(ctx, q, id, fk); err != nil {
 			// the database's own error names its command; say what wasn't found
 			if isForeignKeyError(err) {
-				return fmt.Errorf("%s not found", strings.ReplaceAll(strings.TrimSuffix(fmt.Sprint(t.fkColumn.GetCol()), "_id"), "_", " "))
+				return foreignKeyNotFoundError(t.fkColumn.GetCol(), fk)
 			}
 			return err
 		}
@@ -261,16 +288,24 @@ func (t *joinTable) addJoins(ctx context.Context, id int, foreignIDs []int) erro
 }
 
 func (t *joinTable) destroyJoins(ctx context.Context, id int, foreignIDs []int) error {
-	q := dialect.Delete(t.table.table).Where(
-		t.idColumn.Eq(id),
-		t.fkColumn.In(foreignIDs),
-	)
-
-	if _, err := exec(ctx, q); err != nil {
-		return fmt.Errorf("destroying %s: %w", t.table.table.GetTable(), err)
+	// ids out of range have no links to remove
+	if idOutOfRange(id) {
+		return nil
 	}
 
-	return nil
+	// each id is its own parameter, and a statement can only have 65535 of them
+	return batchExec(idsInRange(foreignIDs), defaultBatchSize, func(batch []int) error {
+		q := dialect.Delete(t.table.table).Prepared(true).Where(
+			t.idColumn.Eq(id),
+			t.fkColumn.In(batch),
+		)
+
+		if _, err := exec(ctx, q); err != nil {
+			return fmt.Errorf("destroying %s: %w", t.table.table.GetTable(), err)
+		}
+
+		return nil
+	})
 }
 
 func (t *joinTable) modifyJoins(ctx context.Context, id int, foreignIDs []int, mode models.RelationshipUpdateMode) error {
@@ -305,7 +340,11 @@ func (r *stashIDRow) resolve() models.StashID {
 }
 
 func (t *stashIDTable) get(ctx context.Context, id int) ([]models.StashID, error) {
-	q := dialect.Select("endpoint", "stash_id", "updated_at").From(t.table.table).Where(t.idColumn.Eq(id))
+	if idOutOfRange(id) {
+		return nil, nil
+	}
+
+	q := dialect.Select("endpoint", "stash_id", "updated_at").From(t.table.table).Prepared(true).Where(t.idColumn.Eq(id))
 
 	const single = false
 	var ret []models.StashID
@@ -327,15 +366,18 @@ func (t *stashIDTable) get(ctx context.Context, id int) ([]models.StashID, error
 
 var epochTime = time.Unix(0, 0).UTC()
 
-func (t *stashIDTable) insertJoin(ctx context.Context, id int, v models.StashID) (sql.Result, error) {
+func stashIDUpdatedAt(v models.StashID) time.Time {
 	// #5563 - it's possible that zero-value updated at timestamps are provided via import
 	// replace them with the epoch time
 	if v.UpdatedAt.IsZero() {
-		v.UpdatedAt = epochTime
+		return epochTime
 	}
+	return v.UpdatedAt
+}
 
+func (t *stashIDTable) insertJoin(ctx context.Context, id int, v models.StashID) (sql.Result, error) {
 	var q = dialect.Insert(t.table.table).Cols(t.idColumn.GetCol(), "endpoint", "stash_id", "updated_at").Vals(
-		goqu.Vals{id, v.Endpoint, v.StashID, v.UpdatedAt},
+		goqu.Vals{id, v.Endpoint, v.StashID, stashIDUpdatedAt(v)},
 	)
 	ret, err := exec(ctx, q)
 	if err != nil {
@@ -355,12 +397,48 @@ func (t *stashIDTable) insertJoins(ctx context.Context, id int, v []models.Stash
 	return nil
 }
 
+// replaceJoins sets the stash IDs of id to v. Rows whose endpoint and stash ID are
+// unchanged are updated in place so replacing the metadata of a scene
+// preserves its pending fingerprint submissions.
 func (t *stashIDTable) replaceJoins(ctx context.Context, id int, v []models.StashID) error {
-	if err := t.destroy(ctx, []int{id}); err != nil {
+	existing, err := t.get(ctx, id)
+	if err != nil {
 		return err
 	}
 
-	return t.insertJoins(ctx, id, v)
+	sameStashID := func(a, b models.StashID) bool {
+		return a.Endpoint == b.Endpoint && a.StashID == b.StashID
+	}
+
+	var removed []models.StashID
+	for _, e := range existing {
+		if !slices.ContainsFunc(v, func(n models.StashID) bool { return sameStashID(e, n) }) {
+			removed = append(removed, e)
+		}
+	}
+	if err := t.destroyJoins(ctx, id, removed); err != nil {
+		return err
+	}
+
+	for _, n := range v {
+		if !slices.ContainsFunc(existing, func(e models.StashID) bool { return sameStashID(e, n) }) {
+			if _, err := t.insertJoin(ctx, id, n); err != nil {
+				return err
+			}
+			continue
+		}
+
+		q := dialect.Update(t.table.table).Set(goqu.Record{"updated_at": stashIDUpdatedAt(n)}).Where(
+			t.idColumn.Eq(id),
+			t.table.table.Col("endpoint").Eq(n.Endpoint),
+			t.table.table.Col("stash_id").Eq(n.StashID),
+		)
+		if _, err := exec(ctx, q); err != nil {
+			return fmt.Errorf("updating %s: %w", t.table.table.GetTable(), err)
+		}
+	}
+
+	return nil
 }
 
 func (t *stashIDTable) addJoins(ctx context.Context, id int, v []models.StashID) error {
@@ -419,7 +497,11 @@ type stringTable struct {
 }
 
 func (t *stringTable) get(ctx context.Context, id int) ([]string, error) {
-	q := dialect.Select(t.stringColumn).From(t.table.table).Where(t.idColumn.Eq(id))
+	if idOutOfRange(id) {
+		return nil, nil
+	}
+
+	q := dialect.Select(t.stringColumn).From(t.table.table).Prepared(true).Where(t.idColumn.Eq(id))
 
 	const single = false
 	var ret []string
@@ -542,7 +624,11 @@ func (t *orderedValueTable[T]) positionColumn() exp.IdentifierExpression {
 }
 
 func (t *orderedValueTable[T]) get(ctx context.Context, id int) ([]T, error) {
-	q := dialect.Select(t.valueColumn).From(t.table.table).Where(t.idColumn.Eq(id)).Order(t.positionColumn().Asc())
+	if idOutOfRange(id) {
+		return nil, nil
+	}
+
+	q := dialect.Select(t.valueColumn).From(t.table.table).Prepared(true).Where(t.idColumn.Eq(id)).Order(t.positionColumn().Asc())
 
 	const single = false
 	var ret []T
@@ -656,7 +742,11 @@ func (r groupsScenesRow) resolve(sceneID int) models.GroupsScenes {
 }
 
 func (t *scenesGroupsTable) get(ctx context.Context, id int) ([]models.GroupsScenes, error) {
-	q := dialect.Select("group_id", "scene_index").From(t.table.table).Where(t.idColumn.Eq(id))
+	if idOutOfRange(id) {
+		return nil, nil
+	}
+
+	q := dialect.Select("group_id", "scene_index").From(t.table.table).Prepared(true).Where(t.idColumn.Eq(id))
 
 	const single = false
 	var ret []models.GroupsScenes
@@ -682,6 +772,13 @@ func (t *scenesGroupsTable) insertJoin(ctx context.Context, id int, v models.Gro
 	)
 	ret, err := exec(ctx, q)
 	if err != nil {
+		if isForeignKeyError(err) {
+			return nil, foreignKeyNotFoundError("group_id", v.GroupID)
+		}
+		// a group the list gave twice is already there
+		if isPrimaryKeyError(err, "groups_scenes") {
+			return nil, fmt.Errorf("group with id %d is listed more than once", v.GroupID)
+		}
 		return nil, fmt.Errorf("inserting into %s: %w", t.table.table.GetTable(), err)
 	}
 
@@ -778,7 +875,11 @@ func (r groupsAudiosRow) resolve(audioID int) models.GroupsAudios {
 }
 
 func (t *audiosGroupsTable) get(ctx context.Context, id int) ([]models.GroupsAudios, error) {
-	q := dialect.Select("group_id", "audio_index").From(t.table.table).Where(t.idColumn.Eq(id))
+	if idOutOfRange(id) {
+		return nil, nil
+	}
+
+	q := dialect.Select("group_id", "audio_index").From(t.table.table).Prepared(true).Where(t.idColumn.Eq(id))
 
 	const single = false
 	var ret []models.GroupsAudios
@@ -804,6 +905,13 @@ func (t *audiosGroupsTable) insertJoin(ctx context.Context, id int, v models.Gro
 	)
 	ret, err := exec(ctx, q)
 	if err != nil {
+		if isForeignKeyError(err) {
+			return nil, foreignKeyNotFoundError("group_id", v.GroupID)
+		}
+		// a group the list gave twice is already there
+		if isPrimaryKeyError(err, "groups_audios") {
+			return nil, fmt.Errorf("group with id %d is listed more than once", v.GroupID)
+		}
 		return nil, fmt.Errorf("inserting into %s: %w", t.table.table.GetTable(), err)
 	}
 
@@ -934,7 +1042,11 @@ type relatedFilesTable struct {
 // get returns the file IDs related to the provided scene ID
 // the primary file is returned first
 func (t *relatedFilesTable) get(ctx context.Context, id int) ([]models.FileID, error) {
-	q := dialect.Select("file_id").From(t.table.table).Where(t.idColumn.Eq(id)).Order(t.table.table.Col("primary").Desc())
+	if idOutOfRange(id) {
+		return nil, nil
+	}
+
+	q := dialect.Select("file_id").From(t.table.table).Prepared(true).Where(t.idColumn.Eq(id)).Order(t.table.table.Col("primary").Desc())
 
 	const single = false
 	var ret []models.FileID
@@ -1085,6 +1197,8 @@ func (t *viewHistoryTable) getManyDates(ctx context.Context, ids []int) ([][]tim
 		return nil, err
 	}
 
+	sliceutil.FillRepeats(ret, ids)
+
 	return ret, nil
 }
 
@@ -1140,6 +1254,8 @@ func (t *viewHistoryTable) getManyLastDate(ctx context.Context, ids []int) ([]*t
 		return nil, err
 	}
 
+	sliceutil.FillRepeats(ret, ids)
+
 	return ret, nil
 }
 
@@ -1189,6 +1305,8 @@ func (t *viewHistoryTable) getManyCount(ctx context.Context, ids []int) ([]int, 
 	}); err != nil {
 		return nil, err
 	}
+
+	sliceutil.FillRepeats(ret, ids)
 
 	return ret, nil
 }

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/stashapp/stash/pkg/models"
@@ -468,6 +467,10 @@ func (m *joinedMultiCriterionHandlerBuilder) handler(c *models.MultiCriterionInp
 				return
 			}
 
+			if !supportedModifier(f, m.joinTable, criterion.Modifier, models.CriterionModifierIncludes, models.CriterionModifierIncludesAll, models.CriterionModifierExcludes, models.CriterionModifierEquals, models.CriterionModifierNotEquals) {
+				return
+			}
+
 			if len(criterion.Value) == 0 && len(criterion.Excludes) == 0 {
 				return
 			}
@@ -566,6 +569,22 @@ func (m *multiCriterionHandlerBuilder) handler(criterion *models.MultiCriterionI
 				return
 			}
 
+			if !supportedModifier(f, m.foreignTable, criterion.Modifier, models.CriterionModifierIncludes, models.CriterionModifierIncludesAll, models.CriterionModifierExcludes) {
+				return
+			}
+
+			// the excludes list leaves out objects linked to any of those, the
+			// same check as the excludes modifier, as in the Tags filter (#2235)
+			if len(criterion.Excludes) > 0 {
+				excludes := models.MultiCriterionInput{Value: criterion.Excludes, Modifier: models.CriterionModifierExcludes}
+				var args []interface{}
+				for _, id := range excludes.Value {
+					args = append(args, id)
+				}
+				whereClause, _ := getMultiCriterionClause(m.primaryTable, m.foreignTable, m.joinTable, m.primaryFK, m.foreignFK, &excludes)
+				f.addWhere(whereClause, args...)
+			}
+
 			if len(criterion.Value) == 0 {
 				return
 			}
@@ -575,7 +594,9 @@ func (m *multiCriterionHandlerBuilder) handler(criterion *models.MultiCriterionI
 				args = append(args, tagID)
 			}
 
-			if m.addJoinsFunc != nil {
+			// Excludes is a self-contained NOT IN / NOT EXISTS check. An inner
+			// join here would drop rows with no related object at all.
+			if m.addJoinsFunc != nil && criterion.Modifier != models.CriterionModifierExcludes {
 				m.addJoinsFunc(f, joinTypeInner)
 			}
 
@@ -715,34 +736,33 @@ func getHierarchicalValues(ctx context.Context, values []string, table, relation
 		depthVal = *depth
 	}
 
-	if depthVal == 0 {
-		valid := true
-		var valuesClauses []string
-		for _, value := range values {
-			id, err := strconv.Atoi(value)
-			// In case of invalid value just run the query.
-			// Building VALUES() based on provided values just saves a query when depth is 0.
-			if err != nil {
-				valid = false
-				break
-			}
-
-			valuesClauses = append(valuesClauses, fmt.Sprintf("(%d,%d)", id, id))
-		}
-
-		if valid {
-			return "VALUES" + strings.Join(valuesClauses, ","), nil
-		}
+	// The ids end up in the query text, so each must be a number (#2235).
+	ids, err := idValues(values)
+	if err != nil {
+		return "", err
 	}
 
-	for _, value := range values {
-		args = append(args, value)
+	if depthVal == 0 {
+		// Building VALUES() from the ids saves a query when depth is 0.
+		var valuesClauses []string
+		for _, id := range ids {
+			valuesClauses = append(valuesClauses, fmt.Sprintf("(%s,%s)", id, id))
+		}
+		return "VALUES" + strings.Join(valuesClauses, ","), nil
+	}
+
+	for _, id := range ids {
+		args = append(args, id)
 	}
 	inCount := len(args)
 
 	var depthCondition string
+	// With no depth limit the depth stays the same, so UNION drops a row it
+	// has already found and a loop of parents ends (#2208).
+	nextDepth := "depth"
 	if depthVal != -1 {
 		depthCondition = fmt.Sprintf("WHERE depth < %d", depthVal)
+		nextDepth = "depth + 1"
 	}
 
 	withClauseMap := utils.StrFormatMap{
@@ -753,15 +773,16 @@ func getHierarchicalValues(ctx context.Context, values []string, table, relation
 		"parentFK":        parentFK,
 		"childFK":         childFK,
 		"depthCondition":  depthCondition,
+		"nextDepth":       nextDepth,
 		"unionClause":     "",
 	}
 
 	if relationsTable != "" {
-		withClauseMap["recursiveSelect"] = utils.StrFormat(`SELECT p.root_id, c.{childFK}, depth + 1 FROM {relationsTable} AS c
+		withClauseMap["recursiveSelect"] = utils.StrFormat(`SELECT p.root_id, c.{childFK}, {nextDepth} FROM {relationsTable} AS c
 INNER JOIN items as p ON c.{parentFK} = p.item_id
 `, withClauseMap)
 	} else {
-		withClauseMap["recursiveSelect"] = utils.StrFormat(`SELECT p.root_id, c.id, depth + 1 FROM {table} as c
+		withClauseMap["recursiveSelect"] = utils.StrFormat(`SELECT p.root_id, c.id, {nextDepth} FROM {table} as c
 INNER JOIN items as p ON c.{parentFK} = p.item_id
 `, withClauseMap)
 	}
@@ -781,17 +802,18 @@ WHERE id in {inBinding}
 	query := fmt.Sprintf("WITH RECURSIVE %s SELECT 'VALUES' || GROUP_CONCAT('(' || root_id || ', ' || item_id || ')') AS val FROM items", withClause)
 
 	var valuesClause sql.NullString
-	err := dbWrapper.Get(ctx, &valuesClause, query, args...)
+	err = dbWrapper.Get(ctx, &valuesClause, query, args...)
 	if err != nil {
 		return "", fmt.Errorf("failed to get hierarchical values: %w", err)
 	}
 
 	// if no values are found, just return a values string with the values only
 	if !valuesClause.Valid {
-		for i, value := range values {
-			values[i] = fmt.Sprintf("(%s, %s)", value, value)
+		var valuesClauses []string
+		for _, id := range ids {
+			valuesClauses = append(valuesClauses, fmt.Sprintf("(%s, %s)", id, id))
 		}
-		valuesClause.String = "VALUES" + strings.Join(values, ",")
+		valuesClause.String = "VALUES" + strings.Join(valuesClauses, ",")
 	}
 
 	return valuesClause.String, nil
@@ -806,6 +828,9 @@ func addHierarchicalConditionClauses(f *filterBuilder, criterion models.Hierarch
 		f.addHaving(fmt.Sprintf("count(distinct %s.%s) IS %d", table, idColumn, len(criterion.Value)))
 	case models.CriterionModifierExcludes:
 		f.addWhere(fmt.Sprintf("%s.%s IS NULL", table, idColumn))
+	default:
+		// refused rather than ignored, as the gallery parent folder filter does (#2235)
+		f.setError(fmt.Errorf("invalid modifier for %s criterion: %s", table, criterion.Modifier))
 	}
 }
 
@@ -832,6 +857,10 @@ func (m *hierarchicalMultiCriterionHandlerBuilder) handler(c *models.Hierarchica
 					"column": m.foreignFK,
 					"not":    notClause,
 				}))
+				return
+			}
+
+			if !supportedModifier(f, m.foreignTable, criterion.Modifier, models.CriterionModifierIncludes, models.CriterionModifierIncludesAll, models.CriterionModifierExcludes) {
 				return
 			}
 
@@ -1211,7 +1240,9 @@ func (h *relatedFilterHandler) handle(ctx context.Context, f *filterBuilder) {
 		h.joinFn(f)
 	}
 
-	if h.directJoin {
+	// ALL_OF filters are resolved against the main table, so a related filter
+	// that has them always uses a subquery.
+	if h.directJoin && !ff.hasAllOf() {
 		// rerun handler using existing filter builder
 		h.relatedHandler.handle(ctx, f)
 		return

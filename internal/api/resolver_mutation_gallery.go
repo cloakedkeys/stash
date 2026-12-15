@@ -17,6 +17,7 @@ import (
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/plugin"
 	"github.com/stashapp/stash/pkg/plugin/hook"
+	"github.com/stashapp/stash/pkg/scene"
 	"github.com/stashapp/stash/pkg/sliceutil/stringslice"
 	"github.com/stashapp/stash/pkg/utils"
 )
@@ -93,11 +94,22 @@ func (r *mutationResolver) GalleryCreate(ctx context.Context, input GalleryCreat
 		newGallery.URLs = models.NewRelatedStrings([]string{strings.TrimSpace(*input.URL)})
 	}
 
-	newGallery.CustomFields = convertMapJSONNumbers(input.CustomFields)
+	newGallery.CustomFields, err = convertCustomFields(input.CustomFields)
+	if err != nil {
+		return nil, err
+	}
 
 	// Start the transaction and save the gallery
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Gallery
+		if err := r.linkedStudioExists(ctx, models.NewOptionalIntPtr(newGallery.StudioID)); err != nil {
+			return err
+		}
+		if newGallery.SceneIDs.Loaded() {
+			if err := scene.CheckGalleriesLocked(ctx, r.repository.Scene, newGallery.SceneIDs.List()); err != nil {
+				return err
+			}
+		}
 		if err := qb.Create(ctx, &newGallery); err != nil {
 			return err
 		}
@@ -261,10 +273,19 @@ func (r *mutationResolver) galleryUpdate(ctx context.Context, input models.Galle
 	}
 
 	if input.CustomFields != nil {
-		updatedGallery.CustomFields = handleUpdateCustomFields(*input.CustomFields)
+		updatedGallery.CustomFields, err = handleUpdateCustomFields(*input.CustomFields)
+		if err != nil {
+			return nil, err
+		}
 	}
 
-	// gallery scene is set from the scene only
+	if err := r.checkGallerySceneLocks(ctx, originalGallery, updatedGallery.SceneIDs); err != nil {
+		return nil, err
+	}
+
+	if err := r.linkedStudioExists(ctx, updatedGallery.StudioID); err != nil {
+		return nil, err
+	}
 
 	gallery, err := qb.UpdatePartial(ctx, galleryID, updatedGallery)
 	if err != nil {
@@ -322,7 +343,10 @@ func (r *mutationResolver) BulkGalleryUpdate(ctx context.Context, input BulkGall
 	}
 
 	if input.CustomFields != nil {
-		updatedGallery.CustomFields = handleUpdateCustomFields(*input.CustomFields)
+		updatedGallery.CustomFields, err = handleUpdateCustomFields(*input.CustomFields)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	ret := []*models.Gallery{}
@@ -331,8 +355,22 @@ func (r *mutationResolver) BulkGalleryUpdate(ctx context.Context, input BulkGall
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Gallery
 
+		// with no ids nothing is written, so a missing studio is not refused, as before
+		if len(galleryIDs) > 0 {
+			if err := r.linkedStudioExists(ctx, updatedGallery.StudioID); err != nil {
+				return err
+			}
+		}
+
 		for _, galleryID := range galleryIDs {
-			if err := userDataObjectExists(ctx, qb.Find, "gallery", galleryID); err != nil {
+			original, err := qb.Find(ctx, galleryID)
+			if err != nil {
+				return err
+			}
+			if original == nil {
+				return fmt.Errorf("gallery with id %d not found", galleryID)
+			}
+			if err := r.checkGallerySceneLocks(ctx, original, updatedGallery.SceneIDs); err != nil {
 				return err
 			}
 
@@ -363,6 +401,20 @@ func (r *mutationResolver) BulkGalleryUpdate(ctx context.Context, input BulkGall
 	}
 
 	return newRet, nil
+}
+
+// checkGallerySceneLocks returns an error if update would add or remove g from
+// a scene whose galleries are locked.
+func (r *mutationResolver) checkGallerySceneLocks(ctx context.Context, g *models.Gallery, update *models.UpdateIDs) error {
+	if update == nil {
+		return nil
+	}
+
+	if err := g.LoadSceneIDs(ctx, r.repository.Gallery); err != nil {
+		return err
+	}
+
+	return scene.CheckGalleriesLocked(ctx, r.repository.Scene, update.ImpactedIDs(g.SceneIDs.List()))
 }
 
 func (r *mutationResolver) GalleryDestroy(ctx context.Context, input models.GalleryDestroyInput) (bool, error) {
@@ -480,6 +532,10 @@ func (r *mutationResolver) AddGalleryImages(ctx context.Context, input GalleryAd
 
 		if gallery == nil {
 			return fmt.Errorf("gallery with id %d not found", galleryID)
+		}
+
+		if err := objectsExist(ctx, r.repository.Image.FindMany, imageIDs); err != nil {
+			return err
 		}
 
 		return r.galleryService.AddImages(ctx, gallery, imageIDs...)
@@ -601,6 +657,11 @@ func (r *mutationResolver) GalleryChapterCreate(ctx context.Context, input Galle
 
 	// Start the transaction and save the gallery chapter
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		// a missing gallery has no images, so without this it was refused for the index
+		if err := userDataObjectExists(ctx, r.repository.Gallery.Find, "gallery", galleryID); err != nil {
+			return err
+		}
+
 		imageCount, err := r.repository.Image.CountByGalleryID(ctx, galleryID)
 		if err != nil {
 			return err
@@ -657,6 +718,11 @@ func (r *mutationResolver) GalleryChapterUpdate(ctx context.Context, input Galle
 
 		if updatedChapter.GalleryID.Set {
 			galleryID = updatedChapter.GalleryID.Value
+			if !updatedChapter.GalleryID.Null {
+				if err := userDataObjectExists(ctx, r.repository.Gallery.Find, "gallery", galleryID); err != nil {
+					return err
+				}
+			}
 		}
 		if updatedChapter.ImageIndex.Set {
 			imageIndex = updatedChapter.ImageIndex.Value

@@ -5,6 +5,9 @@ package database_test
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -210,22 +213,22 @@ func Test_fileFileStore_Create(t *testing.T) {
 
 			assert.NotZero(s.Base().ID)
 
-			var copy models.File
+			var copied models.File
 			switch t := s.(type) {
 			case *models.BaseFile:
 				v := *t
-				copy = &v
+				copied = &v
 			case *models.VideoFile:
 				v := *t
-				copy = &v
+				copied = &v
 			case *models.ImageFile:
 				v := *t
-				copy = &v
+				copied = &v
 			}
 
-			copy.Base().ID = s.Base().ID
+			copied.Base().ID = s.Base().ID
 
-			assert.Equal(copy, s)
+			assert.Equal(copied, s)
 
 			// ensure can find the scene
 			found, err := qb.Find(ctx, s.Base().ID)
@@ -237,9 +240,7 @@ func Test_fileFileStore_Create(t *testing.T) {
 				return
 			}
 
-			assert.Equal(copy, found[0])
-
-			return
+			assert.Equal(copied, found[0])
 		})
 	}
 }
@@ -424,7 +425,7 @@ func Test_fileStore_Update(t *testing.T) {
 		runWithRollbackTxn(t, tt.name, func(t *testing.T, ctx context.Context) {
 			assert := assert.New(t)
 
-			copy := tt.updatedObject
+			copied := tt.updatedObject
 
 			if err := qb.Update(ctx, tt.updatedObject); (err != nil) != tt.wantErr {
 				t.Errorf("FileStore.Update() error = %v, wantErr %v", err, tt.wantErr)
@@ -443,9 +444,7 @@ func Test_fileStore_Update(t *testing.T) {
 				return
 			}
 
-			assert.Equal(copy, s[0])
-
-			return
+			assert.Equal(copied, s[0])
 		})
 	}
 }
@@ -512,6 +511,57 @@ func Test_fileStore_Find(t *testing.T) {
 			}
 
 			assert.Equal(tt.want, got[0])
+		})
+	}
+}
+
+func Test_fileStore_FindMultiple(t *testing.T) {
+	zip := fileIDs[fileIdxZip]
+	inZip := fileIDs[fileIdxInZip]
+	video := fileIDs[fileIdxStartVideoFiles]
+	image := fileIDs[fileIdxStartImageFiles]
+
+	tests := []struct {
+		name    string
+		ids     []models.FileID
+		want    []int // file indexes, in expected order
+		wantErr bool
+	}{
+		{"none", nil, nil, false},
+		{"in id order", []models.FileID{zip, inZip, video, image},
+			[]int{fileIdxZip, fileIdxInZip, fileIdxStartVideoFiles, fileIdxStartImageFiles}, false},
+		{"reverse order", []models.FileID{image, video, inZip, zip},
+			[]int{fileIdxStartImageFiles, fileIdxStartVideoFiles, fileIdxInZip, fileIdxZip}, false},
+		{"duplicates", []models.FileID{video, zip, video},
+			[]int{fileIdxStartVideoFiles, fileIdxZip, fileIdxStartVideoFiles}, false},
+		{"one missing", []models.FileID{zip, models.FileID(invalidID), video}, nil, true},
+	}
+
+	qb := db.File()
+
+	for _, tt := range tests {
+		runWithRollbackTxn(t, tt.name, func(t *testing.T, ctx context.Context) {
+			assert := assert.New(t)
+			got, err := qb.Find(ctx, tt.ids...)
+			if tt.wantErr {
+				assert.True(errors.Is(err, sql.ErrNoRows), "want sql.ErrNoRows, got %v", err)
+				assert.EqualError(err, fmt.Sprintf("file with id %d not found", models.FileID(invalidID)))
+				assert.Nil(got)
+				return
+			}
+			if !assert.NoError(err) {
+				return
+			}
+
+			var want []models.File
+			for _, idx := range tt.want {
+				f := makeFileWithID(idx)
+				if idx == fileIdxInZip {
+					f.Base().ZipFile = makeZipFileWithID(fileIdxZip)
+				}
+				want = append(want, f)
+			}
+			assert.Equal(want, got)
 		})
 	}
 }

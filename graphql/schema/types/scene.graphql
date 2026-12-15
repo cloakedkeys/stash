@@ -54,6 +54,8 @@ type Scene {
   director: String
   url: String @deprecated(reason: "Use urls")
   urls: [String!]!
+  "Fields that cannot be changed until unlocked"
+  locked_fields: [SceneLockableField!]!
   date: String
   production_date: String
   # rating expressed as 1-100
@@ -77,12 +79,12 @@ type Scene {
   play_count: Int
   """
   Where the scene starts in its file, in seconds. Null is the start of the file.
-  Playback doesn't use it yet.
+  Streams begin here and present a scene-relative timeline.
   """
   start_time: Float
   """
   Where the scene ends in its file, in seconds. Null is the end of the file.
-  Playback doesn't use it yet.
+  Streams stop here.
   """
   end_time: Float
 
@@ -159,6 +161,9 @@ input SceneCreateInput {
   "Where the scene ends in its file, in seconds"
   end_time: Float
 
+  "Locked fields cannot be changed until unlocked."
+  locked_fields: [SceneLockableField!]
+
   custom_fields: Map
 }
 
@@ -210,7 +215,25 @@ input SceneUpdateInput {
   "Where the scene ends in its file, in seconds"
   end_time: Float
 
+  "Replaces the set of locked fields. Locked fields cannot be changed until unlocked."
+  locked_fields: [SceneLockableField!]
+
   custom_fields: CustomFieldsInput
+}
+
+enum SceneLockableField {
+  TITLE
+  CODE
+  DETAILS
+  DIRECTOR
+  DATE
+  PRODUCTION_DATE
+  STUDIO
+  URLS
+  PERFORMERS
+  TAGS
+  GROUPS
+  GALLERIES
 }
 
 enum BulkUpdateIdMode {

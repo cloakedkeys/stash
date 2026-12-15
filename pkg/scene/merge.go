@@ -37,6 +37,17 @@ func (s *Service) Merge(ctx context.Context, sourceIDs []int, destinationID int,
 		return fmt.Errorf("finding destination scene ID %d: %w", destinationID, err)
 	}
 
+	if dest == nil {
+		return fmt.Errorf("destination scene ID %d not found", destinationID)
+	}
+
+	if err := dest.LoadLockState(ctx, s.Repository); err != nil {
+		return err
+	}
+
+	// the destination keeps its own values for locked fields
+	SkipLockedFields(dest, &scenePartial, "Merge")
+
 	sources, err := s.Repository.FindMany(ctx, sourceIDs)
 	if err != nil {
 		return fmt.Errorf("finding source scenes: %w", err)
@@ -96,15 +107,22 @@ func (s *Service) Merge(ctx context.Context, sourceIDs []int, destinationID int,
 
 	// The destination's hash is known now that it has its files. A
 	// destination that had no file has taken the first source's.
-	s.moveMarkerFiles(ctx, movedMarkers, updated.GetHash(s.Config.GetVideoFileNamingAlgorithm()))
+	s.moveMarkerFiles(ctx, movedMarkers, GeneratedKey(updated, s.Config.GetVideoFileNamingAlgorithm()))
 
 	// delete old scenes
 	for _, src := range sources {
-		const deleteGenerated = true
+		const deleteGenerated = false
 		const deleteFile = false
 		const destroyFileEntry = false
 		if err := s.Destroy(ctx, src, fileDeleter, deleteGenerated, deleteFile, destroyFileEntry); err != nil {
 			return fmt.Errorf("deleting scene %d: %w", src.ID, err)
+		}
+		// Marker migration above runs after commit; keep the old files until then.
+		if err := fileDeleter.markSceneGeneratedFiles(src); err != nil {
+			return err
+		}
+		if err := InvalidateChangedGeneratedKey(ctx, s.Repository, s.Paths, s.Config.GetVideoFileNamingAlgorithm(), src, updated); err != nil {
+			return err
 		}
 	}
 
@@ -124,7 +142,7 @@ func (s *Service) mergeSceneMarkers(ctx context.Context, destinationID int, src 
 		return nil, fmt.Errorf("finding scene markers: %w", err)
 	}
 
-	srcHash := src.GetHash(s.Config.GetVideoFileNamingAlgorithm())
+	srcHash := GeneratedKey(src, s.Config.GetVideoFileNamingAlgorithm())
 
 	var ret []movedMarker
 	for _, m := range markers {
@@ -144,9 +162,7 @@ func (s *Service) mergeSceneMarkers(ctx context.Context, destinationID int, src 
 // moveMarkerFiles moves the generated files of the moved markers to destHash,
 // after the commit.
 //
-// This relies on Destroy not deleting the sources' generated files: by then
-// their files have been assigned to the destination, so the generated files
-// are shared.
+// Merge defers deletion of obsolete source keys until after these moves.
 func (s *Service) moveMarkerFiles(ctx context.Context, markers []movedMarker, destHash string) {
 	type rename struct {
 		src  string

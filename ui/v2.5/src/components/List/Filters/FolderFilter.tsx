@@ -637,9 +637,8 @@ const LibrarySidebarFolderFilter: React.FC<SidebarFolderFilterProps> = (
   const { filter, setFilter } = props;
 
   const criterion = useMemo(() => {
-    const ret = filter.criteria.find(
-      (c) => c.criterionOption.type === option.type
-    );
+    // conditions in Any of / None of groups aren't shown here
+    const [ret] = filter.criteriaFor(option.type);
     if (ret) return ret as FolderCriterion;
 
     const newCriterion = filter.makeCriterion(option.type) as FolderCriterion;
@@ -671,13 +670,10 @@ const LibrarySidebarFolderFilter: React.FC<SidebarFolderFilterProps> = (
       excluded: [],
     };
 
-    const newCriteria = props.filter.criteria.filter(
-      (cc) => cc.criterionOption.type !== option.type
+    // replaces only the condition shown, keeping others of the same kind
+    setFilter(
+      props.filter.replaceCriteria(option.type, c.isValid() ? [c] : [])
     );
-
-    if (c.isValid()) newCriteria.push(c);
-
-    setFilter(props.filter.setCriteria(newCriteria));
   }
 
   function onSelectSubfolders() {

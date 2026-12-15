@@ -49,12 +49,16 @@ func (qb *sceneFilterHandler) handle(ctx context.Context, f *filterBuilder) {
 		sub := &sceneFilterHandler{sf}
 		handleSubFilter(ctx, sub, f, sceneFilter.OperatorFilter)
 	}
+
+	handleAllOf(ctx, f, sceneFilter.AllOf, func(sf *models.SceneFilterType) criterionHandler {
+		return &sceneFilterHandler{sf}
+	})
 }
 
 func (qb *sceneFilterHandler) criterionHandler() criterionHandler {
 	sceneFilter := qb.sceneFilter
 	return compoundHandler{
-		intCriterionHandler(sceneFilter.ID, "scenes.id", nil),
+		idCriterionHandler(sceneFilter.ID, "scenes.id"),
 		pathCriterionHandler(sceneFilter.Path, "folders.path", "files.basename", qb.addFoldersTable),
 		qb.fileCountCriterionHandler(sceneFilter.FileCount),
 		stringCriterionHandler(sceneFilter.Title, "scenes.title"),

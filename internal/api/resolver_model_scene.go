@@ -9,6 +9,7 @@ import (
 	"github.com/stashapp/stash/internal/api/urlbuilders"
 	"github.com/stashapp/stash/internal/manager"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/scene"
 	"github.com/stashapp/stash/pkg/signedurl"
 )
 
@@ -132,7 +133,7 @@ func (r *sceneResolver) Paths(ctx context.Context, obj *models.Scene) (*ScenePat
 	screenshotPath := builder.GetScreenshotURL()
 	previewPath := builder.GetStreamPreviewURL()
 	webpPath := builder.GetStreamPreviewImageURL()
-	objHash := obj.GetHash(config.GetVideoFileNamingAlgorithm())
+	objHash := scene.GeneratedKey(obj, config.GetVideoFileNamingAlgorithm())
 	vttPath := builder.GetSpriteVTTURL(objHash)
 	spritePath := builder.GetSpriteURL(objHash)
 	interactiveCsvPath := builder.GetInteractiveCSVURL("")
@@ -143,7 +144,7 @@ func (r *sceneResolver) Paths(ctx context.Context, obj *models.Scene) (*ScenePat
 	interactiveCSV := interactiveCsvPath.String()
 	interactiveHeatmap := builder.GetInteractiveHeatmapURL()
 
-	return &ScenePathsType{
+	ret := &ScenePathsType{
 		Screenshot:         &screenshotPath,
 		Preview:            &previewPath,
 		Stream:             &streamPath,
@@ -154,7 +155,14 @@ func (r *sceneResolver) Paths(ctx context.Context, obj *models.Scene) (*ScenePat
 		InteractiveCSV:     &interactiveCSV,
 		InteractiveHeatmap: &interactiveHeatmap,
 		Caption:            &captionBasePath,
-	}, nil
+	}
+	if scene.HasRange(obj) {
+		ret.Caption = nil
+		ret.Funscript = nil
+		ret.InteractiveCSV = nil
+		ret.InteractiveHeatmap = nil
+	}
+	return ret, nil
 }
 
 func (r *sceneResolver) SceneMarkers(ctx context.Context, obj *models.Scene) (ret []*models.SceneMarker, err error) {
@@ -169,6 +177,9 @@ func (r *sceneResolver) SceneMarkers(ctx context.Context, obj *models.Scene) (re
 }
 
 func (r *sceneResolver) Captions(ctx context.Context, obj *models.Scene) (ret []*models.VideoCaption, err error) {
+	if scene.HasRange(obj) {
+		return nil, nil
+	}
 	primaryFile, err := r.getPrimaryFile(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -328,6 +339,9 @@ func (r *sceneResolver) SceneStreams(ctx context.Context, obj *models.Scene) ([]
 }
 
 func (r *sceneResolver) Interactive(ctx context.Context, obj *models.Scene) (bool, error) {
+	if scene.HasRange(obj) {
+		return false, nil
+	}
 	primaryFile, err := r.getPrimaryFile(ctx, obj)
 	if err != nil {
 		return false, err
@@ -340,6 +354,9 @@ func (r *sceneResolver) Interactive(ctx context.Context, obj *models.Scene) (boo
 }
 
 func (r *sceneResolver) InteractiveSpeed(ctx context.Context, obj *models.Scene) (*int, error) {
+	if scene.HasRange(obj) {
+		return nil, nil
+	}
 	primaryFile, err := r.getPrimaryFile(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -378,6 +395,18 @@ func (r *sceneResolver) Urls(ctx context.Context, obj *models.Scene) ([]string, 
 	}
 
 	return obj.URLs.List(), nil
+}
+
+func (r *sceneResolver) LockedFields(ctx context.Context, obj *models.Scene) ([]models.SceneLockableField, error) {
+	if !obj.LockedFields.Loaded() {
+		if err := r.withReadTxn(ctx, func(ctx context.Context) error {
+			return obj.LoadLockedFields(ctx, r.repository.Scene)
+		}); err != nil {
+			return nil, err
+		}
+	}
+
+	return obj.LockedFields.List(), nil
 }
 
 func (r *sceneResolver) OCounter(ctx context.Context, obj *models.Scene) (*int, error) {

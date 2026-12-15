@@ -5,20 +5,37 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
+	"net/url"
+	"strings"
 	"sync/atomic"
 
 	"github.com/WithoutPants/sortorder/casefolded"
 	sqlite3 "github.com/mattn/go-sqlite3"
 )
 
-const sqlite3Driver = "sqlite3ex"
+const (
+	sqlite3Driver = "sqlite3ex"
+
+	// sqlite3DriverNoOptimize is sqlite3Driver without the PRAGMA optimize when
+	// a connection closes, for connections that only read.
+	sqlite3DriverNoOptimize = "sqlite3ex_nooptimize"
+)
 
 func init() {
 	// register custom driver
 	sql.Register(sqlite3Driver, &CustomSQLiteDriver{})
+	sql.Register(sqlite3DriverNoOptimize, &CustomSQLiteDriver{noOptimize: true})
 }
 
-type CustomSQLiteDriver struct{}
+type CustomSQLiteDriver struct {
+	// noOptimize skips the PRAGMA optimize on close. PRAGMA optimize takes the
+	// write lock up front when two or more tables might need analysing: a
+	// table counts if a query on the connection used it, or if any of its
+	// indexes has no sqlite_stat1 row, which is most of the indexes in a new
+	// Stash database. So even a connection that queried nothing waits the busy
+	// timeout while another connection is writing (#2071).
+	noOptimize bool
+}
 
 // statisticsGeneration goes up each time ANALYZE refreshes the statistics.
 //
@@ -44,6 +61,7 @@ func retireConnections() {
 type CustomSQLiteConn struct {
 	*sqlite3.SQLiteConn
 	generation uint64
+	noOptimize bool
 }
 
 func (c *CustomSQLiteConn) current() bool {
@@ -108,13 +126,48 @@ func (d *CustomSQLiteDriver) Open(dsn string) (driver.Conn, error) {
 		return nil, err
 	}
 
-	return &CustomSQLiteConn{SQLiteConn: conn.(*sqlite3.SQLiteConn), generation: generation}, nil
+	return &CustomSQLiteConn{
+		SQLiteConn: conn.(*sqlite3.SQLiteConn),
+		generation: generation,
+		// PRAGMA optimize writes, so it always fails on a read-only connection
+		noOptimize: d.noOptimize || readOnlyDSN(dsn),
+	}, nil
+}
+
+// readOnlyDSN reports whether a connection opened from dsn can't write: the
+// read pool's mode=ro, or go-sqlite3's _query_only. It follows go-sqlite3,
+// which only passes the parameters after "?" on to SQLite, where mode is read,
+// when the DSN is a file: URI.
+func readOnlyDSN(dsn string) bool {
+	pos := strings.IndexRune(dsn, '?')
+	if pos < 1 {
+		return false
+	}
+	params, err := url.ParseQuery(dsn[pos+1:])
+	if err != nil {
+		return false
+	}
+
+	if strings.HasPrefix(dsn, "file:") && params.Get("mode") == "ro" {
+		return true
+	}
+	switch strings.ToLower(params.Get("_query_only")) {
+	case "1", "yes", "true", "on":
+		return true
+	}
+	return false
 }
 
 func (c *CustomSQLiteConn) Close() error {
 	conn := c.SQLiteConn
 
-	_, _ = conn.Exec("PRAGMA analysis_limit=1000; PRAGMA optimize;", []driver.Value{})
+	if !c.noOptimize {
+		// The connection is closing, so PRAGMA optimize doesn't wait for another
+		// connection's write lock: with no busy timeout it gives up straight
+		// away instead of after busyTimeout. Either way the tidy-up is skipped
+		// quietly while another connection is writing (#2082).
+		_, _ = conn.Exec("PRAGMA busy_timeout=0; PRAGMA analysis_limit=1000; PRAGMA optimize;", []driver.Value{})
+	}
 
 	return conn.Close()
 }

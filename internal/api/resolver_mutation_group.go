@@ -10,6 +10,7 @@ import (
 	"github.com/stashapp/stash/pkg/group"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/plugin/hook"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/sliceutil/stringslice"
 	"github.com/stashapp/stash/pkg/utils"
 )
@@ -87,7 +88,10 @@ func groupFromGroupCreateInput(ctx context.Context, input GroupCreateInput) (*mo
 		newGroup.URLs = models.NewRelatedStrings(stringslice.TrimSpace(input.Urls))
 	}
 
-	newGroupInput.CustomFields = convertMapJSONNumbers(input.CustomFields)
+	newGroupInput.CustomFields, err = convertCustomFields(input.CustomFields)
+	if err != nil {
+		return nil, err
+	}
 
 	// Process the base 64 encoded image string
 	if input.FrontImage != nil {
@@ -122,6 +126,10 @@ func (r *mutationResolver) GroupCreate(ctx context.Context, input GroupCreateInp
 
 	// Start the transaction and save the group
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := r.linkedStudioExists(ctx, models.NewOptionalIntPtr(createGroupInput.Group.StudioID)); err != nil {
+			return err
+		}
+
 		if err = r.groupService.Create(ctx, createGroupInput); err != nil {
 			return err
 		}
@@ -186,10 +194,10 @@ func groupPartialFromGroupUpdateInput(translator changesetTranslator, input Grou
 
 	updatedGroup.URLs = translator.updateStrings(input.Urls, "urls")
 	if input.CustomFields != nil {
-		updatedGroup.CustomFields = *input.CustomFields
-		// convert json.Numbers to int/float
-		updatedGroup.CustomFields.Full = convertMapJSONNumbers(updatedGroup.CustomFields.Full)
-		updatedGroup.CustomFields.Partial = convertMapJSONNumbers(updatedGroup.CustomFields.Partial)
+		updatedGroup.CustomFields, err = handleUpdateCustomFields(*input.CustomFields)
+		if err != nil {
+			return
+		}
 	}
 
 	return updatedGroup, nil
@@ -232,6 +240,10 @@ func (r *mutationResolver) GroupUpdate(ctx context.Context, input GroupUpdateInp
 		qb := r.repository.Group
 
 		if err := userDataObjectExists(ctx, qb.Find, "group", groupID); err != nil {
+			return err
+		}
+
+		if err := r.linkedStudioExists(ctx, updatedGroup.StudioID); err != nil {
 			return err
 		}
 
@@ -325,10 +337,10 @@ func groupPartialFromBulkGroupUpdateInput(translator changesetTranslator, input 
 	updatedGroup.URLs = translator.optionalURLsBulk(input.Urls, nil)
 
 	if input.CustomFields != nil {
-		updatedGroup.CustomFields = *input.CustomFields
-		// convert json.Numbers to int/float
-		updatedGroup.CustomFields.Full = convertMapJSONNumbers(updatedGroup.CustomFields.Full)
-		updatedGroup.CustomFields.Partial = convertMapJSONNumbers(updatedGroup.CustomFields.Partial)
+		updatedGroup.CustomFields, err = handleUpdateCustomFields(*input.CustomFields)
+		if err != nil {
+			return
+		}
 	}
 
 	return updatedGroup, nil
@@ -353,6 +365,13 @@ func (r *mutationResolver) BulkGroupUpdate(ctx context.Context, input BulkGroupU
 	ret := []*models.Group{}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		// with no ids nothing is written, so a missing studio is not refused, as before
+		if len(groupIDs) > 0 {
+			if err := r.linkedStudioExists(ctx, updatedGroup.StudioID); err != nil {
+				return err
+			}
+		}
+
 		for _, groupID := range groupIDs {
 			if err := userDataObjectExists(ctx, r.repository.Group.Find, "group", groupID); err != nil {
 				return err
@@ -447,6 +466,13 @@ func (r *mutationResolver) AddGroupSubGroups(ctx context.Context, input GroupSub
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := userDataObjectExists(ctx, r.repository.Group.Find, "group", groupID); err != nil {
+			return err
+		}
+		subGroupIDs := sliceutil.Map(subGroups, func(sg models.GroupIDDescription) int { return sg.GroupID })
+		if err := objectsExist(ctx, r.repository.Group.FindMany, subGroupIDs); err != nil {
+			return err
+		}
 		return r.groupService.AddSubGroups(ctx, groupID, subGroups, input.InsertIndex)
 	}); err != nil {
 		return false, err
@@ -467,6 +493,9 @@ func (r *mutationResolver) RemoveGroupSubGroups(ctx context.Context, input Group
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := userDataObjectExists(ctx, r.repository.Group.Find, "group", groupID); err != nil {
+			return err
+		}
 		return r.groupService.RemoveSubGroups(ctx, groupID, subGroupIDs)
 	}); err != nil {
 		return false, err
@@ -494,6 +523,9 @@ func (r *mutationResolver) ReorderSubGroups(ctx context.Context, input ReorderSu
 	insertAfter := utils.IsTrue(input.InsertAfter)
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := userDataObjectExists(ctx, r.repository.Group.Find, "group", groupID); err != nil {
+			return err
+		}
 		return r.groupService.ReorderSubGroups(ctx, groupID, subGroupIDs, insertPointID, insertAfter)
 	}); err != nil {
 		return false, err

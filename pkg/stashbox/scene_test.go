@@ -115,7 +115,8 @@ func TestCollectFingerprints(t *testing.T) {
 			makeScene(
 				[]models.StashID{{Endpoint: endpoint, StashID: "scene-1"}},
 				[]*models.VideoFile{makeFile(120, models.Fingerprints{
-					{Type: models.FingerprintTypeMD5, Fingerprint: "deadbeef"},
+					{Type: models.FingerprintTypeOshash, Fingerprint: "deadbeef"},
+					{Type: models.FingerprintTypeMD5, Fingerprint: "ignored"},
 					{Type: models.FingerprintTypePhash, Fingerprint: int64(123456)},
 				})},
 			),
@@ -140,7 +141,7 @@ func TestCollectFingerprints(t *testing.T) {
 			makeScene(
 				[]models.StashID{{Endpoint: otherEndpoint, StashID: "scene-1"}},
 				[]*models.VideoFile{makeFile(120, models.Fingerprints{
-					{Type: models.FingerprintTypeMD5, Fingerprint: "deadbeef"},
+					{Type: models.FingerprintTypeOshash, Fingerprint: "deadbeef"},
 				})},
 			),
 		}
@@ -155,7 +156,7 @@ func TestCollectFingerprints(t *testing.T) {
 			makeScene(
 				[]models.StashID{{Endpoint: endpoint, StashID: "scene-1"}},
 				[]*models.VideoFile{makeFile(0, models.Fingerprints{
-					{Type: models.FingerprintTypeMD5, Fingerprint: "deadbeef"},
+					{Type: models.FingerprintTypeOshash, Fingerprint: "deadbeef"},
 				})},
 			),
 		}
@@ -170,7 +171,7 @@ func TestCollectFingerprints(t *testing.T) {
 		part := makeScene(
 			[]models.StashID{{Endpoint: endpoint, StashID: "scene-1"}},
 			[]*models.VideoFile{makeFile(120, models.Fingerprints{
-				{Type: models.FingerprintTypeMD5, Fingerprint: "deadbeef"},
+				{Type: models.FingerprintTypeOshash, Fingerprint: "deadbeef"},
 			})},
 		)
 		part.StartTime = &start
@@ -471,13 +472,13 @@ func TestSubmitFingerprintsOverHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if result.Succeeded != 3 || result.Failed != 0 {
-			t.Errorf("expected 3 succeeded / 0 failed, got %+v", result)
+		if result.Succeeded != 2 || result.Failed != 0 {
+			t.Errorf("expected 2 succeeded / 0 failed, got %+v", result)
 		}
 		if fake.batchCalls != 1 || fake.singleCalls != 0 {
 			t.Errorf("expected 1 batch call and 0 single calls, got %d/%d", fake.batchCalls, fake.singleCalls)
 		}
-		if want := []int{3}; !equalInts(fake.batchSizes, want) {
+		if want := []int{2}; !equalInts(fake.batchSizes, want) {
 			t.Errorf("expected batch sizes %v, got %v", want, fake.batchSizes)
 		}
 	})
@@ -495,14 +496,25 @@ func TestSubmitFingerprintsOverHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if result.Succeeded != 3 {
-			t.Errorf("expected 3 succeeded, got %+v", result)
+		if result.Succeeded != 2 {
+			t.Errorf("expected 2 succeeded, got %+v", result)
 		}
 		if fake.batchCalls != 1 {
 			t.Errorf("expected the batch mutation to be probed once, got %d", fake.batchCalls)
 		}
-		if fake.singleCalls != 3 {
-			t.Errorf("expected 3 legacy submissions, got %d", fake.singleCalls)
+		if fake.singleCalls != 2 {
+			t.Errorf("expected 2 legacy submissions, got %d", fake.singleCalls)
 		}
 	})
+}
+
+func TestFingerprintQuerySkipsMD5(t *testing.T) {
+	fps := convertFingerprints(models.Fingerprints{
+		{Type: models.FingerprintTypeMD5, Fingerprint: "ignored"},
+		{Type: models.FingerprintTypeOshash, Fingerprint: "oshash"},
+		{Type: models.FingerprintTypePhash, Fingerprint: int64(1234)},
+	})
+	if len(fps) != 2 || fps[0].Algorithm != graphql.FingerprintAlgorithmOshash || fps[1].Algorithm != graphql.FingerprintAlgorithmPhash {
+		t.Errorf("expected only OSHASH and PHASH, got %v", fps)
+	}
 }

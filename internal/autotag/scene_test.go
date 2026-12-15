@@ -191,6 +191,7 @@ func TestScenePerformers(t *testing.T) {
 			ID:           sceneID,
 			Path:         test.Path,
 			PerformerIDs: models.NewRelatedIDs([]int{}),
+			LockedFields: models.NewRelatedValues([]models.SceneLockableField{}),
 		}
 
 		if test.Matches {
@@ -251,6 +252,8 @@ func TestSceneStudios(t *testing.T) {
 			db.Scene.On("UpdatePartial", mock.Anything, sceneID, matchPartial).Return(nil, nil).Once()
 		}
 
+		db.Scene.On("GetLockedFields", testCtx, sceneID).Return(nil, nil).Once()
+
 		scene := models.Scene{
 			ID:   sceneID,
 			Path: test.Path,
@@ -288,6 +291,18 @@ func TestSceneStudios(t *testing.T) {
 
 		doTest(db, test)
 	}
+
+	// locked studio is not set
+	db := mocks.NewDatabase()
+	db.Studio.On("QueryForAutoTag", testCtx, mock.Anything).Return([]*models.Studio{&studio}, nil).Maybe()
+	lockedScene := models.Scene{
+		ID:           sceneID,
+		Path:         "/" + studioName + "/file" + sceneExt,
+		LockedFields: models.NewRelatedValues([]models.SceneLockableField{models.SceneLockableFieldStudio}),
+	}
+	tagger := &Tagger{TxnManager: db}
+	assert.Nil(tagger.SceneStudiosAtPath(testCtx, &lockedScene, db.Scene, db.Studio))
+	db.Scene.AssertNotCalled(t, "UpdatePartial", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestSceneTags(t *testing.T) {
@@ -328,9 +343,10 @@ func TestSceneTags(t *testing.T) {
 		}
 
 		scene := models.Scene{
-			ID:     sceneID,
-			Path:   test.Path,
-			TagIDs: models.NewRelatedIDs([]int{}),
+			ID:           sceneID,
+			Path:         test.Path,
+			TagIDs:       models.NewRelatedIDs([]int{}),
+			LockedFields: models.NewRelatedValues([]models.SceneLockableField{}),
 		}
 		tagger := &Tagger{TxnManager: db, Cache: nil}
 		err := tagger.SceneTagsAtPath(testCtx, &scene, db.Scene, db.Tag)
@@ -365,4 +381,23 @@ func TestSceneTags(t *testing.T) {
 
 		doTest(db, test)
 	}
+}
+
+func TestSceneLockedPerformersTags(t *testing.T) {
+	db := mocks.NewDatabase()
+	db.Performer.On("QueryForAutoTag", testCtx, mock.Anything).Return([]*models.Performer{{ID: 2, Name: "performer"}}, nil).Maybe()
+	db.Tag.On("QueryForAutoTag", testCtx, mock.Anything).Return([]*models.Tag{{ID: 2, Name: "tag"}}, nil).Maybe()
+
+	s := models.Scene{
+		ID:           1,
+		Path:         "/performer tag/file.mp4",
+		PerformerIDs: models.NewRelatedIDs([]int{}),
+		TagIDs:       models.NewRelatedIDs([]int{}),
+		LockedFields: models.NewRelatedValues([]models.SceneLockableField{models.SceneLockableFieldPerformers, models.SceneLockableFieldTags}),
+	}
+
+	tagger := &Tagger{TxnManager: db}
+	assert.Nil(t, tagger.ScenePerformersAtPath(testCtx, &s, db.Scene, db.Performer))
+	assert.Nil(t, tagger.SceneTagsAtPath(testCtx, &s, db.Scene, db.Tag))
+	db.Scene.AssertNotCalled(t, "UpdatePartial", mock.Anything, mock.Anything, mock.Anything)
 }

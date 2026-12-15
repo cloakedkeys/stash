@@ -57,6 +57,7 @@ func (r *mutationResolver) SceneCreate(ctx context.Context, input models.SceneCr
 	newScene.StartTime = input.StartTime
 	newScene.EndTime = input.EndTime
 	newScene.StashIDs = models.NewRelatedStashIDs(models.StashIDInputs(input.StashIds).ToStashIDs())
+	newScene.LockedFields = models.NewRelatedValues(sliceutil.Unique(input.LockedFields))
 
 	newScene.Date, err = translator.datePtr(input.Date)
 	if err != nil {
@@ -112,9 +113,16 @@ func (r *mutationResolver) SceneCreate(ctx context.Context, input models.SceneCr
 		}
 	}
 
-	customFields := convertMapJSONNumbers(input.CustomFields)
+	customFields, err := convertCustomFields(input.CustomFields)
+	if err != nil {
+		return nil, err
+	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := r.linkedStudioExists(ctx, models.NewOptionalIntPtr(newScene.StudioID)); err != nil {
+			return err
+		}
+
 		ret, err = r.Resolver.sceneService.Create(ctx, models.CreateSceneInput{
 			Scene:        &newScene,
 			FileIDs:      fileIDs,
@@ -238,6 +246,13 @@ func scenePartialFromInput(input models.SceneUpdateInput, translator changesetTr
 
 	updatedScene.URLs = translator.optionalURLs(input.Urls, input.URL)
 
+	if translator.hasField("locked_fields") {
+		updatedScene.LockedFields = &models.UpdateValues[models.SceneLockableField]{
+			Values: sliceutil.Unique(input.LockedFields),
+			Mode:   models.RelationshipUpdateModeSet,
+		}
+	}
+
 	updatedScene.StartTime = translator.optionalFloat64(input.StartTime, "start_time")
 	updatedScene.EndTime = translator.optionalFloat64(input.EndTime, "end_time")
 
@@ -296,6 +311,17 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 	if err != nil {
 		return nil, err
 	}
+
+	if err := r.linkedStudioExists(ctx, updatedScene.StudioID); err != nil {
+		return nil, err
+	}
+
+	if err := originalScene.LoadLockState(ctx, qb); err != nil {
+		return nil, err
+	}
+
+	// locked fields are skipped, the rest of the update still applies
+	scene.SkipLockedFields(originalScene, updatedScene, "Scene update")
 
 	// ensure that title is set where scene has no file
 	if updatedScene.Title.Set && updatedScene.Title.Value == "" {
@@ -358,16 +384,22 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 
 	var customFields *models.CustomFieldsInput
 	if input.CustomFields != nil {
-		cfCopy := *input.CustomFields
-		customFields = &cfCopy
-		// convert json.Numbers to int/float
-		customFields.Full = convertMapJSONNumbers(customFields.Full)
-		customFields.Partial = convertMapJSONNumbers(customFields.Partial)
+		cf, err := handleUpdateCustomFields(*input.CustomFields)
+		if err != nil {
+			return nil, err
+		}
+		customFields = &cf
 	}
 
-	scene, err := qb.UpdatePartial(ctx, sceneID, *updatedScene)
+	updated, err := qb.UpdatePartial(ctx, sceneID, *updatedScene)
 	if err != nil {
 		return nil, err
+	}
+
+	if updatedScene.StartTime.Set || updatedScene.EndTime.Set {
+		if err := r.sceneService.InvalidateChangedGeneratedKey(ctx, originalScene, updated); err != nil {
+			return nil, err
+		}
 	}
 
 	if translator.hasField("voice_actor_ids") {
@@ -375,24 +407,24 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 		if err != nil {
 			return nil, err
 		}
-		if err := r.repository.VoiceActor.SetScene(ctx, scene.ID, ids); err != nil {
+		if err := r.repository.VoiceActor.SetScene(ctx, updated.ID, ids); err != nil {
 			return nil, err
 		}
 	}
 
 	if coverImageIncluded {
-		if err := r.sceneUpdateCoverImage(ctx, scene, coverImageData); err != nil {
+		if err := r.sceneUpdateCoverImage(ctx, updated, coverImageData); err != nil {
 			return nil, err
 		}
 	}
 
 	if customFields != nil {
-		if err := qb.SetCustomFields(ctx, scene.ID, *customFields); err != nil {
+		if err := qb.SetCustomFields(ctx, updated.ID, *customFields); err != nil {
 			return nil, err
 		}
 	}
 
-	return scene, nil
+	return updated, nil
 }
 
 func (r *mutationResolver) sceneUpdateCoverImage(ctx context.Context, s *models.Scene, coverImageData []byte) error {
@@ -469,7 +501,10 @@ func (r *mutationResolver) BulkSceneUpdate(ctx context.Context, input BulkSceneU
 
 	var customFields *models.CustomFieldsInput
 	if input.CustomFields != nil {
-		cf := handleUpdateCustomFields(*input.CustomFields)
+		cf, err := handleUpdateCustomFields(*input.CustomFields)
+		if err != nil {
+			return nil, err
+		}
 		customFields = &cf
 	}
 
@@ -479,23 +514,42 @@ func (r *mutationResolver) BulkSceneUpdate(ctx context.Context, input BulkSceneU
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Scene
 
+		// with no ids nothing is written, so a missing studio is not refused, as before
+		if len(sceneIDs) > 0 {
+			if err := r.linkedStudioExists(ctx, updatedScene.StudioID); err != nil {
+				return err
+			}
+		}
+
 		for _, sceneID := range sceneIDs {
-			if err := userDataObjectExists(ctx, qb.Find, "scene", sceneID); err != nil {
+			original, err := qb.Find(ctx, sceneID)
+			if err != nil {
+				return err
+			}
+			if original == nil {
+				return fmt.Errorf("scene with id %d not found", sceneID)
+			}
+
+			if err := original.LoadLockState(ctx, qb); err != nil {
 				return err
 			}
 
-			scene, err := qb.UpdatePartial(ctx, sceneID, updatedScene)
+			// A field can be locked on just one of the selected scenes.
+			partial := updatedScene
+			scene.SkipLockedFields(original, &partial, "Bulk update")
+
+			updated, err := qb.UpdatePartial(ctx, sceneID, partial)
 			if err != nil {
 				return err
 			}
 
 			if customFields != nil {
-				if err := qb.SetCustomFields(ctx, scene.ID, *customFields); err != nil {
+				if err := qb.SetCustomFields(ctx, updated.ID, *customFields); err != nil {
 					return err
 				}
 			}
 
-			ret = append(ret, scene)
+			ret = append(ret, updated)
 		}
 
 		return nil
@@ -650,6 +704,9 @@ func (r *mutationResolver) SceneAssignFile(ctx context.Context, input AssignScen
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := userDataObjectExists(ctx, r.repository.Scene.Find, "scene", sceneID); err != nil {
+			return err
+		}
 		return r.Resolver.sceneService.AssignFile(ctx, sceneID, models.FileID(fileID))
 	}); err != nil {
 		return false, fmt.Errorf("assigning file to scene: %w", err)
@@ -700,7 +757,10 @@ func (r *mutationResolver) SceneMerge(ctx context.Context, input SceneMergeInput
 		}
 
 		if input.Values.CustomFields != nil {
-			cf := handleUpdateCustomFields(*input.Values.CustomFields)
+			cf, err := handleUpdateCustomFields(*input.Values.CustomFields)
+			if err != nil {
+				return nil, err
+			}
 			customFields = &cf
 		}
 	} else {
@@ -708,16 +768,14 @@ func (r *mutationResolver) SceneMerge(ctx context.Context, input SceneMergeInput
 		values = &v
 	}
 
-	mgr := manager.GetInstance()
-	trashPath := mgr.Config.GetDeleteTrashPath()
-	fileDeleter := &scene.FileDeleter{
-		Deleter:        file.NewDeleterWithTrash(trashPath),
-		FileNamingAlgo: mgr.Config.GetVideoFileNamingAlgorithm(),
-		Paths:          mgr.Paths,
-	}
+	fileDeleter := newSceneFileDeleter()
 
 	var ret *models.Scene
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := r.linkedStudioExists(ctx, values.StudioID); err != nil {
+			return err
+		}
+
 		if voiceActorIDs != nil {
 			if err := r.repository.VoiceActor.SetScene(ctx, destID, *voiceActorIDs); err != nil {
 				return err
@@ -807,6 +865,16 @@ func (r *mutationResolver) SceneMarkerCreate(ctx context.Context, input SceneMar
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.SceneMarker
 
+		if err := userDataObjectExists(ctx, r.repository.Scene.Find, "scene", sceneID); err != nil {
+			return err
+		}
+		if err := userDataObjectExists(ctx, r.repository.Tag.Find, "tag", primaryTagID); err != nil {
+			return err
+		}
+		if err := objectsExist(ctx, r.repository.Tag.FindMany, tagIDs); err != nil {
+			return err
+		}
+
 		err := qb.Create(ctx, &newMarker)
 		if err != nil {
 			return err
@@ -836,6 +904,17 @@ func float64OrZero(f *float64) float64 {
 		return 0
 	}
 	return *f
+}
+
+// newSceneFileDeleter makes the deleter for a scene's or marker's generated files.
+// It reads the manager's settings, so the tests swap it to run without a manager.
+var newSceneFileDeleter = func() *scene.FileDeleter {
+	mgr := manager.GetInstance()
+	return &scene.FileDeleter{
+		Deleter:        file.NewDeleterWithTrash(mgr.Config.GetDeleteTrashPath()),
+		FileNamingAlgo: mgr.Config.GetVideoFileNamingAlgorithm(),
+		Paths:          mgr.Paths,
+	}
 }
 
 func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMarkerUpdateInput) (*models.SceneMarker, error) {
@@ -872,14 +951,7 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 		}
 	}
 
-	mgr := manager.GetInstance()
-	trashPath := mgr.Config.GetDeleteTrashPath()
-
-	fileDeleter := &scene.FileDeleter{
-		Deleter:        file.NewDeleterWithTrash(trashPath),
-		FileNamingAlgo: mgr.Config.GetVideoFileNamingAlgorithm(),
-		Paths:          mgr.Paths,
-	}
+	fileDeleter := newSceneFileDeleter()
 
 	// Start the transaction and save the scene marker
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
@@ -893,6 +965,13 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 		}
 		if existingMarker == nil {
 			return fmt.Errorf("scene marker with id %d not found", markerID)
+		}
+
+		if err := linkedObjectExists(ctx, sqb.Find, "scene", updatedMarker.SceneID); err != nil {
+			return err
+		}
+		if err := linkedObjectExists(ctx, r.repository.Tag.Find, "tag", updatedMarker.PrimaryTagID); err != nil {
+			return err
 		}
 
 		// Validate end_seconds
@@ -988,7 +1067,17 @@ func (r *mutationResolver) BulkSceneMarkerUpdate(ctx context.Context, input Bulk
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.SceneMarker
 
+		if partial.PrimaryTagID.Set && !partial.PrimaryTagID.Null {
+			if err := userDataObjectExists(ctx, r.repository.Tag.Find, "tag", partial.PrimaryTagID.Value); err != nil {
+				return err
+			}
+		}
+
 		for _, id := range ids {
+			if err := userDataObjectExists(ctx, qb.Find, "scene marker", id); err != nil {
+				return err
+			}
+
 			l := partial
 
 			if err := adjustMarkerPartialForTagExclusion(ctx, r.repository.SceneMarker, id, &l); err != nil {

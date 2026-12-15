@@ -1,3 +1,8 @@
+import { Criterion } from "src/models/list-filter/criteria/criterion";
+import {
+  GroupPerformersCriterionOption,
+  PerformersCriterion,
+} from "src/models/list-filter/criteria/performers";
 import { useListOperationShortcuts } from "../List/keyboardShortcuts";
 import { useCanModify } from "src/hooks/CurrentUser";
 import cloneDeep from "lodash-es/cloneDeep";
@@ -7,6 +12,7 @@ import { useHistory } from "react-router-dom";
 import Mousetrap from "mousetrap";
 import * as GQL from "src/core/generated-graphql";
 import {
+  IPerformerCountFilters,
   queryFindPerformers,
   useFindPerformers,
   usePerformersDestroy,
@@ -208,6 +214,55 @@ const performerColumnSortMap: Record<string, string> = {
 };
 const performerSortColumnMap = reverseMap(performerColumnSortMap);
 
+function criteriaToFilter<T>(
+  mode: GQL.FilterMode,
+  criteria?: Criterion[],
+  performer?: IPerformerCardExtraCriteria["performer"]
+): T | undefined {
+  if (!criteria?.length && !performer) return undefined;
+
+  const filter = new ListFilterModel(mode, undefined);
+  if (performer) {
+    // The resolver already restricts the count to the performer on the card.
+    // The Appears With panel also requires the performer whose page is open.
+    const criterion = new PerformersCriterion(
+      mode === GQL.FilterMode.Groups
+        ? GroupPerformersCriterionOption
+        : undefined
+    );
+    criterion.value.items = [performer];
+    filter.criteria.push(criterion);
+  }
+  if (criteria) filter.criteria.push(...criteria);
+  return filter.makeFilter() as T;
+}
+
+// converts the criteria the list is scoped by into filters for the performer
+// count fields, so that the card counts match what the card links to
+function makeCountFilters(
+  extraCriteria?: IPerformerCardExtraCriteria
+): IPerformerCountFilters | undefined {
+  if (!extraCriteria) return undefined;
+
+  const { scenes, images, galleries, groups, performer } = extraCriteria;
+  const countFilters: IPerformerCountFilters = {
+    scene_filter: criteriaToFilter(GQL.FilterMode.Scenes, scenes, performer),
+    image_filter: criteriaToFilter(GQL.FilterMode.Images, images, performer),
+    gallery_filter: criteriaToFilter(
+      GQL.FilterMode.Galleries,
+      galleries,
+      performer
+    ),
+    group_filter: criteriaToFilter(GQL.FilterMode.Groups, groups, performer),
+  };
+
+  if (Object.values(countFilters).every((f) => f === undefined)) {
+    return undefined;
+  }
+
+  return countFilters;
+}
+
 interface IPerformerList {
   studioScope?: GQL.StudioScopeInput;
   filterHook?: (filter: ListFilterModel) => ListFilterModel;
@@ -268,6 +323,7 @@ const PerformerList: React.FC<{
           performers={performers}
           selectedIds={selectedIds}
           onSelectChange={onSelectChange}
+          extraCriteria={extraCriteria}
           onSort={onSort}
           sortBy={activeSortColumn}
           sortDirection={displaySortDirection}
@@ -293,7 +349,7 @@ const SidebarContent: React.FC<{
   view?: View;
   sidebarOpen: boolean;
   onClose?: () => void;
-  showEditFilter: (editingCriterion?: string) => void;
+  showEditFilter: (editingCriterion?: string | Criterion) => void;
   count?: number;
   focus?: ReturnType<typeof useFocus>;
 }> = ({
@@ -428,6 +484,8 @@ export const FilteredPerformerList = PatchComponent(
       extraOperations = [],
     } = props;
 
+    const countFilters = makeCountFilters(extraCriteria);
+
     // States
     const {
       showSidebar,
@@ -445,7 +503,8 @@ export const FilteredPerformerList = PatchComponent(
           useURL: alterQuery,
         },
         queryResultProps: {
-          useResult: (filter) => useFindPerformers(filter, studioScope),
+          useResult: (filter) =>
+            useFindPerformers(filter, studioScope, countFilters),
           getCount: (r) => r.data?.findPerformers.count ?? 0,
           getItems: (r) => r.data?.findPerformers.performers ?? [],
           filterHook,
@@ -666,7 +725,7 @@ export const FilteredPerformerList = PatchComponent(
               <FilterTags
                 view={view}
                 criteria={filter.criteria}
-                onEditCriterion={(c) => showEditFilter(c.criterionOption.type)}
+                onEditCriterion={(c) => showEditFilter(c)}
                 onRemoveCriterion={removeCriterion}
                 onRemoveAll={clearAllCriteria}
               />

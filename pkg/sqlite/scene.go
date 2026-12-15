@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,21 +23,23 @@ import (
 )
 
 const (
-	sceneTable            = "scenes"
-	scenesFilesTable      = "scenes_files"
-	sceneIDColumn         = "scene_id"
-	sceneDateColumn       = "date"
-	performersScenesTable = "performers_scenes"
-	scenesTagsTable       = "scenes_tags"
-	scenesGalleriesTable  = "scenes_galleries"
-	groupsScenesTable     = "groups_scenes"
-	scenesURLsTable       = "scene_urls"
-	sceneURLColumn        = "url"
-	scenesViewDatesTable  = "scenes_view_dates"
-	sceneViewDateColumn   = "view_date"
-	scenesODatesTable     = "scenes_o_dates"
-	sceneODateColumn      = "o_date"
-	scenesUserDataTable   = "scenes_user_data"
+	sceneTable              = "scenes"
+	scenesFilesTable        = "scenes_files"
+	sceneIDColumn           = "scene_id"
+	sceneDateColumn         = "date"
+	performersScenesTable   = "performers_scenes"
+	scenesTagsTable         = "scenes_tags"
+	scenesGalleriesTable    = "scenes_galleries"
+	groupsScenesTable       = "groups_scenes"
+	scenesURLsTable         = "scene_urls"
+	sceneURLColumn          = "url"
+	scenesLockedFieldsTable = "scene_locked_fields"
+	sceneLockedFieldColumn  = "field"
+	scenesViewDatesTable    = "scenes_view_dates"
+	sceneViewDateColumn     = "view_date"
+	scenesODatesTable       = "scenes_o_dates"
+	sceneODateColumn        = "o_date"
+	scenesUserDataTable     = "scenes_user_data"
 
 	sceneCoverBlobColumn = "cover_blob"
 )
@@ -140,6 +141,7 @@ type sceneQueryRow struct {
 	PrimaryFileChecksum   zero.String `db:"primary_file_checksum"`
 	PrimaryFileStartTime  null.Float  `db:"primary_file_start_time"`
 	PrimaryFileEndTime    null.Float  `db:"primary_file_end_time"`
+	PrimaryFileDuration   null.Float  `db:"primary_file_duration"`
 }
 
 func (r *sceneQueryRow) resolve() *models.Scene {
@@ -155,11 +157,12 @@ func (r *sceneQueryRow) resolve() *models.Scene {
 		CoverGenerated: r.CoverGenerated,
 		StudioID:       nullIntPtr(r.StudioID),
 
-		PrimaryFileID: nullIntFileIDPtr(r.PrimaryFileID),
-		OSHash:        r.PrimaryFileOshash.String,
-		Checksum:      r.PrimaryFileChecksum.String,
-		StartTime:     r.PrimaryFileStartTime.Ptr(),
-		EndTime:       r.PrimaryFileEndTime.Ptr(),
+		PrimaryFileID:       nullIntFileIDPtr(r.PrimaryFileID),
+		OSHash:              r.PrimaryFileOshash.String,
+		Checksum:            r.PrimaryFileChecksum.String,
+		StartTime:           r.PrimaryFileStartTime.Ptr(),
+		EndTime:             r.PrimaryFileEndTime.Ptr(),
+		PrimaryFileDuration: r.PrimaryFileDuration.Float64,
 
 		CreatedAt: r.CreatedAt.Timestamp,
 		UpdatedAt: r.UpdatedAt.Timestamp,
@@ -323,6 +326,7 @@ func (qb *SceneStore) selectDataset() *goqu.SelectDataset {
 		oshash.Col("fingerprint").As("primary_file_oshash"),
 		scenesFilesJoinTable.Col("start_time").As("primary_file_start_time"),
 		scenesFilesJoinTable.Col("end_time").As("primary_file_end_time"),
+		dialect.From(videoFileTableMgr.table).Select("duration").Where(videoFileTableMgr.table.Col("file_id").Eq(scenesFilesJoinTable.Col(fileIDColumn))).As("primary_file_duration"),
 	)
 }
 
@@ -354,6 +358,12 @@ func (qb *SceneStore) Create(ctx context.Context, newObject *models.Scene, fileI
 	if newObject.URLs.Loaded() {
 		const startPos = 0
 		if err := scenesURLsTableMgr.insertJoins(ctx, id, startPos, newObject.URLs.List()); err != nil {
+			return err
+		}
+	}
+
+	if newObject.LockedFields.Loaded() {
+		if err := scenesLockedFieldsTableMgr.insertJoins(ctx, id, lockedFieldStrings(newObject.LockedFields.List())); err != nil {
 			return err
 		}
 	}
@@ -421,6 +431,11 @@ func (qb *SceneStore) UpdatePartial(ctx context.Context, id int, partial models.
 			return nil, err
 		}
 	}
+	if partial.LockedFields != nil {
+		if err := scenesLockedFieldsTableMgr.modifyJoins(ctx, id, lockedFieldStrings(partial.LockedFields.Values), partial.LockedFields.Mode); err != nil {
+			return nil, err
+		}
+	}
 	if partial.PerformerIDs != nil {
 		if err := scenesPerformersTableMgr.modifyJoins(ctx, id, partial.PerformerIDs.IDs, partial.PerformerIDs.Mode); err != nil {
 			return nil, err
@@ -474,6 +489,12 @@ func (qb *SceneStore) Update(ctx context.Context, updatedObject *models.Scene) e
 
 	if updatedObject.URLs.Loaded() {
 		if err := scenesURLsTableMgr.replaceJoins(ctx, updatedObject.ID, updatedObject.URLs.List()); err != nil {
+			return err
+		}
+	}
+
+	if updatedObject.LockedFields.Loaded() {
+		if err := scenesLockedFieldsTableMgr.replaceJoins(ctx, updatedObject.ID, lockedFieldStrings(updatedObject.LockedFields.List())); err != nil {
 			return err
 		}
 	}
@@ -574,16 +595,14 @@ func (qb *SceneStore) FindMany(ctx context.Context, ids []int) ([]*models.Scene,
 	}
 
 	scenes := make([]*models.Scene, len(ids))
+	positions := sliceutil.KeyPositions(ids)
 
 	unsorted, err := qb.FindByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 
-	for _, s := range unsorted {
-		i := slices.Index(ids, s.ID)
-		scenes[i] = s
-	}
+	sliceutil.PlaceByKey(scenes, positions, unsorted, func(s *models.Scene) int { return s.ID })
 
 	for i := range scenes {
 		if scenes[i] == nil {
@@ -893,6 +912,36 @@ func (qb *SceneStore) FindByGalleryID(ctx context.Context, galleryID int) ([]*mo
 	return ret, nil
 }
 
+// GetManyGroupSceneCount counts direct scenes for each group, in input order.
+func (qb *SceneStore) GetManyGroupSceneCount(ctx context.Context, groupIDs []int) ([]int, error) {
+	ret := make([]int, len(groupIDs))
+	if len(groupIDs) == 0 {
+		return ret, nil
+	}
+	joinTable := scenesGroupsJoinTable
+	q := dialect.From(joinTable).InnerJoin(goqu.T(sceneTable), goqu.On(
+		goqu.T(sceneTable).Col(idColumn).Eq(joinTable.Col(sceneIDColumn)),
+	)).Select(joinTable.Col(groupIDColumn), goqu.COUNT("*").As("count")).
+		Where(joinTable.Col(groupIDColumn).In(groupIDs)).GroupBy(joinTable.Col(groupIDColumn))
+	q = librarylimit.Apply(ctx, q, librarylimit.Scenes)
+	counts := make(map[int]int, len(groupIDs))
+	const single = false
+	if err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
+		var id, count int
+		if err := rows.Scan(&id, &count); err != nil {
+			return err
+		}
+		counts[id] = count
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	for i, id := range groupIDs {
+		ret[i] = counts[id]
+	}
+	return ret, nil
+}
+
 func (qb *SceneStore) CountByPerformerID(ctx context.Context, performerID int) (int, error) {
 	joinTable := scenesPerformersJoinTable
 
@@ -978,11 +1027,13 @@ func (qb *SceneStore) OCountByStudioID(ctx context.Context, studioID int, depth 
 }
 
 func (qb *SceneStore) oCountByStudioIDRecursive(ctx context.Context, studioID int, depth int) (int, error) {
+	// With no depth limit the level stays 0, so UNION drops a studio it has
+	// already found and a loop of parent studios ends (#2217).
 	q := `
 	WITH RECURSIVE sub_studios AS (
 		SELECT id, 0 AS level FROM studios WHERE id = ?
-		UNION ALL
-		SELECT s.id, ss.level + 1 FROM studios s
+		UNION
+		SELECT s.id, CASE WHEN ? < 0 THEN 0 ELSE ss.level + 1 END FROM studios s
 		INNER JOIN sub_studios ss ON s.parent_id = ss.id
 		WHERE ss.level < ? OR ? < 0
 	)
@@ -990,7 +1041,7 @@ func (qb *SceneStore) oCountByStudioIDRecursive(ctx context.Context, studioID in
 	INNER JOIN scenes_o_dates ON scenes.id = scenes_o_dates.scene_id AND scenes_o_dates.user_id = ?
 	WHERE scenes.studio_id IN (SELECT id FROM sub_studios)`
 
-	rows, err := dbWrapper.QueryxContext(ctx, q, studioID, depth, depth, currentUserID(ctx))
+	rows, err := dbWrapper.QueryxContext(ctx, q, studioID, depth, depth, depth, currentUserID(ctx))
 	if err != nil {
 		return 0, fmt.Errorf("querying scene o_count by studio: %w", err)
 	}
@@ -1590,6 +1641,18 @@ func (qb *SceneStore) GetURLs(ctx context.Context, sceneID int) ([]string, error
 	return scenesURLsTableMgr.get(ctx, sceneID)
 }
 
+func (qb *SceneStore) GetLockedFields(ctx context.Context, sceneID int) ([]models.SceneLockableField, error) {
+	v, err := scenesLockedFieldsTableMgr.get(ctx, sceneID)
+	if err != nil {
+		return nil, err
+	}
+	return sliceutil.Map(v, func(f string) models.SceneLockableField { return models.SceneLockableField(f) }), nil
+}
+
+func lockedFieldStrings(v []models.SceneLockableField) []string {
+	return sliceutil.Map(v, models.SceneLockableField.String)
+}
+
 func (qb *SceneStore) GetCover(ctx context.Context, sceneID int) ([]byte, error) {
 	return qb.GetImage(ctx, sceneID, sceneCoverBlobColumn)
 }
@@ -1671,7 +1734,110 @@ func (qb *SceneStore) GetStashIDs(ctx context.Context, sceneID int) ([]models.St
 	return sceneRepository.stashIDs.get(ctx, sceneID)
 }
 
-func (qb *SceneStore) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType) ([][]*models.Scene, error) {
+// QueueFingerprintSubmissions marks the fingerprints of sceneIDs as pending
+// submission to endpoint. Scenes without a stash ID for endpoint are ignored.
+func (qb *SceneStore) QueueFingerprintSubmissions(ctx context.Context, endpoint string, sceneIDs []int) error {
+	if len(sceneIDs) == 0 {
+		return nil
+	}
+	userID, ok := models.UserIDFromContext(ctx)
+	if !ok {
+		return errNoCurrentUser
+	}
+
+	t := scenesStashIDsJoinTable
+	return batchExec(sceneIDs, defaultBatchSize, func(batch []int) error {
+		matches := dialect.From(t).Select(goqu.V(userID), t.Col("endpoint"), t.Col(sceneIDColumn)).
+			Where(t.Col("endpoint").Eq(endpoint), t.Col(sceneIDColumn).In(batch))
+		if where, limited := librarylimit.Where(ctx, librarylimit.Scenes); limited {
+			visible := dialect.From(sceneTable).Select(idColumn).Where(goqu.L(where))
+			matches = matches.Where(t.Col(sceneIDColumn).In(visible))
+		}
+
+		q := dialect.Insert("pending_fingerprint_submissions").
+			Cols(userIDColumn, "endpoint", sceneIDColumn).
+			FromQuery(matches).OnConflict(goqu.DoNothing()).Prepared(true)
+		if _, err := exec(ctx, q); err != nil {
+			return fmt.Errorf("queueing fingerprint submissions: %w", err)
+		}
+		return nil
+	})
+}
+
+// Clear only rows still linked to the match that was submitted. The user may
+// have re-matched this scene and queued it again while the job was running.
+func (qb *SceneStore) ClearFingerprintSubmissions(ctx context.Context, endpoint string, stashIDs map[int]string) error {
+	userID, ok := models.UserIDFromContext(ctx)
+	if !ok {
+		return errNoCurrentUser
+	}
+
+	t := scenesStashIDsJoinTable
+	p := goqu.T("pending_fingerprint_submissions")
+	for sceneID, stashID := range stashIDs {
+		current := dialect.From(t).Select(t.Col(sceneIDColumn)).Where(
+			t.Col("endpoint").Eq(endpoint),
+			t.Col(sceneIDColumn).Eq(sceneID),
+			t.Col("stash_id").Eq(stashID),
+		)
+		q := dialect.Delete(p).Prepared(true).Where(
+			p.Col(userIDColumn).Eq(userID),
+			p.Col("endpoint").Eq(endpoint),
+			p.Col(sceneIDColumn).In(current),
+		)
+		if _, err := exec(ctx, q); err != nil {
+			return fmt.Errorf("clearing fingerprint submissions: %w", err)
+		}
+	}
+	return nil
+}
+
+func (qb *SceneStore) pendingFingerprintsQuery(ctx context.Context, endpoint string) *goqu.SelectDataset {
+	p := goqu.T("pending_fingerprint_submissions")
+	q := dialect.From(p).Prepared(true).Where(
+		p.Col(userIDColumn).Eq(currentUserID(ctx)),
+		p.Col("endpoint").Eq(endpoint),
+	)
+	if where, limited := librarylimit.Where(ctx, librarylimit.Scenes); limited {
+		visible := dialect.From(sceneTable).Select(idColumn).Where(goqu.L(where))
+		q = q.Where(p.Col(sceneIDColumn).In(visible))
+	}
+	return q
+}
+
+// FindPendingFingerprintSubmissions returns each queued scene ID and its current stash-box match.
+func (qb *SceneStore) FindPendingFingerprintSubmissions(ctx context.Context, endpoint string) (map[int]string, error) {
+	p := goqu.T("pending_fingerprint_submissions")
+	t := scenesStashIDsJoinTable
+	q := qb.pendingFingerprintsQuery(ctx, endpoint).
+		Join(t, goqu.On(t.Col(sceneIDColumn).Eq(p.Col(sceneIDColumn)), t.Col("endpoint").Eq(p.Col("endpoint")))).
+		Select(p.Col(sceneIDColumn), t.Col("stash_id"))
+	const single = false
+	ret := make(map[int]string)
+	if err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
+		var id int
+		var stashID string
+		if err := rows.Scan(&id, &stashID); err != nil {
+			return err
+		}
+		ret[id] = stashID
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("finding pending fingerprint submissions: %w", err)
+	}
+	return ret, nil
+}
+
+// CountPendingFingerprintSubmissions returns the number of scenes with fingerprints pending submission to endpoint.
+func (qb *SceneStore) CountPendingFingerprintSubmissions(ctx context.Context, endpoint string) (int, error) {
+	return count(ctx, qb.pendingFingerprintsQuery(ctx, endpoint).Select(goqu.COUNT("*")))
+}
+
+func (qb *SceneStore) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool) ([][]*models.Scene, error) {
+	if stashID {
+		return qb.findDuplicatesByStashID(ctx, filter)
+	}
+
 	var dupeIds [][]int
 
 	query, err := qb.makeQuery(ctx, filter, nil)
@@ -1785,6 +1951,44 @@ ORDER BY SUM(file_size) DESC;
 
 	sortByPath(duplicates)
 
+	return duplicates, nil
+}
+
+// findDuplicatesByStashID groups filtered scenes by endpoint and ID, including
+// scenes without files or generated phashes.
+func (qb *SceneStore) findDuplicatesByStashID(ctx context.Context, filter *models.SceneFilterType) ([][]*models.Scene, error) {
+	query, err := qb.makeQuery(ctx, filter, nil)
+	if err != nil {
+		return nil, err
+	}
+	query.columns = []string{"scenes.id"}
+	sqlStr := `SELECT GROUP_CONCAT(DISTINCT scene_id) AS ids
+FROM scene_stash_ids
+WHERE scene_id IN (` + query.toSQL(false) + `)
+GROUP BY endpoint, stash_id
+HAVING COUNT(DISTINCT scene_id) > 1
+ORDER BY endpoint, stash_id`
+	var groups []string
+	if err := dbWrapper.Select(ctx, &groups, sqlStr, query.allArgs()...); err != nil {
+		return nil, err
+	}
+	var duplicates [][]*models.Scene
+	for _, group := range groups {
+		var ids []int
+		for _, id := range strings.Split(group, ",") {
+			parsed, err := strconv.Atoi(id)
+			if err != nil {
+				return nil, err
+			}
+			ids = append(ids, parsed)
+		}
+		scenes, err := qb.FindMany(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		duplicates = append(duplicates, scenes)
+	}
+	sortByPath(duplicates)
 	return duplicates, nil
 }
 

@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
 	"github.com/stashapp/stash/pkg/librarylimit"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"gopkg.in/guregu/null.v4"
 	"gopkg.in/guregu/null.v4/zero"
 )
@@ -503,6 +503,7 @@ func (qb *GalleryStore) FindMany(ctx context.Context, ids []int) ([]*models.Gall
 	}
 
 	galleries := make([]*models.Gallery, len(ids))
+	positions := sliceutil.KeyPositions(ids)
 
 	if len(ids) == 0 {
 		return galleries, nil
@@ -515,10 +516,7 @@ func (qb *GalleryStore) FindMany(ctx context.Context, ids []int) ([]*models.Gall
 			return err
 		}
 
-		for _, s := range unsorted {
-			i := slices.Index(ids, s.ID)
-			galleries[i] = s
-		}
+		sliceutil.PlaceByKey(galleries, positions, unsorted, func(s *models.Gallery) int { return s.ID })
 
 		return nil
 	}); err != nil {
@@ -536,7 +534,11 @@ func (qb *GalleryStore) FindMany(ctx context.Context, ids []int) ([]*models.Gall
 
 // returns nil, sql.ErrNoRows if not found
 func (qb *GalleryStore) find(ctx context.Context, id int) (*models.Gallery, error) {
-	q := qb.selectDataset().Where(qb.tableMgr.byID(id))
+	if idOutOfRange(id) {
+		return nil, sql.ErrNoRows
+	}
+
+	q := qb.selectDataset().Prepared(true).Where(qb.tableMgr.byID(id))
 
 	ret, err := qb.get(ctx, q)
 	if err != nil {
@@ -740,11 +742,13 @@ func (qb *GalleryStore) OCount(ctx context.Context) (int, error) {
 }
 
 func (qb *GalleryStore) oCountByStudioIDRecursive(ctx context.Context, studioID int, depth int) (int, error) {
+	// With no depth limit the level stays 0, so UNION drops a studio it has
+	// already found and a loop of parent studios ends (#2217).
 	q := `
 	WITH RECURSIVE sub_studios AS (
 		SELECT id, 0 AS level FROM studios WHERE id = ?
-		UNION ALL
-		SELECT s.id, ss.level + 1 FROM studios s
+		UNION
+		SELECT s.id, CASE WHEN ? < 0 THEN 0 ELSE ss.level + 1 END FROM studios s
 		INNER JOIN sub_studios ss ON s.parent_id = ss.id
 		WHERE ss.level < ? OR ? < 0
 	)
@@ -752,7 +756,7 @@ func (qb *GalleryStore) oCountByStudioIDRecursive(ctx context.Context, studioID 
 	INNER JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = ?
 	WHERE galleries.studio_id IN (SELECT id FROM sub_studios)`
 
-	rows, err := dbWrapper.QueryxContext(ctx, q, studioID, depth, depth, currentUserID(ctx))
+	rows, err := dbWrapper.QueryxContext(ctx, q, studioID, depth, depth, depth, currentUserID(ctx))
 	if err != nil {
 		return 0, fmt.Errorf("querying gallery o_count by studio: %w", err)
 	}

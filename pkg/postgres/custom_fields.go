@@ -12,6 +12,7 @@ import (
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/sliceutil"
 )
 
 const maxCustomFieldNameLength = 64
@@ -221,10 +222,14 @@ func (s *customFieldsStore) deleteCustomFields(ctx context.Context, id int, keys
 }
 
 func (s *customFieldsStore) GetCustomFields(ctx context.Context, id int) (map[string]interface{}, error) {
-	q := dialect.Select("field", "value", "type").From(s.table).Where(s.fk.Eq(id))
+	ret := make(map[string]interface{})
+	if idOutOfRange(id) {
+		return ret, nil
+	}
+
+	q := dialect.Select("field", "value", "type").From(s.table).Prepared(true).Where(s.fk.Eq(id))
 
 	const single = false
-	ret := make(map[string]interface{})
 	err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
 		var err error
 		var field string
@@ -253,10 +258,7 @@ func (s *customFieldsStore) GetCustomFieldsBulk(ctx context.Context, ids []int) 
 		ret[i] = make(map[string]interface{})
 	}
 
-	idi := make(map[int]int, len(ids))
-	for i, id := range ids {
-		idi[id] = i
-	}
+	idi := idToIndexMap(ids)
 
 	err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
 		var err error
@@ -281,6 +283,8 @@ func (s *customFieldsStore) GetCustomFieldsBulk(ctx context.Context, ids []int) 
 	if err != nil {
 		return nil, fmt.Errorf("getting custom fields: %w", err)
 	}
+
+	sliceutil.FillRepeats(ret, ids)
 
 	return ret, nil
 }
@@ -356,11 +360,8 @@ END)`, joinAs)
 // integer or a float first, so 1.0 searches for "1".
 func customFieldSearchText(v interface{}) string {
 	if n, ok := v.(json.Number); ok {
-		if i, err := n.Int64(); err == nil {
-			return fmt.Sprint(i)
-		}
-		if f, err := n.Float64(); err == nil {
-			return fmt.Sprint(f)
+		if num, err := models.JSONNumberValue(n); err == nil {
+			return fmt.Sprint(num)
 		}
 	}
 	return fmt.Sprint(v)

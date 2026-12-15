@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -97,8 +96,16 @@ func (t *jsPluginTask) initVM() error {
 		return fmt.Errorf("error adding util API: %w", err)
 	}
 
+	// The plugin's GraphQL calls skip the login check, so they carry the user
+	// whose request started the plugin, as an external plugin's session cookie
+	// does. Only the user and what the cookie would carry are taken: the
+	// request itself may be finished, or cancelled, or in a transaction by
+	// the time the plugin runs. The login time and API key fingerprint let
+	// each call be checked again, and go into cookies for hooks it starts.
+	gqlCtx := t.starter.PluginContext()
+
 	gql := &javascript.GQL{
-		Context:    context.TODO(),
+		Context:    gqlCtx,
 		Cookie:     t.input.ServerConnection.SessionCookie,
 		GQLHandler: t.gqlHandler,
 	}

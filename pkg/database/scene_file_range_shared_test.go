@@ -300,7 +300,7 @@ func TestSceneFileRangesShared(t *testing.T) {
 		require.NoError(t, err)
 
 		for _, distance := range []int{0, 1} {
-			groups, err := db.Scene().FindDuplicates(ctx, distance, -1, nil)
+			groups, err := db.Scene().FindDuplicates(ctx, distance, -1, nil, false)
 			require.NoError(t, err)
 			var found []int
 			for _, g := range groups {
@@ -334,7 +334,7 @@ func TestSceneFileRangesShared(t *testing.T) {
 
 		// a part is a piece of the file, so it's never a duplicate of a whole copy of it
 		for _, distance := range []int{0, 1} {
-			groups, err := db.Scene().FindDuplicates(ctx, distance, -1, nil)
+			groups, err := db.Scene().FindDuplicates(ctx, distance, -1, nil, false)
 			require.NoError(t, err)
 			for _, g := range groups {
 				for _, s := range g {
@@ -583,7 +583,7 @@ func TestSceneWholeFileAtOnce(t *testing.T) {
 		return nil
 	}))
 	t.Cleanup(func() {
-		_ = withTxn(func(ctx context.Context) error {
+		runTxn(t, func(ctx context.Context) error {
 			for _, s := range []*models.Scene{a, b} {
 				if err := db.Scene().Destroy(ctx, s.ID); err != nil {
 					return err
@@ -631,8 +631,8 @@ func TestSceneWholeFileAtOnce(t *testing.T) {
 	select {
 	case err := <-secondDone:
 		close(release)
-		<-firstDone
-		t.Fatalf("the second change finished while the first was still open: %v", err)
+		firstErr := <-firstDone
+		t.Fatalf("the second change finished while the first was still open: %v (first change: %v)", err, firstErr)
 	case <-time.After(time.Second):
 	}
 
