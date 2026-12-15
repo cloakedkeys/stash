@@ -99,8 +99,8 @@ func validateImageData(data []byte) error {
 // ReadImageFromURL returns image data from a URL
 func ReadImageFromURL(ctx context.Context, url string) ([]byte, error) {
 	client := &http.Client{
-		Transport: &http.Transport{ // ignore insecure certificates
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 			Proxy:           http.ProxyFromEnvironment,
 		},
 
