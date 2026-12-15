@@ -1125,7 +1125,10 @@ div.dropdown-menu {
     @include media-breakpoint-down(lg) {
       max-height: calc(100vh - 4rem);
       max-height: calc(100dvh - 4rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-      overflow-y: auto;
+
+      &:not(.collapsing) {
+        overflow-y: auto;
+      }
     }
 
     .navbar-nav {

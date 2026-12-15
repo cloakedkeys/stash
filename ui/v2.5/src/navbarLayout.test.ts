@@ -7,6 +7,6 @@ it("lets every collapsed navigation menu scroll within the visible screen", () =
   const menu = css.slice(start, css.indexOf(".navbar-nav {", start));
   expect(menu).toContain("media-breakpoint-down(lg)");
   expect(menu).toMatch(/max-height: calc\(100dvh[^;]+safe-area-inset-bottom/);
-  expect(menu).toContain("overflow-y: auto;");
+  expect(menu).toMatch(/&:not\(\.collapsing\) \{\s*overflow-y: auto;/);
   expect(menu).not.toContain("orientation:");
 });
