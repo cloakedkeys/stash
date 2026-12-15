@@ -152,8 +152,8 @@ const WelcomeSpecificConfig: React.FC<IWizardStep> = ({ next }) => {
       </section>
 
       <section className="mt-5">
-        <div className="d-flex justify-content-center">
-          <Button variant="primary mx-2 p-5" onClick={() => onNext()}>
+        <div className="setup-actions">
+          <Button variant="primary" onClick={() => onNext()}>
             <FormattedMessage id="actions.next_action" />
           </Button>
         </div>
@@ -210,9 +210,9 @@ const DefaultWelcomeStep: React.FC<IWizardStep> = ({ next }) => {
           <FormattedMessage id="setup.welcome.store_stash_config" />
         </h3>
 
-        <div className="d-flex justify-content-center">
+        <div className="setup-actions">
           <Button
-            variant="secondary mx-2 p-5"
+            variant="secondary"
             onClick={() => onConfigLocationChosen(false)}
           >
             <FormattedMessage
@@ -226,7 +226,7 @@ const DefaultWelcomeStep: React.FC<IWizardStep> = ({ next }) => {
             <code>{homeDirPath}</code>
           </Button>
           <Button
-            variant="secondary mx-2 p-5"
+            variant="secondary"
             onClick={() => onConfigLocationChosen(true)}
             disabled={macApp}
           >
@@ -649,11 +649,11 @@ const SetPathsStep: React.FC<IWizardStep> = ({ goBack, next }) => {
         )}
       </section>
       <section className="mt-5">
-        <div className="d-flex justify-content-center">
-          <Button variant="secondary mx-2 p-5" onClick={() => goBack()}>
+        <div className="setup-actions">
+          <Button variant="secondary" onClick={() => goBack()}>
             <FormattedMessage id="actions.previous_action" />
           </Button>
-          <Button variant="primary mx-2 p-5" onClick={() => preNext()}>
+          <Button variant="primary" onClick={() => preNext()}>
             <FormattedMessage id="actions.next_action" />
           </Button>
         </div>
@@ -784,12 +784,12 @@ const CredentialsStep: React.FC<IWizardStep> = ({ goBack, next }) => {
       </section>
 
       <section className="mt-5">
-        <div className="d-flex justify-content-center">
-          <Button variant="secondary mx-2 p-5" onClick={() => goBack()}>
+        <div className="setup-actions">
+          <Button variant="secondary" onClick={() => goBack()}>
             <FormattedMessage id="actions.previous_action" />
           </Button>
           <Button
-            variant="primary mx-2 p-5"
+            variant="primary"
             onClick={() => onNext()}
             disabled={!usernameValid}
           >
@@ -948,11 +948,11 @@ const ConfirmStep: React.FC<IWizardStep> = ({ goBack, next }) => {
         </p>
       )}
       <section className="mt-5">
-        <div className="d-flex justify-content-center">
-          <Button variant="secondary mx-2 p-5" onClick={() => goBack()}>
+        <div className="setup-actions">
+          <Button variant="secondary" onClick={() => goBack()}>
             <FormattedMessage id="actions.previous_action" />
           </Button>
-          <Button variant="success mx-2 p-5" onClick={() => next()}>
+          <Button variant="success" onClick={() => next()}>
             <FormattedMessage id="actions.confirm" />
           </Button>
         </div>
@@ -994,8 +994,8 @@ const ErrorStep: React.FC<{ error: string; goBack: () => void }> = ({
         </p>
       </section>
       <section className="mt-5">
-        <div className="d-flex justify-content-center">
-          <Button variant="secondary mx-2 p-5" onClick={goBack}>
+        <div className="setup-actions">
+          <Button variant="secondary" onClick={goBack}>
             <FormattedMessage id="actions.previous_action" />
           </Button>
         </div>
