@@ -41,13 +41,14 @@ func (s *Manager) RunPluginTask(
 					return nil
 				}
 				output := task.GetResult()
-				if output == nil {
+				switch {
+				case output == nil:
 					logger.Debug("Plugin returned no result")
-				} else if output.Error != nil {
+				case output.Error != nil:
 					// Keep plugin output in the log, out of the shared job list.
 					logger.Errorf("Plugin %s returned error: %s", pluginID, *output.Error)
 					return fmt.Errorf("plugin %s failed, see the log for details", pluginID)
-				} else if output.Output != nil {
+				case output.Output != nil:
 					logger.Debugf("Plugin returned: %v", output.Output)
 				}
 				return nil
