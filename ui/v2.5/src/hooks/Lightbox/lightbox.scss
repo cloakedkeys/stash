@@ -122,6 +122,10 @@
       min-width: 0;
       padding-left: 1em;
       text-align: center;
+
+      @include media-breakpoint-down(xs) {
+        padding-right: 1em;
+      }
     }
 
     &-right {

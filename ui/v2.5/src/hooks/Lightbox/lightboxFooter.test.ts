@@ -19,6 +19,20 @@ describe("lightbox footer on narrow screens", () => {
     expect(footer).toMatch(/\.delete-button \{[^}]*flex-shrink: 0;/);
   });
 
+  it("leaves room at the right edge and offers the full titles on hover", () => {
+    expect(footer).toMatch(
+      /&-center \{[^}]*@include media-breakpoint-down\(xs\)\s*\{\s*padding-right: 1em;/
+    );
+    const view = readFileSync(
+      new URL("./Lightbox.tsx", import.meta.url),
+      "utf8"
+    );
+    expect(view).toMatch(/className="image-link"[^>]*title=\{title\}/);
+    expect(view).toMatch(
+      /className="image-gallery-link"[^>]*title=\{galleryName\}/
+    );
+  });
+
   it("keeps both title links to a single line", () => {
     const links = footer.match(
       /&\.image-link,\s*&\.image-gallery-link \{([^}]*)\}/
