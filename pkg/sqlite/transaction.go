@@ -22,6 +22,15 @@ const (
 	txnReleaseKey
 )
 
+// transactionReady is called with resetMu held. Startup reads the user
+// table before migration, and restore waits for any readers to finish.
+func (db *Database) transactionReady(writable bool) error {
+	if !writable && db.readDB != nil && db.writeDB != nil {
+		return nil
+	}
+	return db.ready()
+}
+
 // WithDatabase holds off reset until the caller releases the database context.
 func (db *Database) WithDatabase(ctx context.Context) (context.Context, func(), error) {
 	// An existing reader already holds the reset guard. Do not lock it again:
@@ -31,7 +40,7 @@ func (db *Database) WithDatabase(ctx context.Context) (context.Context, func(), 
 	}
 
 	db.resetMu.RLock()
-	if err := db.ready(); err != nil {
+	if err := db.transactionReady(false); err != nil {
 		db.resetMu.RUnlock()
 		return ctx, nil, err
 	}
@@ -59,7 +68,7 @@ func (db *Database) Begin(ctx context.Context, writable bool) (ret context.Conte
 		}
 	}()
 
-	if err := db.ready(); err != nil {
+	if err := db.transactionReady(writable); err != nil {
 		return nil, fmt.Errorf("database not ready: %w", err)
 	}
 

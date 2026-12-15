@@ -22,6 +22,12 @@ func TestBeginUninitialisedDatabase(t *testing.T) {
 	// simulate Open having found an old schema
 	db.schemaVersion = appSchemaVersion - 1
 	var migrationErr *database.MigrationNeededError
+	if _, _, err := db.WithDatabase(ctx); !errors.As(err, &migrationErr) {
+		t.Errorf("WithDatabase() error = %v, want MigrationNeededError", err)
+	}
+	if _, err := db.Begin(ctx, false); !errors.As(err, &migrationErr) {
+		t.Errorf("Begin() error = %v, want MigrationNeededError", err)
+	}
 	if _, err := db.Begin(ctx, true); !errors.As(err, &migrationErr) {
 		t.Errorf("Begin() error = %v, want MigrationNeededError", err)
 	}
