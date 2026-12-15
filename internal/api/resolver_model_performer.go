@@ -171,19 +171,25 @@ func (r *performerResolver) Tags(ctx context.Context, obj *models.Performer) (re
 	return withoutNil(ret), firstError(errs)
 }
 
-func (r *performerResolver) SceneCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput) (ret int, err error) {
-	if studioScope != nil {
-		studios := &models.HierarchicalMultiCriterionInput{
-			Value:    []string{studioScope.ID},
-			Modifier: models.CriterionModifierIncludes,
-			Depth:    studioScope.Depth,
-		}
-		performers := &models.MultiCriterionInput{
-			Value:    []string{strconv.Itoa(obj.ID)},
-			Modifier: models.CriterionModifierIncludes,
-		}
+func performerCountStudios(scope *models.StudioScopeInput) *models.HierarchicalMultiCriterionInput {
+	if scope == nil {
+		return nil
+	}
+	return &models.HierarchicalMultiCriterionInput{
+		Value:    []string{scope.ID},
+		Modifier: models.CriterionModifierIncludes,
+		Depth:    scope.Depth,
+	}
+}
+
+func (r *performerResolver) SceneCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput, filter *models.SceneFilterType) (ret int, err error) {
+	if studioScope != nil || filter != nil {
 		err = r.withReadTxn(ctx, func(ctx context.Context) error {
-			ret, err = r.repository.Scene.QueryCount(ctx, &models.SceneFilterType{Studios: studios, Performers: performers}, nil)
+			ret, err = r.repository.Scene.QueryCount(ctx, &models.SceneFilterType{
+				OperatorFilter: models.OperatorFilter[models.SceneFilterType]{And: filter},
+				Studios:        performerCountStudios(studioScope),
+				Performers:     includesID(obj.ID),
+			}, nil)
 			return err
 		})
 		return ret, err
@@ -197,6 +203,7 @@ func (r *performerResolver) SceneCount(ctx context.Context, obj *models.Performe
 
 	return ret, nil
 }
+
 func (r *performerResolver) AudioCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput) (ret int, err error) {
 	if studioScope != nil {
 		studios := &models.HierarchicalMultiCriterionInput{
@@ -224,19 +231,14 @@ func (r *performerResolver) AudioCount(ctx context.Context, obj *models.Performe
 	return ret, nil
 }
 
-func (r *performerResolver) ImageCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput) (ret int, err error) {
-	if studioScope != nil {
-		studios := &models.HierarchicalMultiCriterionInput{
-			Value:    []string{studioScope.ID},
-			Modifier: models.CriterionModifierIncludes,
-			Depth:    studioScope.Depth,
-		}
-		performers := &models.MultiCriterionInput{
-			Value:    []string{strconv.Itoa(obj.ID)},
-			Modifier: models.CriterionModifierIncludes,
-		}
+func (r *performerResolver) ImageCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput, filter *models.ImageFilterType) (ret int, err error) {
+	if studioScope != nil || filter != nil {
 		err = r.withReadTxn(ctx, func(ctx context.Context) error {
-			ret, err = r.repository.Image.QueryCount(ctx, &models.ImageFilterType{Studios: studios, Performers: performers}, nil)
+			ret, err = r.repository.Image.QueryCount(ctx, &models.ImageFilterType{
+				OperatorFilter: models.OperatorFilter[models.ImageFilterType]{And: filter},
+				Studios:        performerCountStudios(studioScope),
+				Performers:     includesID(obj.ID),
+			}, nil)
 			return err
 		})
 		return ret, err
@@ -251,19 +253,14 @@ func (r *performerResolver) ImageCount(ctx context.Context, obj *models.Performe
 	return ret, nil
 }
 
-func (r *performerResolver) GalleryCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput) (ret int, err error) {
-	if studioScope != nil {
-		studios := &models.HierarchicalMultiCriterionInput{
-			Value:    []string{studioScope.ID},
-			Modifier: models.CriterionModifierIncludes,
-			Depth:    studioScope.Depth,
-		}
-		performers := &models.MultiCriterionInput{
-			Value:    []string{strconv.Itoa(obj.ID)},
-			Modifier: models.CriterionModifierIncludes,
-		}
+func (r *performerResolver) GalleryCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput, filter *models.GalleryFilterType) (ret int, err error) {
+	if studioScope != nil || filter != nil {
 		err = r.withReadTxn(ctx, func(ctx context.Context) error {
-			ret, err = r.repository.Gallery.QueryCount(ctx, &models.GalleryFilterType{Studios: studios, Performers: performers}, nil)
+			ret, err = r.repository.Gallery.QueryCount(ctx, &models.GalleryFilterType{
+				OperatorFilter: models.OperatorFilter[models.GalleryFilterType]{And: filter},
+				Studios:        performerCountStudios(studioScope),
+				Performers:     includesID(obj.ID),
+			}, nil)
 			return err
 		})
 		return ret, err
@@ -278,19 +275,14 @@ func (r *performerResolver) GalleryCount(ctx context.Context, obj *models.Perfor
 	return ret, nil
 }
 
-func (r *performerResolver) GroupCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput) (ret int, err error) {
-	if studioScope != nil {
-		studios := &models.HierarchicalMultiCriterionInput{
-			Value:    []string{studioScope.ID},
-			Modifier: models.CriterionModifierIncludes,
-			Depth:    studioScope.Depth,
-		}
-		performers := &models.MultiCriterionInput{
-			Value:    []string{strconv.Itoa(obj.ID)},
-			Modifier: models.CriterionModifierIncludes,
-		}
+func (r *performerResolver) GroupCount(ctx context.Context, obj *models.Performer, studioScope *models.StudioScopeInput, filter *models.GroupFilterType) (ret int, err error) {
+	if studioScope != nil || filter != nil {
 		err = r.withReadTxn(ctx, func(ctx context.Context) error {
-			ret, err = r.repository.Group.QueryCount(ctx, &models.GroupFilterType{Studios: studios, Performers: performers}, nil)
+			ret, err = r.repository.Group.QueryCount(ctx, &models.GroupFilterType{
+				OperatorFilter: models.OperatorFilter[models.GroupFilterType]{And: filter},
+				Studios:        performerCountStudios(studioScope),
+				Performers:     includesID(obj.ID),
+			}, nil)
 			return err
 		})
 		return ret, err
@@ -306,8 +298,8 @@ func (r *performerResolver) GroupCount(ctx context.Context, obj *models.Performe
 }
 
 // deprecated
-func (r *performerResolver) MovieCount(ctx context.Context, obj *models.Performer) (ret int, err error) {
-	return r.GroupCount(ctx, obj, nil)
+func (r *performerResolver) MovieCount(ctx context.Context, obj *models.Performer, filter *models.GroupFilterType) (ret int, err error) {
+	return r.GroupCount(ctx, obj, nil, filter)
 }
 
 func (r *performerResolver) PerformerCount(ctx context.Context, obj *models.Performer) (ret int, err error) {

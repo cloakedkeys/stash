@@ -8,6 +8,7 @@ import { useHistory } from "react-router-dom";
 import Mousetrap from "mousetrap";
 import * as GQL from "src/core/generated-graphql";
 import {
+  IPerformerCountFilters,
   queryFindPerformers,
   useFindPerformers,
   usePerformersDestroy,
@@ -209,6 +210,41 @@ const performerColumnSortMap: Record<string, string> = {
 };
 const performerSortColumnMap = reverseMap(performerColumnSortMap);
 
+function criteriaToFilter<T>(
+  mode: GQL.FilterMode,
+  criteria?: Criterion[]
+): T | undefined {
+  if (!criteria?.length) return undefined;
+
+  const filter = new ListFilterModel(mode, undefined);
+  filter.criteria = criteria;
+  return filter.makeFilter() as T;
+}
+
+// converts the criteria the list is scoped by into filters for the performer
+// count fields, so that the card counts match what the card links to
+function makeCountFilters(
+  extraCriteria?: IPerformerCardExtraCriteria
+): IPerformerCountFilters | undefined {
+  if (!extraCriteria) return undefined;
+
+  const countFilters: IPerformerCountFilters = {
+    scene_filter: criteriaToFilter(GQL.FilterMode.Scenes, extraCriteria.scenes),
+    image_filter: criteriaToFilter(GQL.FilterMode.Images, extraCriteria.images),
+    gallery_filter: criteriaToFilter(
+      GQL.FilterMode.Galleries,
+      extraCriteria.galleries
+    ),
+    group_filter: criteriaToFilter(GQL.FilterMode.Groups, extraCriteria.groups),
+  };
+
+  if (Object.values(countFilters).every((f) => f === undefined)) {
+    return undefined;
+  }
+
+  return countFilters;
+}
+
 interface IPerformerList {
   studioScope?: GQL.StudioScopeInput;
   filterHook?: (filter: ListFilterModel) => ListFilterModel;
@@ -269,6 +305,7 @@ const PerformerList: React.FC<{
           performers={performers}
           selectedIds={selectedIds}
           onSelectChange={onSelectChange}
+          extraCriteria={extraCriteria}
           onSort={onSort}
           sortBy={activeSortColumn}
           sortDirection={displaySortDirection}
@@ -429,6 +466,8 @@ export const FilteredPerformerList = PatchComponent(
       extraOperations = [],
     } = props;
 
+    const countFilters = makeCountFilters(extraCriteria);
+
     // States
     const {
       showSidebar,
@@ -446,7 +485,8 @@ export const FilteredPerformerList = PatchComponent(
           useURL: alterQuery,
         },
         queryResultProps: {
-          useResult: (filter) => useFindPerformers(filter, studioScope),
+          useResult: (filter) =>
+            useFindPerformers(filter, studioScope, countFilters),
           getCount: (r) => r.data?.findPerformers.count ?? 0,
           getItems: (r) => r.data?.findPerformers.performers ?? [],
           filterHook,

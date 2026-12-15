@@ -2,6 +2,10 @@ query FindPerformers(
   $filter: FindFilterType
   $performer_filter: PerformerFilterType
   $studio_scope: StudioScopeInput
+  $scene_filter: SceneFilterType
+  $image_filter: ImageFilterType
+  $gallery_filter: GalleryFilterType
+  $group_filter: GroupFilterType
   $performer_ids: [Int!]
 ) {
   findPerformers(
