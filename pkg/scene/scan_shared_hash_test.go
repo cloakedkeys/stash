@@ -62,6 +62,7 @@ func testCopyInAnotherScene(t *testing.T, algo models.HashAlgorithm) {
 	db.Scene.On("UpdateCover", mock.Anything, testSceneID, []byte(nil)).Return(nil).Once()
 	db.Scene.On("FindByFingerprints", mock.Anything, []models.Fingerprint{{Type: fpType, Fingerprint: oldHash}}).
 		Return([]*models.Scene{{ID: otherSceneID, OSHash: oldHash, Checksum: oldHash}}, nil)
+	db.Scene.On("GetLockedFields", mock.Anything, mock.Anything).Return(nil, nil)
 	db.Gallery.On("FindByPath", mock.Anything, mock.Anything).Return(nil, nil)
 
 	h := newTestScanHandler(db, &p)
@@ -108,6 +109,7 @@ func TestScanInvalidatesEachPartKey(t *testing.T) {
 				dup.StartTime, dup.EndTime = &start, &end
 			}
 			db.Scene.On("FindByFingerprints", mock.Anything, mock.Anything).Return([]*models.Scene{dup}, nil)
+			db.Scene.On("GetLockedFields", mock.Anything, mock.Anything).Return(nil, nil)
 			db.Gallery.On("FindByPath", mock.Anything, mock.Anything).Return(nil, nil)
 			h := newTestScanHandler(db, &p)
 			withCommittedTxn(t, db, func(ctx context.Context) error { return h.Handle(ctx, newFile, oldFile) })

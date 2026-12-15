@@ -54,6 +54,8 @@ func TestSceneUpdateChecksResultingRange(t *testing.T) {
 			r := newResolver(db)
 			r.sceneService = svc
 
+			db.Scene.On("GetLockedFields", mock.Anything, 1).Return(nil, nil).Once()
+			db.Scene.On("GetURLs", mock.Anything, 1).Return(nil, nil).Once()
 			db.Scene.On("Find", mock.Anything, 1).Return(&models.Scene{ID: 1, StartTime: f(10), EndTime: f(20)}, nil).Once()
 			if !c.checked {
 				db.Scene.On("UpdatePartial", mock.Anything, 1, mock.Anything).Return(nil, errRangeRefused).Once()
@@ -104,6 +106,8 @@ func TestSceneUpdateInvalidatesChangedRangeKey(t *testing.T) {
 			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
 			require.NoError(t, os.WriteFile(path, []byte("generated"), 0600))
 			db := mocks.NewDatabase()
+			db.Scene.On("GetLockedFields", mock.Anything, 1).Return(nil, nil).Once()
+			db.Scene.On("GetURLs", mock.Anything, 1).Return(nil, nil).Once()
 			db.Scene.On("Find", mock.Anything, 1).Return(old, nil)
 			db.Scene.On("FindByFileID", mock.Anything, f.ID).Return([]*models.Scene{old}, nil).Maybe()
 			db.Scene.On("UpdatePartial", mock.Anything, 1, mock.Anything).Return(&updated, nil)

@@ -18,7 +18,7 @@ func TestPerformerCandidatesSkipOneLetterNames(t *testing.T) {
 		{"scenes", func(tt *tagger, db *mocks.Database, matched func()) error {
 			items := []*models.Scene{{ID: 1, Path: "/Q.mp4"}}
 			db.Scene.On("Query", mock.Anything, mock.Anything).Return(mocks.SceneQueryResult(items, 1), nil).Once()
-			return tt.tagScenes(testCtx, nil, db.Scene, func(*models.Scene) (bool, error) { matched(); return false, nil })
+			return tt.tagScenes(testCtx, nil, db.Scene, models.SceneLockableFieldPerformers, func(*models.Scene) (bool, error) { matched(); return false, nil })
 		}},
 		{"audio", func(tt *tagger, db *mocks.Database, matched func()) error {
 			items := []*models.Audio{{ID: 1, Path: "/Q.mp3"}}

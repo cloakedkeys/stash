@@ -124,7 +124,14 @@ func (t *tagger) tagTags(ctx context.Context, tagReader models.TagAutoTagQueryer
 	return nil
 }
 
-func (t *tagger) tagScenes(ctx context.Context, paths []string, sceneReader models.SceneQueryer, addFunc addSceneLinkFunc) error {
+type lockedSceneQueryer interface {
+	models.SceneQueryer
+	models.LockedFieldLoader
+}
+
+// tagScenes calls addFunc for each matching scene, skipping scenes that have
+// field locked.
+func (t *tagger) tagScenes(ctx context.Context, paths []string, sceneReader lockedSceneQueryer, field models.SceneLockableField, addFunc addSceneLinkFunc) error {
 	find := match.PathToScenesFn
 	if t.Type == "performer" {
 		find = match.PathToScenesCandidatesFn
@@ -139,6 +146,14 @@ func (t *tagger) tagScenes(ctx context.Context, paths []string, sceneReader mode
 				return nil
 			}
 		}
+		locked, err := p.LoadIsLocked(ctx, sceneReader, field)
+		if err != nil {
+			return t.addError("scene", p.DisplayName(), err)
+		}
+		if locked {
+			return nil
+		}
+
 		added, err := addFunc(p)
 
 		if err != nil {
