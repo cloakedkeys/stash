@@ -666,7 +666,7 @@ func TestParseStudioScenes(t *testing.T) {
 					if scene.StudioID == nil {
 						t.Errorf("Did not set studio '%s' for path '%s'", testName, scene.Path)
 					} else if scene.StudioID != nil && *scene.StudioID != studios[1].ID {
-						t.Errorf("Incorrect studio id %d set for path '%s'", scene.StudioID, scene.Path)
+						t.Errorf("Incorrect studio id %d set for path '%s'", *scene.StudioID, scene.Path)
 					}
 
 				} else if scene.Title != expectedMatchTitle && scene.StudioID != nil && *scene.StudioID == studios[1].ID {

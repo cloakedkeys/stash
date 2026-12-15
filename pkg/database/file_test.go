@@ -536,7 +536,7 @@ func Test_fileStore_FindMultiple(t *testing.T) {
 		{"one missing", []models.FileID{zip, models.FileID(invalidID), video}, nil, true},
 	}
 
-	qb := db.File
+	qb := db.File()
 
 	for _, tt := range tests {
 		runWithRollbackTxn(t, tt.name, func(t *testing.T, ctx context.Context) {
