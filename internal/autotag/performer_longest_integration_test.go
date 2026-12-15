@@ -66,7 +66,7 @@ func TestPerformerDirections_LongestMatch(t *testing.T) {
 						pt := getPerformerTaggers(p, mode.cache)[0]
 						pt.longestMatchOnly = true
 						pt.performerReader = r.Performer
-						if err := pt.tagScenes(ctx, nil, r.Scene, func(candidate *models.Scene) (bool, error) {
+						if err := pt.tagScenes(ctx, nil, r.Scene, models.SceneLockableFieldPerformers, func(candidate *models.Scene) (bool, error) {
 							if candidate.ID == s.ID {
 								fromPerformer = true
 							}
