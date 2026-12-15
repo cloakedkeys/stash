@@ -34,7 +34,7 @@ interface IJob {
   job: JobFragment;
 }
 
-const Task: React.FC<IJob> = ({ job }) => {
+export const Task: React.FC<IJob> = ({ job }) => {
   const [stopping, setStopping] = useState(false);
   const [className, setClassName] = useState("");
 
