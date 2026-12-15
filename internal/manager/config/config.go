@@ -858,7 +858,16 @@ func (i *Config) GetExtraBlobsPaths() []string {
 }
 
 func (i *Config) GetBlobsStorage() BlobsStorageType {
-	ret := BlobsStorageType(i.getString(BlobsStorage))
+	i.RLock()
+	defer i.RUnlock()
+
+	return i.getBlobsStorage()
+}
+
+// getBlobsStorage is GetBlobsStorage without locking, for use by methods that
+// already hold the lock. Assumes read lock held.
+func (i *Config) getBlobsStorage() BlobsStorageType {
+	ret := BlobsStorageType(i.forKey(BlobsStorage).String(BlobsStorage))
 
 	if !ret.IsValid() {
 		// default to database storage
@@ -2121,7 +2130,7 @@ func (i *Config) Validate() error {
 		}
 	}
 
-	if i.GetBlobsStorage() == BlobStorageTypeFilesystem && i.forKey(BlobsPath).String(BlobsPath) == "" {
+	if i.getBlobsStorage() == BlobStorageTypeFilesystem && i.forKey(BlobsPath).String(BlobsPath) == "" {
 		return MissingConfigError{
 			missingFields: []string{BlobsPath},
 		}
