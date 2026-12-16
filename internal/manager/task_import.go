@@ -199,8 +199,15 @@ func (t *ImportTask) unzipFileEntry(f *zip.File, fn string) error {
 	}
 	defer i.Close()
 
-	_, err = io.Copy(o, i)
-	return err
+	const maxImportEntrySize int64 = 256 << 20 // 256 MiB per zip entry
+	n, err := io.Copy(o, io.LimitReader(i, maxImportEntrySize+1))
+	if err != nil {
+		return err
+	}
+	if n > maxImportEntrySize {
+		return fmt.Errorf("zip entry %s exceeds maximum allowed size (%d bytes)", f.Name, maxImportEntrySize)
+	}
+	return nil
 }
 
 func (t *ImportTask) ImportPerformers(ctx context.Context) {
