@@ -22,7 +22,7 @@ RUN ./build.sh
 
 ### FREEBSD cross-compilation stage
 # use alpine for cacheable image since apt is notorous for not caching
-FROM alpine:3.21 AS freebsd
+FROM alpine:3 AS freebsd
 # match golang latest
 # https://go.dev/wiki/FreeBSD
 ARG FREEBSD_VERSION=12.4
