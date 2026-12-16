@@ -10,6 +10,7 @@ import (
 	"github.com/stashapp/stash/pkg/models/jsonschema"
 	"github.com/stashapp/stash/pkg/models/mocks"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"testing"
 )
@@ -63,7 +64,7 @@ func TestImporterPreImport(t *testing.T) {
 	assert.Equal(t, models.CustomFieldMap(customFields), i.customFields)
 }
 
-func TestImporterPreImportWithTag(t *testing.T) {
+func TestImporterCreateWithTag(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -84,19 +85,22 @@ func TestImporterPreImportWithTag(t *testing.T) {
 		},
 	}, nil).Once()
 	db.Tag.On("FindByNames", testCtx, []string{existingTagErr}, false).Return(nil, errors.New("FindByNames error")).Once()
+	db.Performer.On("Create", testCtx, mock.Anything).Return(nil).Once()
 
-	err := i.PreImport(testCtx)
-	assert.Nil(t, err)
+	require.NoError(t, i.PreImport(testCtx))
+	_, err := i.Create(testCtx)
+	require.NoError(t, err)
 	assert.Equal(t, existingTagID, i.performer.TagIDs.List()[0])
 
 	i.Input.Tags = []string{existingTagErr}
-	err = i.PreImport(testCtx)
+	require.NoError(t, i.PreImport(testCtx))
+	_, err = i.Create(testCtx)
 	assert.NotNil(t, err)
 
 	db.AssertExpectations(t)
 }
 
-func TestImporterPreImportWithMissingTag(t *testing.T) {
+func TestImporterCreateWithMissingTag(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -115,23 +119,28 @@ func TestImporterPreImportWithMissingTag(t *testing.T) {
 		t := args.Get(1).(*models.CreateTagInput)
 		t.Tag.ID = existingTagID
 	}).Return(nil)
+	db.Performer.On("Create", testCtx, mock.Anything).Return(nil).Twice()
 
-	err := i.PreImport(testCtx)
+	require.NoError(t, i.PreImport(testCtx))
+	_, err := i.Create(testCtx)
 	assert.NotNil(t, err)
 
 	i.MissingRefBehaviour = models.ImportMissingRefEnumIgnore
-	err = i.PreImport(testCtx)
-	assert.Nil(t, err)
+	require.NoError(t, i.PreImport(testCtx))
+	_, err = i.Create(testCtx)
+	require.NoError(t, err)
+	require.Empty(t, i.performer.TagIDs.List())
 
 	i.MissingRefBehaviour = models.ImportMissingRefEnumCreate
-	err = i.PreImport(testCtx)
-	assert.Nil(t, err)
+	require.NoError(t, i.PreImport(testCtx))
+	_, err = i.Create(testCtx)
+	require.NoError(t, err)
 	assert.Equal(t, existingTagID, i.performer.TagIDs.List()[0])
 
 	db.AssertExpectations(t)
 }
 
-func TestImporterPreImportWithMissingTagCreateErr(t *testing.T) {
+func TestImporterCreateWithMissingTagCreateErr(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -148,7 +157,8 @@ func TestImporterPreImportWithMissingTagCreateErr(t *testing.T) {
 	db.Tag.On("FindByNames", testCtx, []string{missingTagName}, false).Return(nil, nil).Once()
 	db.Tag.On("Create", testCtx, mock.AnythingOfType("*models.CreateTagInput")).Return(errors.New("Create error"))
 
-	err := i.PreImport(testCtx)
+	require.NoError(t, i.PreImport(testCtx))
+	_, err := i.Create(testCtx)
 	assert.NotNil(t, err)
 
 	db.AssertExpectations(t)

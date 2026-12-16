@@ -35,17 +35,13 @@ type Importer struct {
 	alternateImageData [][]byte
 }
 
-func (i *Importer) PreImport(ctx context.Context) error {
+func (i *Importer) PreImport(_ context.Context) error {
 	var err error
 	i.performer, err = performerJSONToPerformer(i.Input)
 	if err != nil {
 		return err
 	}
 	i.customFields = i.Input.CustomFields
-
-	if err := i.populateTags(ctx); err != nil {
-		return err
-	}
 
 	if len(i.Input.Image) > 0 {
 		i.imageData, err = utils.ProcessBase64ImageForImport(i.Input.Image)
@@ -71,6 +67,8 @@ func (i *Importer) PreImport(ctx context.Context) error {
 	return nil
 }
 
+// Resolve tags only when writing a performer. Creating missing tags during
+// PreImport would leave them behind when an existing performer is skipped.
 func (i *Importer) populateTags(ctx context.Context) error {
 	if len(i.Input.Tags) > 0 {
 
@@ -195,6 +193,10 @@ func (i *Importer) FindExistingID(ctx context.Context) (*int, error) {
 }
 
 func (i *Importer) Create(ctx context.Context) (*int, error) {
+	if err := i.populateTags(ctx); err != nil {
+		return nil, err
+	}
+
 	err := i.ReaderWriter.Create(ctx, &models.CreatePerformerInput{
 		Performer:    &i.performer,
 		CustomFields: i.customFields,
@@ -208,6 +210,10 @@ func (i *Importer) Create(ctx context.Context) (*int, error) {
 }
 
 func (i *Importer) Update(ctx context.Context, id int) error {
+	if err := i.populateTags(ctx); err != nil {
+		return err
+	}
+
 	i.performer.ID = id
 	err := i.ReaderWriter.Update(ctx, &models.UpdatePerformerInput{
 		Performer: &i.performer,
