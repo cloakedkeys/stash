@@ -10,7 +10,10 @@ import (
 	"time"
 
 	"github.com/stashapp/stash/internal/manager/config"
+	"github.com/stashapp/stash/pkg/database"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/postgres"
+	"github.com/stashapp/stash/pkg/sqlite"
 	"github.com/stashapp/stash/pkg/txn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,4 +65,22 @@ func TestConfigureUINumbersInListsOnDatabase(t *testing.T) {
 	body = customFieldsRequest(t, gql, user, `mutation($ui: Map) { configureUI(input: $ui) }`,
 		`{"ui":{"list":[1e400]}}`)
 	assert.Contains(t, body, `\"list\"[0]: invalid number \"1e400\"`)
+}
+
+func TestUIConfigBeforeSetup(t *testing.T) {
+	defaults := map[string]interface{}{"abbreviateCounters": true}
+	config.InitializeEmpty().SetUIConfiguration(defaults)
+
+	// The setup wizard asks for settings before it can open a database.
+	for name, db := range map[string]database.Database{
+		"sqlite":   sqlite.NewDatabase(),
+		"postgres": postgres.NewDatabase(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := &Resolver{repository: db.Repository()}
+			got, err := r.getUIConfig(t.Context())
+			require.NoError(t, err)
+			require.Equal(t, defaults, got)
+		})
+	}
 }
