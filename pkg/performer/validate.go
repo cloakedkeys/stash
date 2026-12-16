@@ -94,7 +94,8 @@ func ValidateUpdate(ctx context.Context, id int, partial models.PerformerPartial
 	return nil
 }
 
-func validateName(ctx context.Context, name string, disambig string, existingID *int, qb models.PerformerQueryer) error {
+// A blank disambiguation matches only another blank, even during import.
+func identityFilter(name, disambig string) models.PerformerFilterType {
 	performerFilter := models.PerformerFilterType{
 		Name: &models.StringCriterionInput{
 			Value:    name,
@@ -112,6 +113,12 @@ func validateName(ctx context.Context, name string, disambig string, existingID 
 		Value:    disambig,
 		Modifier: modifier,
 	}
+
+	return performerFilter
+}
+
+func validateName(ctx context.Context, name string, disambig string, existingID *int, qb models.PerformerQueryer) error {
+	performerFilter := identityFilter(name, disambig)
 
 	if existingID == nil {
 		// creating: error if any existing performer matches
