@@ -8,10 +8,9 @@ import (
 	"math"
 	"path/filepath"
 
-	"github.com/disintegration/imaging"
-
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/fsutil"
+	pkgimage "github.com/stashapp/stash/pkg/image"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/scene/generate"
 )
@@ -262,7 +261,7 @@ func (g *SpriteGenerator) generateSpriteImage() error {
 		return err
 	}
 
-	return imaging.Save(g.g.CombineSpriteImages(images), g.ImageOutputPath)
+	return pkgimage.Save(g.g.CombineSpriteImages(images), g.ImageOutputPath)
 }
 
 func (g *SpriteGenerator) generateSpriteVTT() error {

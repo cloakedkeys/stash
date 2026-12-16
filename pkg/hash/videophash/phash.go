@@ -5,12 +5,14 @@ import (
 	"context"
 	"fmt"
 	"image"
-	"image/color"
+	"image/draw"
+	_ "image/jpeg"
+	_ "image/png"
 	"math"
 	"math/bits"
 
 	"github.com/corona10/goimagehash"
-	"github.com/disintegration/imaging"
+	_ "golang.org/x/image/bmp"
 
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/ffmpeg/transcoder"
@@ -113,12 +115,13 @@ func combineImages(images []image.Image, columns int) image.Image {
 	height := images[0].Bounds().Size().Y
 	canvasWidth := width * columns
 	canvasHeight := height * columns
-	montage := imaging.New(canvasWidth, canvasHeight, color.NRGBA{})
+	montage := image.NewNRGBA(image.Rect(0, 0, canvasWidth, canvasHeight))
 	for index := 0; index < len(images); index++ {
 		x := width * (index % columns)
 		y := height * int(math.Floor(float64(index)/float64(columns)))
 		img := images[index]
-		montage = imaging.Paste(montage, img, image.Pt(x, y))
+		dstRect := img.Bounds().Sub(img.Bounds().Min).Add(image.Pt(x, y))
+		draw.Draw(montage, dstRect, img, img.Bounds().Min, draw.Src)
 	}
 
 	return montage
