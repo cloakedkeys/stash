@@ -646,7 +646,7 @@ func (i *Config) writeNoLock() error {
 		return err
 	}
 
-	return os.WriteFile(i.filePath, data, 0640)
+	return os.WriteFile(i.filePath, data, 0600)
 }
 
 func (i *Config) Marshal() ([]byte, error) {
@@ -1739,7 +1739,7 @@ func (i *Config) SetCSS(css string) {
 
 	buf := []byte(css)
 
-	if err := os.WriteFile(fn, buf, 0777); err != nil {
+	if err := os.WriteFile(fn, buf, 0600); err != nil {
 		logger.Warnf("error while writing %v bytes to %v: %v", len(buf), fn, err)
 	}
 }
@@ -1782,7 +1782,7 @@ func (i *Config) SetJavascript(javascript string) {
 
 	buf := []byte(javascript)
 
-	if err := os.WriteFile(fn, buf, 0777); err != nil {
+	if err := os.WriteFile(fn, buf, 0600); err != nil {
 		logger.Warnf("error while writing %v bytes to %v: %v", len(buf), fn, err)
 	}
 }
@@ -1825,7 +1825,7 @@ func (i *Config) SetCustomLocales(customLocales string) {
 
 	buf := []byte(customLocales)
 
-	if err := os.WriteFile(fn, buf, 0777); err != nil {
+	if err := os.WriteFile(fn, buf, 0600); err != nil {
 		logger.Warnf("error while writing %v bytes to %v: %v", len(buf), fn, err)
 	}
 }
