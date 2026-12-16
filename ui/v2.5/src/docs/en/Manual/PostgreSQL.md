@@ -18,7 +18,13 @@ createuser --pwprompt stash
 createdb -E UTF8 -T template0 --locale-provider=builtin --builtin-locale=C.UTF-8 -O stash stash
 ```
 
-This selects PostgreSQL's built-in `C.UTF-8` locale for the new database. To check an existing database, run `SELECT 'Été' ILIKE 'été';` while connected to it. The result should be true. Changing the server's default locale won't change an existing database.
+This selects PostgreSQL's built-in `C.UTF-8` locale for the new database, which requires PostgreSQL 17 or newer for both the server and `createdb`. On PostgreSQL 15 or 16, use the OS `C.UTF-8` locale (or an ICU locale) instead:
+
+```shell
+createdb -E UTF8 -T template0 --locale=C.UTF-8 -O stash stash
+```
+
+To check an existing database, run `SELECT 'Été' ILIKE 'été';` while connected to it. The result should be true. Changing the server's default locale won't change an existing database.
 
 Backups and database upgrades also need `pg_dump` and `pg_restore` on the computer that runs Stash, at least as new as the database server. The Stash Docker images include them. Without them, upgrades go ahead with a warning and no backup.
 
