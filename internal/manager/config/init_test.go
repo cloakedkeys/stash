@@ -6,9 +6,31 @@ import (
 	"testing"
 
 	"github.com/knadh/koanf/v2"
+	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestUILocationFlag(t *testing.T) {
+	original := pflag.CommandLine
+	t.Cleanup(func() { pflag.CommandLine = original })
+	ui := original.Lookup("ui-location")
+	require.NotNil(t, ui)
+	for _, flag := range []string{"--ui-location", "-u"} {
+		t.Run(flag, func(t *testing.T) {
+			pflag.CommandLine = pflag.NewFlagSet("stash", pflag.ContinueOnError)
+			pflag.StringP(ui.Name, ui.Shorthand, ui.DefValue, ui.Usage)
+			dir := filepath.Join(t.TempDir(), "custom ui")
+			require.NoError(t, pflag.CommandLine.Parse([]string{flag, dir}))
+
+			cfg := &Config{main: koanf.New("."), overrides: koanf.New(".")}
+			require.NoError(t, cfg.main.Set(UILocation, "saved"))
+			cfg.loadFromCommandLine()
+			assert.Equal(t, dir, cfg.GetUILocation())
+			assert.Equal(t, "saved", cfg.main.String(UILocation))
+		})
+	}
+}
 
 func TestLoadFromEnvEmpty(t *testing.T) {
 	for name, key := range envBinds {
