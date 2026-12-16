@@ -735,7 +735,6 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 	imageSrc := "data: *"
 	scriptSrcSlice := []string{
 		"'self'",
-		castReceiverHTTPOrigin,
 		castReceiverHTTPSOrigin,
 		"'unsafe-inline'",
 		"'unsafe-eval'",
@@ -801,7 +800,7 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 	styleSrc := strings.Join(styleSrcSlice, " ")
 
 	cspDirectives := fmt.Sprintf("default-src %s; connect-src %s; img-src %s; script-src %s; style-src %s; media-src %s;", defaultSrc, connectSrc, imageSrc, scriptSrc, styleSrc, mediaSrc)
-	cspDirectives += " worker-src blob:; child-src 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self';"
+	cspDirectives += " worker-src blob:; child-src 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self'; base-uri 'self';"
 
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("Content-Security-Policy", cspDirectives)
@@ -810,6 +809,9 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 	fn := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.TLS != nil {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 
 		next.ServeHTTP(w, r)
 	}

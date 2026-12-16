@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -125,6 +126,7 @@ func (s *Store) Login(w http.ResponseWriter, r *http.Request) error {
 	loginTime := time.Now()
 	newSession.Values[loginTimeKey] = loginTime.Unix()
 	newSession.Values[loginTimeNanosKey] = loginTime.UnixNano()
+	applySecureCookieFlag(newSession, r)
 
 	err := newSession.Save(r, w)
 	if err != nil {
@@ -153,6 +155,7 @@ func (s *Store) LoginForSetup(w http.ResponseWriter, r *http.Request, expectedUs
 	loginTime := time.Now()
 	newSession.Values[loginTimeKey] = loginTime.Unix()
 	newSession.Values[loginTimeNanosKey] = loginTime.UnixNano()
+	applySecureCookieFlag(newSession, r)
 
 	err := newSession.Save(r, w)
 	if err != nil {
@@ -172,6 +175,7 @@ func (s *Store) Logout(w http.ResponseWriter, r *http.Request) error {
 
 	delete(session.Values, userIDKey)
 	session.Options.MaxAge = -1
+	applySecureCookieFlag(session, r)
 
 	err = session.Save(r, w)
 	if err != nil {
@@ -289,4 +293,23 @@ func GetRequestApiKey(r *http.Request) string {
 	}
 
 	return apiKey
+}
+
+func isSecureRequest(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	if r.TLS != nil {
+		return true
+	}
+	return strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
+}
+
+func applySecureCookieFlag(sess *sessions.Session, r *http.Request) {
+	if sess == nil || sess.Options == nil {
+		return
+	}
+	opts := *sess.Options
+	opts.Secure = isSecureRequest(r)
+	sess.Options = &opts
 }
