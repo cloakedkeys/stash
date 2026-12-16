@@ -16,6 +16,7 @@ import (
 
 	_ "golang.org/x/image/bmp"
 	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/tiff"
 )
 
 // DecodeAutoOrient decodes an image from data using the standard library image
