@@ -55,6 +55,7 @@ func Initialize(openCtx context.Context, cfg *config.Config, l *log.Logger) (*Ma
 
 	scraperRepository := scraper.NewRepository(repo)
 	scraperCache := scraper.NewCache(cfg, scraperRepository)
+	utils.SetImageCertCheck(cfg.GetScraperCertCheck)
 
 	pluginCache := plugin.NewCache(cfg)
 

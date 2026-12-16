@@ -96,12 +96,34 @@ func validateImageData(data []byte) error {
 	return nil
 }
 
+var imageCertCheck atomic.Pointer[func() bool]
+
+// SetImageCertCheck registers a callback (typically config.GetScraperCertCheck)
+// controlling whether ReadImageFromURL verifies TLS certificates. Defaults to true.
+func SetImageCertCheck(fn func() bool) {
+	if fn == nil {
+		imageCertCheck.Store(nil)
+		return
+	}
+	imageCertCheck.Store(&fn)
+}
+
+func shouldVerifyImageCert() bool {
+	if fn := imageCertCheck.Load(); fn != nil && *fn != nil {
+		return (*fn)()
+	}
+	return true
+}
+
 // ReadImageFromURL returns image data from a URL
 func ReadImageFromURL(ctx context.Context, url string) ([]byte, error) {
 	client := &http.Client{
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
-			Proxy:           http.ProxyFromEnvironment,
+			TLSClientConfig: &tls.Config{
+				MinVersion:         tls.VersionTLS12,
+				InsecureSkipVerify: !shouldVerifyImageCert(),
+			},
+			Proxy: http.ProxyFromEnvironment,
 		},
 
 		Timeout: imageGetTimeout,
