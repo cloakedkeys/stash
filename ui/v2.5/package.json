@@ -20,8 +20,7 @@
     "stylelint": "stylelint",
     "format": "biome format --write",
     "format-check": "biome format",
-    "gqlgen": "gql-gen --config codegen.ts",
-    "extract": "NODE_ENV=development extract-messages -l=en,de -o src/locale -d en --flat false 'src/**/!(*.test).tsx'"
+    "gqlgen": "gql-gen --config codegen.ts"
   },
   "dependencies": {
     "@ant-design/react-slick": "^1.0.0",
@@ -105,7 +104,6 @@
     "@types/three": "^0.184.1",
     "@types/ua-parser-js": "^0.7.39",
     "@vitejs/plugin-react": "^5.2.0",
-    "extract-react-intl-messages": "^4.1.1",
     "postcss-scss": "^4.0.9",
     "sass": "^1.101.0",
     "stylelint": "^17.13.0",
