@@ -163,8 +163,9 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 					j.queueImageJob(g, i, queue)
 				}
 
-				if len(j.input.Paths) > 0 {
-					paths := filterStashPaths(j.input.Paths)
+				// An empty path filter would select the whole library, even if
+				// every requested folder was outside the configured roots.
+				if paths := filterStashPaths(j.input.Paths); len(paths) > 0 {
 					j.queueTasks(ctx, g, paths, queue)
 				}
 			}
