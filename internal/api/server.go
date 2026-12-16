@@ -166,7 +166,7 @@ func Initialize() (*Server, error) {
 		logger.Error(err)
 		debug.PrintStack()
 
-		return errors.New("Internal system error")
+		return errors.New("internal system error")
 	}
 
 	repo := mgr.Repository
