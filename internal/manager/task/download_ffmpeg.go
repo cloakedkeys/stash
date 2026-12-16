@@ -233,9 +233,20 @@ func (s *DownloadFFmpegJob) unzip(src string) error {
 			return err
 		}
 
-		_, err = io.Copy(unzippedOutput, rc)
+		const maxFFMpegEntrySize int64 = 512 << 20 // 512 MiB per extracted binary
+		n, err := io.Copy(unzippedOutput, io.LimitReader(rc, maxFFMpegEntrySize+1))
+		closeErr := rc.Close()
 		if err != nil {
+			_ = unzippedOutput.Close()
 			return err
+		}
+		if closeErr != nil {
+			_ = unzippedOutput.Close()
+			return closeErr
+		}
+		if n > maxFFMpegEntrySize {
+			_ = unzippedOutput.Close()
+			return fmt.Errorf("zip entry %s exceeds maximum allowed size (%d bytes)", filename, maxFFMpegEntrySize)
 		}
 
 		if err := unzippedOutput.Close(); err != nil {

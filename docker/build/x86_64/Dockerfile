@@ -36,11 +36,12 @@ ARG STASH_VERSION
 RUN make flags-release flags-pie stash
 
 # Final Runnable Image
-FROM alpine:latest
+FROM alpine:3.21
 RUN apk add --no-cache ca-certificates vips-tools ffmpeg postgresql-client python3 py3-pip
 COPY --from=backend /stash/stash /usr/bin/
 ENV STASH_CONFIG_FILE=/root/.stash/config.yml
 ENV PYTHONUSERBASE=/root/.stash/python
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 EXPOSE 9999
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD wget -qO- http://127.0.0.1:9999/healthz || exit 1
 ENTRYPOINT ["stash"]
