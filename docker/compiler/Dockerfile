@@ -22,7 +22,7 @@ RUN ./build.sh
 
 ### FREEBSD cross-compilation stage
 # use alpine for cacheable image since apt is notorous for not caching
-FROM alpine:3 AS freebsd
+FROM alpine:3.21 AS freebsd
 # match golang latest
 # https://go.dev/wiki/FreeBSD
 ARG FREEBSD_VERSION=12.4
@@ -33,8 +33,8 @@ ADD --checksum=sha256:581c7edacfd2fca2bdf5791f667402d22fccd8a5e184635e0cac075564
 WORKDIR /opt/cross-freebsd
 RUN apk add --no-cache tar xz
 RUN tar -xf /tmp/base.txz --strip-components=1 ./usr/lib ./usr/include ./lib
-RUN cd /opt/cross-freebsd/usr/lib && \
-    find . -type l -exec sh -c ' \
+WORKDIR /opt/cross-freebsd/usr/lib
+RUN find . -type l -exec sh -c ' \
       for link; do \
         target=$(readlink "$link"); \
         case "$target" in \
