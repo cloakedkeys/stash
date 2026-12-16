@@ -16,7 +16,7 @@
     "lint:css": "stylelint --cache \"src/**/*.scss\"",
     "lint:js": "biome lint --error-on-warnings",
     "lint:js:fix": "biome lint --error-on-warnings --write",
-    "check": "tsc --noEmit",
+    "check": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "stylelint": "stylelint",
     "format": "biome format --write",
     "format-check": "biome format",
