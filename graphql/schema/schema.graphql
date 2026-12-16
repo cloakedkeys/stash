@@ -292,8 +292,8 @@ type Query {
   systemStatus: SystemStatus!
 
   # Job status
-  jobQueue: [Job!]
-  findJob(input: FindJobInput!): Job
+  jobQueue: [Job!] @hasRole(role: ADMIN)
+  findJob(input: FindJobInput!): Job @hasRole(role: ADMIN)
 
   dlnaStatus: DLNAStatus! @hasRole(role: ADMIN)
 

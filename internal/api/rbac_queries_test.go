@@ -30,6 +30,14 @@ func TestAdminOnlyQueriesRequireAdminRole(t *testing.T) {
 			name:  "directory",
 			query: `query { directory { path } }`,
 		},
+		{
+			name:  "jobQueue",
+			query: `query { jobQueue { id } }`,
+		},
+		{
+			name:  "findJob",
+			query: `query { findJob(input: { id: "1" }) { id } }`,
+		},
 	}
 
 	nonAdmins := []models.User{
@@ -50,5 +58,22 @@ func TestAdminOnlyQueriesRequireAdminRole(t *testing.T) {
 				require.Contains(t, w.Body.String(), "unauthorized")
 			})
 		}
+	}
+}
+
+func TestDownloadsRouteRequiresAdminRole(t *testing.T) {
+	r := downloadsRoutes{}.Routes()
+
+	for _, u := range []models.User{
+		{ID: 2, Username: "editor", Roles: models.Roles{models.RoleEnumModify}},
+		{ID: 3, Username: "reader", Roles: models.Roles{models.RoleEnumRead}},
+	} {
+		t.Run(u.Username, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/abc123/backup.sqlite", nil)
+			req = req.WithContext(session.SetCurrentUser(req.Context(), u))
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			require.Equal(t, http.StatusForbidden, w.Code)
+		})
 	}
 }
