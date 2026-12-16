@@ -26,6 +26,23 @@
 }
 
 .setup-wizard {
+  .setup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: center;
+
+    > .btn {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      padding: 1rem;
+
+      @include media-breakpoint-up(sm) {
+        padding: 3rem;
+      }
+    }
+  }
+
   #blobs > div {
     margin-bottom: 1rem;
     margin-top: 0;
