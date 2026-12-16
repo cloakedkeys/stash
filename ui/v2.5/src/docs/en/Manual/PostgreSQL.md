@@ -18,10 +18,12 @@ createuser --pwprompt stash
 createdb -E UTF8 -T template0 --locale-provider=builtin --builtin-locale=C.UTF-8 -O stash stash
 ```
 
-This selects PostgreSQL's built-in `C.UTF-8` locale for the new database, which requires PostgreSQL 17 or newer for both the server and `createdb`. On PostgreSQL 15 or 16, use the OS `C.UTF-8` locale (or an ICU locale) instead:
+This selects PostgreSQL's built-in `C.UTF-8` locale for the new database, which requires PostgreSQL 17 or newer for both the server and `createdb`. On PostgreSQL 15 or 16, use the OS `C.UTF-8` locale (or ICU if the OS doesn't provide `C.UTF-8`, such as on Windows):
 
 ```shell
 createdb -E UTF8 -T template0 --locale=C.UTF-8 -O stash stash
+# Or with ICU (e.g. on Windows):
+createdb -E UTF8 -T template0 --locale-provider=icu --icu-locale=und -O stash stash
 ```
 
 To check an existing database, run `SELECT 'Été' ILIKE 'été';` while connected to it. The result should be true. Changing the server's default locale won't change an existing database.
