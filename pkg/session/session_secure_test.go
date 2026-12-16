@@ -13,8 +13,10 @@ import (
 
 type stubSessionConfig struct{}
 
-func (stubSessionConfig) GetSessionStoreKey() []byte { return []byte("0123456789abcdef0123456789abcdef") }
-func (stubSessionConfig) GetMaxSessionAge() int      { return 3600 }
+func (stubSessionConfig) GetSessionStoreKey() []byte {
+	return []byte("0123456789abcdef0123456789abcdef")
+}
+func (stubSessionConfig) GetMaxSessionAge() int { return 3600 }
 
 func TestApplySecureCookieFlag(t *testing.T) {
 	t.Run("plain HTTP leaves Secure false", func(t *testing.T) {
