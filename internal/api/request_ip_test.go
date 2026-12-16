@@ -1,0 +1,102 @@
+package api
+
+import (
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestGetRequestIPTrustedProxies(t *testing.T) {
+	_, trustedNet, err := net.ParseCIDR("10.0.0.0/24")
+	require.NoError(t, err)
+	trustedNets := []net.IPNet{*trustedNet}
+	trustedAddrs := []net.IP{net.ParseIP("127.0.0.1")}
+
+	tests := []struct {
+		name         string
+		remoteAddr   string
+		xff          string
+		trustedNets  []net.IPNet
+		trustedAddrs []net.IP
+		wantIP       string
+		wantErr      bool
+	}{
+		{
+			name:         "LAN client cannot spoof XFF when not in trusted_proxies",
+			remoteAddr:   "192.168.1.50:54321",
+			xff:          "127.0.0.1",
+			trustedNets:  nil,
+			trustedAddrs: trustedAddrs,
+			wantIP:       "192.168.1.50",
+		},
+		{
+			name:         "Tailscale CGNAT client cannot spoof XFF when not in trusted_proxies",
+			remoteAddr:   "100.64.1.5:54321",
+			xff:          "1.2.3.4",
+			trustedNets:  nil,
+			trustedAddrs: trustedAddrs,
+			wantIP:       "100.64.1.5",
+		},
+		{
+			name:         "No trusted_proxies configured ignores XFF even from loopback",
+			remoteAddr:   "127.0.0.1:54321",
+			xff:          "203.0.113.10",
+			trustedNets:  nil,
+			trustedAddrs: nil,
+			wantIP:       "127.0.0.1",
+		},
+		{
+			name:         "Trusted proxy walks right-to-left and ignores spoofed leftmost IP",
+			remoteAddr:   "127.0.0.1:54321",
+			xff:          "1.2.3.4, 100.64.1.5",
+			trustedNets:  trustedNets,
+			trustedAddrs: trustedAddrs,
+			wantIP:       "100.64.1.5",
+		},
+		{
+			name:         "Multi-hop trusted proxies return first untrusted IP from right",
+			remoteAddr:   "127.0.0.1:54321",
+			xff:          "1.2.3.4, 192.168.1.50, 10.0.0.2",
+			trustedNets:  trustedNets,
+			trustedAddrs: trustedAddrs,
+			wantIP:       "192.168.1.50",
+		},
+		{
+			name:         "Single-hop trusted proxy returns forwarded client IP",
+			remoteAddr:   "127.0.0.1:54321",
+			xff:          "192.168.1.77",
+			trustedNets:  nil,
+			trustedAddrs: trustedAddrs,
+			wantIP:       "192.168.1.77",
+		},
+		{
+			name:         "Invalid IP in XFF from trusted proxy returns error",
+			remoteAddr:   "127.0.0.1:54321",
+			xff:          "not-an-ip",
+			trustedNets:  nil,
+			trustedAddrs: trustedAddrs,
+			wantErr:      true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.RemoteAddr = tc.remoteAddr
+			if tc.xff != "" {
+				req.Header.Set("X-Forwarded-For", tc.xff)
+			}
+
+			got, err := getRequestIP(req, tc.trustedNets, tc.trustedAddrs)
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.wantIP, got.String())
+		})
+	}
+}

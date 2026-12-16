@@ -106,22 +106,25 @@ func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.I
 		return nil, fmt.Errorf("unable to parse remote host (%s)", requestIPString)
 	}
 
-	// only handle X-FORWARDED-FOR if the request is coming from a trusted proxy
-	if r.Header.Get("X-FORWARDED-FOR") != "" {
-		// Request was proxied
-		proxyChain := strings.Split(r.Header.Get("X-FORWARDED-FOR"), ", ")
-
-		// validate proxies against local network only
-		if !isLocalIP(requestIP) && !isTrustedProxy(requestIP, trustedNets, trustedAddrs) {
-			logger.Warnf("Request from non-local IP %s with X-FORWARDED-FOR header. Rejecting to prevent IP spoofing.", requestIP)
-			return nil, fmt.Errorf("non-local IP %s with X-FORWARDED-FOR header", requestIP)
+	// Only honor X-Forwarded-For when the immediate peer is an explicitly
+	// configured trusted proxy, and walk right-to-left past trusted proxies so
+	// client-prepended entries cannot spoof the caller's IP.
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && isTrustedProxy(requestIP, trustedNets, trustedAddrs) {
+		proxyChain := strings.Split(xff, ",")
+		var resolved net.IP
+		for i := len(proxyChain) - 1; i >= 0; i-- {
+			entry := strings.TrimSpace(proxyChain[i])
+			ip := net.ParseIP(entry)
+			if ip == nil {
+				return nil, fmt.Errorf("unable to parse client IP from X-Forwarded-For header: %s", entry)
+			}
+			resolved = ip
+			if !isTrustedProxy(ip, trustedNets, trustedAddrs) {
+				break
+			}
 		}
-
-		// Safe to validate X-Forwarded-For
-		// Client should be the first entry
-		requestIP = net.ParseIP(proxyChain[0])
-		if requestIP == nil {
-			return nil, fmt.Errorf("unable to parse client IP from X-FORWARDED-FOR header: %s", proxyChain[0])
+		if resolved != nil {
+			requestIP = resolved
 		}
 	}
 
