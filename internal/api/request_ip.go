@@ -106,10 +106,18 @@ func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.I
 		return nil, fmt.Errorf("unable to parse remote host (%s)", requestIPString)
 	}
 
-	// Only honor X-Forwarded-For when the immediate peer is an explicitly
-	// configured trusted proxy, and walk right-to-left past trusted proxies so
-	// client-prepended entries cannot spoof the caller's IP.
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && isTrustedProxy(requestIP, trustedNets, trustedAddrs) {
+	// When trusted_proxies is configured, trust only those proxies; otherwise
+	// fall back to trusting local peers so existing LAN/Docker reverse-proxy
+	// setups keep preserving external client IPs. Walk right-to-left past
+	// trusted hops so client-prepended entries cannot spoof the caller IP.
+	isTrustedHop := func(ip net.IP) bool {
+		if len(trustedNets) > 0 || len(trustedAddrs) > 0 {
+			return isTrustedProxy(ip, trustedNets, trustedAddrs)
+		}
+		return isLocalIP(ip)
+	}
+
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && isTrustedHop(requestIP) {
 		proxyChain := strings.Split(xff, ",")
 		var resolved net.IP
 		for i := len(proxyChain) - 1; i >= 0; i-- {
@@ -119,7 +127,7 @@ func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.I
 				return nil, fmt.Errorf("unable to parse client IP from X-Forwarded-For header: %s", entry)
 			}
 			resolved = ip
-			if !isTrustedProxy(ip, trustedNets, trustedAddrs) {
+			if !isTrustedHop(ip) {
 				break
 			}
 		}
