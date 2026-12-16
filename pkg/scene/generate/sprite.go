@@ -5,13 +5,16 @@ import (
 	"context"
 	"fmt"
 	"image"
-	"image/color"
+	"image/draw"
+	_ "image/jpeg"
+	_ "image/png"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/disintegration/imaging"
+	_ "golang.org/x/image/bmp"
+
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/ffmpeg/transcoder"
 	"github.com/stashapp/stash/pkg/fsutil"
@@ -101,12 +104,13 @@ func (g Generator) CombineSpriteImages(images []image.Image) image.Image {
 	gridSize := GetSpriteGridSize(len(images))
 	canvasWidth := width * gridSize
 	canvasHeight := height * gridSize
-	montage := imaging.New(canvasWidth, canvasHeight, color.NRGBA{})
+	montage := image.NewNRGBA(image.Rect(0, 0, canvasWidth, canvasHeight))
 	for index := 0; index < len(images); index++ {
 		x := width * (index % gridSize)
 		y := height * int(math.Floor(float64(index)/float64(gridSize)))
 		img := images[index]
-		montage = imaging.Paste(montage, img, image.Pt(x, y))
+		dstRect := img.Bounds().Sub(img.Bounds().Min).Add(image.Pt(x, y))
+		draw.Draw(montage, dstRect, img, img.Bounds().Min, draw.Src)
 	}
 
 	return montage
