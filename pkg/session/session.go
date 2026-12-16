@@ -206,6 +206,7 @@ func (s *Store) GetSession(w http.ResponseWriter, r *http.Request) (*Session, er
 
 	if !session.IsNew {
 		// refresh the cookie
+		applySecureCookieFlag(session, r)
 		err = session.Save(r, w)
 		if err != nil {
 			return nil, err
