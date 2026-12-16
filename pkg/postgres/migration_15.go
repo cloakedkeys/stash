@@ -106,7 +106,7 @@ AND NOT EXISTS (SELECT 1 FROM scenes_view_dates)`)
 			return err
 		}
 		backup := fmt.Sprintf("%s.pg14.%s", cfg.GetConfigFile(), time.Now().Format("20060102_150405"))
-		if err := os.WriteFile(backup, data, 0644); err != nil {
+		if err := os.WriteFile(backup, data, 0600); err != nil {
 			return err
 		}
 		cfg.SetInterface(config.LegacyUsername, nil)

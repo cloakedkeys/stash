@@ -98,7 +98,7 @@ func (s *FilesystemStore) Write(ctx context.Context, checksum string, data []byt
 	fn := s.checksumToPath(checksum)
 
 	// create the directory if it doesn't exist
-	if err := fs.MkdirAll(filepath.Dir(fn), 0755); err != nil {
+	if err := fs.MkdirAll(filepath.Dir(fn), 0750); err != nil {
 		return fmt.Errorf("creating directory %q: %w", filepath.Dir(fn), err)
 	}
 
