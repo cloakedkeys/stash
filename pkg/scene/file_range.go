@@ -25,7 +25,8 @@ func HasRange(s *models.Scene) bool {
 	return s.StartTime != nil || s.EndTime != nil
 }
 
-// usesWholeFile reports whether the scene uses the whole of the file.
+// usesWholeFile is called for scenes already linked to fileID. A range
+// applies only to the primary file. Each secondary file is used in full.
 func usesWholeFile(s *models.Scene, fileID models.FileID) bool {
 	return s.PrimaryFileID == nil || *s.PrimaryFileID != fileID || !HasRange(s)
 }
