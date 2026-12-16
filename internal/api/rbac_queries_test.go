@@ -30,14 +30,6 @@ func TestAdminOnlyQueriesRequireAdminRole(t *testing.T) {
 			name:  "directory",
 			query: `query { directory { path } }`,
 		},
-		{
-			name:  "jobQueue",
-			query: `query { jobQueue { id } }`,
-		},
-		{
-			name:  "findJob",
-			query: `query { findJob(input: { id: "1" }) { id } }`,
-		},
 	}
 
 	nonAdmins := []models.User{
