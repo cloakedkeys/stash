@@ -39,6 +39,6 @@ func TestSecurityHeadersCSPAndHSTS(t *testing.T) {
 		tlsW := httptest.NewRecorder()
 		h.ServeHTTP(tlsW, tlsReq)
 		require.Equal(t, "nosniff", tlsW.Header().Get("X-Content-Type-Options"))
-		require.Contains(t, tlsW.Header().Get("Strict-Transport-Security"), "max-age=31536000")
+		require.Equal(t, "max-age=31536000", tlsW.Header().Get("Strict-Transport-Security"))
 	})
 }
