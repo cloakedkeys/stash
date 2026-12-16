@@ -72,18 +72,6 @@
       top: 0;
       z-index: 1;
     }
-
-    .package-manager-toolbar {
-      flex-wrap: wrap;
-
-      // on a phone the toolbar wraps, and the spacer that pushes Install to
-      // the right only left an odd gap at the end of a row (#1948)
-      @include media-breakpoint-down(xs) {
-        > .flex-grow-1 {
-          display: none;
-        }
-      }
-    }
   }
 
   table td {
@@ -134,8 +122,16 @@
 
   .package-manager-toolbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     padding-bottom: 0.25rem;
+
+    // The desktop spacer would add an extra gap to a wrapped row on a phone.
+    @include media-breakpoint-down(xs) {
+      > .flex-grow-1 {
+        display: none;
+      }
+    }
   }
 
   .package-required-by {
