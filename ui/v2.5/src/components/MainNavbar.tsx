@@ -427,10 +427,18 @@ export const MainNavbar: React.FC = () => {
                   isMenuItemActive(item, menuItems, loc.pathname, loc.search)
                 }
               >
-                <Button className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center">
+                <Button
+                  className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center"
+                  onFocus={(event) =>
+                    event.currentTarget.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                    })
+                  }
+                >
                   <Icon
                     icon={item.icon}
-                    className="nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0"
+                    className="nav-menu-icon mb-2 mb-xl-0"
                   />
                   <span>
                     {item.message
