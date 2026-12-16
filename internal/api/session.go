@@ -105,11 +105,12 @@ func getLoginLocale(lang string) ([]byte, error) {
 	return data, nil
 }
 
-// sanitizeReturnURL returns raw if it is a safe relative same-origin path
-// (starts with "/" and not "//" or "/\", has no scheme or host, and contains
-// no control characters). Otherwise it returns "".
-func sanitizeReturnURL(raw string) string {
-	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, `/\`) {
+// sanitizeReturnURL returns a safe relative same-origin path. Relative paths
+// starting with "/" (and not "//" or "/\") are kept; full http(s) URLs whose
+// host matches requestHost are reduced to their path, query, and fragment so
+// UI redirects passing window.location.href keep working after session expiry.
+func sanitizeReturnURL(raw string, requestHost string) string {
+	if raw == "" {
 		return ""
 	}
 	for _, r := range raw {
@@ -118,7 +119,29 @@ func sanitizeReturnURL(raw string) string {
 		}
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "" || u.Host != "" {
+	if err != nil {
+		return ""
+	}
+	if u.Scheme != "" || u.Host != "" {
+		if (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || requestHost == "" || !strings.EqualFold(u.Host, requestHost) {
+			return ""
+		}
+		rel := u.EscapedPath()
+		if rel == "" {
+			rel = "/"
+		}
+		if !strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, "//") || strings.HasPrefix(rel, `/\`) {
+			return ""
+		}
+		if u.RawQuery != "" {
+			rel += "?" + u.RawQuery
+		}
+		if u.Fragment != "" {
+			rel += "#" + u.Fragment
+		}
+		return rel
+	}
+	if !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, `/\`) {
 		return ""
 	}
 	return raw
@@ -126,7 +149,10 @@ func sanitizeReturnURL(raw string) string {
 
 func handleLogin() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		returnURL := sanitizeReturnURL(r.URL.Query().Get(returnURLParam))
+		returnURL := sanitizeReturnURL(r.URL.Query().Get(returnURLParam), r.Host)
+		if returnURL == "" {
+			returnURL = getProxyPrefix(r) + "/"
+		}
 
 		s := manager.GetInstance().UserService
 		loginRequired, err := s.LoginRequired(r.Context())
@@ -136,12 +162,7 @@ func handleLogin() http.HandlerFunc {
 		}
 
 		if !loginRequired {
-			if returnURL != "" {
-				http.Redirect(w, r, returnURL, http.StatusFound)
-			} else {
-				prefix := getProxyPrefix(r)
-				http.Redirect(w, r, prefix+"/", http.StatusFound)
-			}
+			http.Redirect(w, r, returnURL, http.StatusFound)
 			return
 		}
 
