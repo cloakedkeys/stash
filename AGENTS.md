@@ -15,6 +15,7 @@ One agent writes and another reviews. Usually Codex writes and Claude reviews, a
 - **No AI attribution anywhere.** No `Co-Authored-By`, "Generated with" or session links in commits, PR descriptions or comments.
 - **One concern per PR.** If you find a bug that's out of scope, report it for a separate issue. Don't fix it in the same PR.
 - **Try the simplest fix first.** Don't add machinery, such as caching or new abstractions, when a plain change solves the problem.
+- **Check for a library or API first.** Before building a feature from scratch, check whether the standard library, the browser, a dependency the project already has, or another maintained library provides it. Read the installed version's API or current docs instead of relying on memory. If nothing fits, say in the PR what you checked and why. Ask the user before adding a dependency, and check its license, upkeep and size.
 - **Fix the cause, with a test that fails on the old code.** Check that it does fail.
 - **Report what actually happened.** State what was tested, and what wasn't.
 - Files use LF line endings.
