@@ -44,7 +44,7 @@ type GalleryQueryPerformerUpdater interface {
 func getPerformerTaggers(p *models.Performer, cache *match.Cache, useAliases bool) []tagger {
 	names := []string{p.Name}
 	if useAliases {
-		names = append(names, p.Aliases.List()...)
+		names = append(names, match.PerformerAliases(p)...)
 	}
 
 	var ret []tagger

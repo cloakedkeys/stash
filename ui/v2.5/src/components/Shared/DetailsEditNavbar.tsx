@@ -42,7 +42,9 @@ export const DetailsEditNavbar: React.FC<IProps> = (props: IProps) => {
 
   const onAutoTagClick = useAutoTagTrigger(
     () => props.onAutoTag?.(),
-    () => setIsAutoTagAlertOpen(true)
+    () => setIsAutoTagAlertOpen(true),
+    // there's something to choose, even if the warning isn't wanted
+    props.autoTagOptions ? false : undefined
   );
   const deleteAlertEscapeProps = useEscapeToCancel({
     onCancel: () => setIsDeleteAlertOpen(false),

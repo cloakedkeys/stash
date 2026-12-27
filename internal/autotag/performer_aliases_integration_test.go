@@ -36,6 +36,8 @@ func TestPerformerDirections_Aliases(t *testing.T) {
 		{"name inside another performer's alias", "Jane Doe - beach.mp4", []performer{{"Jane", nil, false, true}, {"Mary Major", []string{"Jane Doe"}, true, false}}},
 		{"alias shared by two performers", "Foxy.mp4", []performer{{"Jane Doe", []string{"Foxy"}, true, false}, {"Mary Major", []string{"Foxy"}, true, false}}},
 		{"username with a symbol", "2024 @janefox.mp4", []performer{{"Mary Major", []string{"@janefox"}, true, false}}},
+		{"short username with a symbol", "2024 @x.mp4", []performer{{"Mary Major", []string{"@x"}, true, false}}},
+		{"alias with only spaces", "Market - beach.mp4", []performer{{"Mary Major", []string{"  "}, false, false}}},
 		{"alias starting with a single letter", "J Fox - beach.mp4", []performer{{"Mary Major", []string{"J Fox"}, true, false}}},
 		{"one letter alias is skipped", "J.mp4", []performer{{"Mary Major", []string{"J"}, false, false}}},
 		{"part of a word", "Foxytail.mp4", []performer{{"Mary Major", []string{"Foxy"}, false, false}}},

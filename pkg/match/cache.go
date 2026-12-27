@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/stashapp/stash/pkg/models"
 )
@@ -218,8 +219,10 @@ func (c *Cache) PreloadPerformersWithAliases(ctx context.Context, reader models.
 		// not nil, as this would mean that they aren't loaded
 		p.Aliases = models.NewRelatedStrings(append([]string{}, aliasesByID[p.ID]...))
 
+		aliases := PerformerAliases(p)
+		alwaysCheck := hasSingleFirstChar(p.Name, aliases)
 		seen := make(map[string]bool)
-		for _, name := range append([]string{p.Name}, p.Aliases.List()...) {
+		for _, name := range append([]string{p.Name}, aliases...) {
 			// Usernames often start with a character like @, which isn't part of
 			// the words in a path. So use the first word like it's there.
 			for _, prefix := range []string{firstTwoRunesLower(name), firstWordPrefix(name)} {
@@ -228,8 +231,12 @@ func (c *Cache) PreloadPerformersWithAliases(ctx context.Context, reader models.
 					c.performerByPrefix[prefix] = append(c.performerByPrefix[prefix], p)
 				}
 			}
+			// like @x, which isn't in the words of a path
+			if firstWordPrefix(name) == "" && utf8.RuneCountInString(name) > 1 {
+				alwaysCheck = true
+			}
 		}
-		if hasSingleFirstChar(p.Name, p.Aliases.List()) {
+		if alwaysCheck {
 			c.performerAlwaysCheck = append(c.performerAlwaysCheck, p)
 		}
 	}

@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 	"errors"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -40,6 +41,18 @@ func PerformersForPath(path string, performers []*models.Performer, cache *Cache
 	return ret
 }
 
+// PerformerAliases returns the aliases to look for. Aliases must be loaded. One
+// with only spaces, such as from an import, would match between any two words.
+func PerformerAliases(p *models.Performer) []string {
+	var ret []string
+	for _, alias := range p.Aliases.List() {
+		if strings.TrimSpace(alias) != "" {
+			ret = append(ret, alias)
+		}
+	}
+	return ret
+}
+
 // performersForPathWithAliases is like PerformersForPath, but aliases count as
 // well. Aliases must be loaded.
 func performersForPathWithAliases(path string, performers []*models.Performer, cache *Cache) []PerformerMatch {
@@ -47,7 +60,7 @@ func performersForPathWithAliases(path string, performers []*models.Performer, c
 	var ret []PerformerMatch
 	for _, p := range performers {
 		ret = append(ret, pm.performerMatches(path, p, p.Name)...)
-		for _, alias := range p.Aliases.List() {
+		for _, alias := range PerformerAliases(p) {
 			ret = append(ret, pm.performerMatches(path, p, alias)...)
 		}
 	}
