@@ -43,6 +43,11 @@ func (p *scenePager) getPages(ctx context.Context, r models.SceneQueryer, total 
 				return nil, err
 			}
 
+			if len(scenes) == 0 {
+				// removed since they were counted
+				break
+			}
+
 			sceneTitle := scenes[0].GetTitle()
 
 			// use the first three letters as a prefix

@@ -88,10 +88,10 @@ func getSceneList(id string) (sceneList, bool) {
 
 func (me *contentDirectoryService) getSceneListScenes(l sceneList, paths []string, host string) []interface{} {
 	page := getPageFromID(paths)
+	if len(paths) > 1 && (page == nil || l.latest) {
+		return nil
+	}
 	if l.latest {
-		if page != nil {
-			return nil
-		}
 		return me.getSortedPageVideos(l.filter, l.sort, l.id, 1, host)
 	}
 

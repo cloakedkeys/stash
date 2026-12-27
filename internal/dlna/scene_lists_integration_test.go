@@ -139,7 +139,12 @@ func TestSceneListsOnDatabase(t *testing.T) {
 				require.NoError(t, err)
 			}
 			// must not be used
-			_, err := db.Scene().AddViews(models.WithUserID(ctx, other.ID), scene.ID, []time.Time{start})
+			otherPlayed := start
+			if s.title == "four and a half" {
+				// later than all others
+				otherPlayed = start.Add(9 * time.Hour)
+			}
+			_, err := db.Scene().AddViews(models.WithUserID(ctx, other.ID), scene.ID, []time.Time{otherPlayed})
 			require.NoError(t, err)
 		}
 		return nil
@@ -185,6 +190,9 @@ func TestSceneListsOnDatabase(t *testing.T) {
 		l, _ := getSceneList(id)
 		assert.Empty(t, me.getSceneListScenes(l, []string{id, "page", "2"}, ""), id)
 	}
+
+	assert.Empty(t, me.getSceneListScenes(unplayed, []string{"unplayed", "page", "x"}, ""))
+	assert.Empty(t, me.getSceneListScenes(unplayed, []string{"unplayed", "x"}, ""))
 
 	// DLNA can't know who is watching, if there are several users
 	me = service(0)
