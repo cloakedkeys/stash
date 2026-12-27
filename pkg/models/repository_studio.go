@@ -60,7 +60,8 @@ type StudioDestroyer interface {
 // StudioMerger provides methods to merge studios.
 type StudioMerger interface {
 	// LockForMerge makes other transactions wait that change these studios, until
-	// the end of this one.
+	// the end of this one. Something that changes several studios, or reads one to
+	// change it, has to do it first, or it can stop a merge or lose its changes.
 	LockForMerge(ctx context.Context, ids []int) error
 	Merge(ctx context.Context, source []int, destination int) error
 }

@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -153,24 +152,6 @@ func TestStudioMergeParents(t *testing.T) {
 	})
 }
 
-// waitUntilBlocked returns when another transaction waits for a lock. On SQLite
-// it can't even start.
-func waitUntilBlocked(t *testing.T) {
-	t.Helper()
-	if IsPostgresTest() == nil {
-		return
-	}
-	assert.Eventually(t, func() bool {
-		waiting := false
-		assert.NoError(t, withTxn(func(ctx context.Context) error {
-			_, rows, err := db.QuerySQL(ctx, "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'", nil)
-			waiting = len(rows) > 0
-			return err
-		}))
-		return waiting
-	}, 5*time.Second, 20*time.Millisecond, "the other transaction has to wait")
-}
-
 // Two merges into the same studio at the same time must both keep their details.
 func TestStudioMergeAtTheSameTime(t *testing.T) {
 	var dest, first, second *models.Studio
@@ -194,7 +175,7 @@ func TestStudioMergeAtTheSameTime(t *testing.T) {
 				return studio.Merge(ctx, []int{second.ID}, dest.ID, db.Studio())
 			})
 		}()
-		waitUntilBlocked(t)
+		waitUntilBlocked(ctx, t)
 		return nil
 	}))
 	require.NoError(t, <-done)
@@ -246,7 +227,7 @@ func TestStudioMergeNoLoopAtTheSameTime(t *testing.T) {
 		go func() {
 			done <- withTxn(func(ctx context.Context) error { return studio.Merge(ctx, []int{y}, a, db.Studio()) })
 		}()
-		waitUntilBlocked(t)
+		waitUntilBlocked(ctx, t)
 		return nil
 	}))
 	require.NoError(t, <-done)
@@ -298,10 +279,41 @@ func TestStudioMergeNoLoopWithEdit(t *testing.T) {
 				return err
 			})
 		}()
-		waitUntilBlocked(t)
+		waitUntilBlocked(ctx, t)
 		return nil
 	}))
 	require.ErrorIs(t, <-done, studio.ErrStudioOwnAncestor, "b is under p, which is under a")
+}
+
+// A bulk edit in another order must not stop a merge.
+func TestStudioMergeWithBulkEdit(t *testing.T) {
+	var dest, src *models.Studio
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		dest = createMergeStudio(ctx, t, "bulk", nil)
+		src = createMergeStudio(ctx, t, "bulk source", nil)
+		return nil
+	}))
+	defer destroyStudios(t, dest)
+
+	done := make(chan error)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		// what the bulk edit does first, with the higher ID first
+		if err := db.Studio().LockForMerge(ctx, []int{dest.ID, src.ID}); err != nil {
+			return err
+		}
+		go func() {
+			done <- withTxn(func(ctx context.Context) error { return studio.Merge(ctx, []int{src.ID}, dest.ID, db.Studio()) })
+		}()
+		waitUntilBlocked(ctx, t)
+		for _, id := range []int{dest.ID, src.ID} {
+			edit := models.StudioPartial{ID: id, Favorite: models.NewOptionalBool(true)}
+			if _, err := db.Studio().UpdatePartial(ctx, edit); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+	require.NoError(t, <-done)
 }
 
 // The first rating or favorite of a studio must not stop a merge into it.
@@ -342,7 +354,7 @@ func TestStudioMergeWithFirstFavorite(t *testing.T) {
 		go func() {
 			done <- edit(dest.ID, func(s *models.StudioPartial) { s.Favorite = models.NewOptionalBool(true) })
 		}()
-		waitUntilBlocked(t)
+		waitUntilBlocked(ctx, t)
 		return studio.Merge(ctx, []int{src.ID}, dest.ID, db.Studio())
 	}))
 	require.NoError(t, <-done)

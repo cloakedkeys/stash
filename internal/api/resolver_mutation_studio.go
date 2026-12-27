@@ -379,6 +379,11 @@ func (r *mutationResolver) BulkStudioUpdate(ctx context.Context, input BulkStudi
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Studio
 
+		// in the same order as a merge
+		if err := qb.LockForMerge(ctx, ids); err != nil {
+			return err
+		}
+
 		for _, id := range ids {
 			local := partial
 			local.ID = id
