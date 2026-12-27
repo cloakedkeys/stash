@@ -11,10 +11,17 @@ import { Button } from "react-bootstrap";
 import { FormattedMessage, IntlShape, useIntl } from "react-intl";
 import { useToast } from "src/hooks/Toast";
 import { IHasID } from "src/utils/data";
+import { makeIDQuery } from "./idQuery";
 
-/** The items are loaded, so that every action has them. */
+/**
+ * Up to this many, the items are loaded, so that every action has them. With
+ * more, only their ids are.
+ */
 export const MAX_LOADED_RESULTS = 1000;
 const REQUEST_SIZE = 250;
+
+// actions take a while from here on
+const MANY_RESULTS = 100000;
 
 type Variables = Record<string, unknown> & {
   filter?: Record<string, unknown>;
@@ -59,9 +66,8 @@ export async function loadAllResults<E extends IHasID>(
 export interface ISelectAllResults {
   /** how many items the list finds */
   total: number;
-  /** whether there are more than on this page, but not too many */
+  /** whether there are more than on this page */
   canSelect: boolean;
-  tooMany: boolean;
   loading: boolean;
   isPageSelected: boolean;
   /** whether all results were selected, and none of them was unticked */
@@ -69,6 +75,12 @@ export interface ISelectAllResults {
   /** whether the list finds a different number of items since then */
   hasChanged: boolean;
   select: () => void;
+  /** whether the selected items only have an id, and some of them a name */
+  idsOnly: boolean;
+  /** why an action that needs loaded items can't be used, if it can't */
+  blockedReason?: string;
+  /** whether such an action can't be used. Also tells the user. */
+  blocks: () => boolean;
 }
 
 export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
@@ -96,6 +108,7 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
     key: string;
     total: number;
     count: number;
+    idsOnly: boolean;
   }>();
 
   const key = resultsKey(result.variables);
@@ -107,8 +120,7 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
   currentSelection.current = selectedIds;
   const generation = useRef(0);
 
-  const canSelect =
-    totalCount > items.length && totalCount <= MAX_LOADED_RESULTS;
+  const canSelect = totalCount > items.length;
 
   const select = useCallback(async () => {
     if (loading) return;
@@ -117,9 +129,11 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
     const started = { selection: selectedIds, generation: generation.current };
     setLoading(true);
     try {
-      const loaded = await loadAllResults(async (page, perPage) => {
+      const idsOnly = totalCount > MAX_LOADED_RESULTS;
+      const query = idsOnly ? makeIDQuery(observable.query) : observable.query;
+      const loadPage = async (page: number, perPage: number) => {
         const { data } = await client.query({
-          query: observable.query,
+          query,
           variables: {
             ...variables,
             filter: { ...variables?.filter, page, per_page: perPage },
@@ -128,7 +142,17 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
           fetchPolicy: "no-cache",
         });
         return getItems({ data } as T);
-      }, totalCount);
+      };
+      let loaded: E[];
+      if (idsOnly) {
+        // all at once, and also only if none was added or removed meanwhile
+        loaded = await loadPage(1, -1);
+        if (new Set(loaded.map((i) => i.id)).size !== totalCount) {
+          throw new ResultsChangedError();
+        }
+      } else {
+        loaded = await loadAllResults(loadPage, totalCount);
+      }
 
       // not if the filter or the selection was changed in the meantime
       if (
@@ -144,6 +168,7 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
         key: currentKey.current,
         total: totalCount,
         count: loaded.length,
+        idsOnly,
       });
     } catch (e) {
       if (e instanceof ResultsChangedError) {
@@ -199,10 +224,16 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
 
   const allResults: ISelectAllResults = useMemo(() => {
     const isAllSelected = !!selected && selectedIds.size === selected.count;
+    const idsOnly = !!selected?.idsOnly && selectedIds.size > 0;
+    const blockedReason = idsOnly
+      ? intl.formatMessage(
+          { id: "list.needs_fewer_items" },
+          { max: MAX_LOADED_RESULTS }
+        )
+      : undefined;
     return {
       total: totalCount,
       canSelect,
-      tooMany: totalCount > MAX_LOADED_RESULTS,
       loading,
       isPageSelected:
         items.length > 0 && items.every((i) => selectedIds.has(i.id)),
@@ -211,8 +242,26 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
       hasChanged:
         !!selected && selectedIds.size > 0 && selected.total !== totalCount,
       select,
+      idsOnly,
+      blockedReason,
+      blocks: () => {
+        if (blockedReason) {
+          Toast.toast({ content: blockedReason, variant: "warning" });
+        }
+        return idsOnly;
+      },
     };
-  }, [selected, selectedIds, totalCount, canSelect, loading, items, select]);
+  }, [
+    selected,
+    selectedIds,
+    totalCount,
+    canSelect,
+    loading,
+    items,
+    select,
+    intl,
+    Toast,
+  ]);
 
   return { allResults, forget };
 }
@@ -237,7 +286,7 @@ export const SelectAllResultsBanner: React.FC<{
   allResults: ISelectAllResults;
   onSelectNone: () => void;
 }> = ({ allResults, onSelectNone }) => {
-  const { total, canSelect, tooMany, loading, isPageSelected } = allResults;
+  const { total, canSelect, loading, isPageSelected } = allResults;
   const { isAllSelected, hasChanged, select } = allResults;
 
   function link(id: string, onClick: () => void) {
@@ -262,23 +311,22 @@ export const SelectAllResultsBanner: React.FC<{
         />{" "}
         {hasChanged && canSelect && <>{link("list.select_again", select)} </>}
         {link("actions.select_none", onSelectNone)}
+        {total > MANY_RESULTS && (
+          <>
+            {" "}
+            <FormattedMessage id="list.many_results" />
+          </>
+        )}
       </div>
     );
   }
 
-  if (!isPageSelected || !(canSelect || tooMany)) return null;
+  if (!isPageSelected || !canSelect) return null;
 
   return (
     <div className="select-all-results">
       <FormattedMessage id="list.page_selected" />{" "}
-      {canSelect ? (
-        link("actions.select_all_results", select)
-      ) : (
-        <FormattedMessage
-          id="list.too_many_results"
-          values={{ count: total, max: MAX_LOADED_RESULTS }}
-        />
-      )}
+      {link("actions.select_all_results", select)}
     </div>
   );
 };

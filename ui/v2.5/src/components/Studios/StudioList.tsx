@@ -348,6 +348,7 @@ export const FilteredStudioList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditStudiosDialog
           selected={selectedItems}
@@ -441,6 +442,7 @@ export const FilteredStudioList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="studio-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

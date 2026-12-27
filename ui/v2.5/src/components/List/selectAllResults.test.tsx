@@ -77,7 +77,8 @@ describe("the line under the toolbar", () => {
           allResults={{
             total: 300,
             canSelect: true,
-            tooMany: false,
+            idsOnly: false,
+            blocks: () => false,
             loading: false,
             isPageSelected: false,
             isAllSelected: false,
@@ -97,17 +98,9 @@ describe("the line under the toolbar", () => {
     );
   });
 
-  it("says when there are too many", () => {
-    expect(
-      show({
-        isPageSelected: true,
-        canSelect: false,
-        tooMany: true,
-        total: 12345,
-      })
-    ).toContain(
-      "There are 12,345 results. Up to 1,000 can be selected at once."
-    );
+  it("says that actions on very many take a while", () => {
+    expect(show({ isAllSelected: true, total: 100000 })).not.toContain("while");
+    expect(show({ isAllSelected: true, total: 100001 })).toContain("a while");
   });
 
   it("shows that all are selected, or that the results changed", () => {

@@ -329,6 +329,7 @@ export const FilteredTagList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditTagsDialog selected={selectedItems} onClose={onCloseEditDelete} />
       );
@@ -358,6 +359,7 @@ export const FilteredTagList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <TagMergeModal
           tags={selectedItems}
@@ -404,6 +406,7 @@ export const FilteredTagList = PatchComponent(
         text: `${intl.formatMessage({ id: "actions.merge" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: () => onMerge(),
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {
@@ -430,6 +433,7 @@ export const FilteredTagList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="tag-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 
