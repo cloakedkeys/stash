@@ -215,6 +215,7 @@
     },
     "temp_disable": "Disable temporarily…",
     "temp_enable": "Enable temporarily…",
+    "undo": "Undo",
     "unlock_field": "Unlock {field}",
     "unpin_scraper": "Unpin scraper",
     "unset": "Unset",
@@ -696,6 +697,10 @@
           "description": "Skip shorter performer names inside longer matches, such as Jane inside Jane Doe.",
           "heading": "Only match the longest performer names"
         },
+        "set_date": {
+          "description": "Set the date of files with a date in their name, if they have none yet. Only dates starting with the full year are used, such as 2020-01-05, 2020.01.05 or 20200105.",
+          "heading": "Dates"
+        },
         "use_performer_aliases": {
           "description": "Also look for the aliases of performers. Names inside longer matches are always skipped then. If several performers have the same alias, all of them are added.",
           "heading": "Use performer aliases"
@@ -946,6 +951,10 @@
           "heading": "Disable dropdown create"
         },
         "heading": "Editing",
+        "favorite_tags_first": {
+          "description": "List favourite tags at the top when choosing tags.",
+          "heading": "Favourite tags first"
+        },
         "max_options_shown": {
           "label": "Maximum number of items to show in select dropdowns"
         },
@@ -1481,6 +1490,7 @@
     "lazy_component_error_help": "If you recently upgraded Stash, please reload the page or clear your browser cache.",
     "plugin_patch": "These plugins have an error and were skipped: {plugins}. The browser's console has the details.",
     "loading_type": "Error loading {type}",
+    "plugin": "Plugin {plugin}: {message}{count, plural, one {} other { (# errors)}}",
     "something_went_wrong": "Something went wrong."
   },
   "eta": "ETA",
@@ -2140,6 +2150,7 @@
     "started_auto_tagging": "Started auto tagging",
     "started_generating": "Started generating",
     "started_importing": "Started importing",
+    "undone": "Undone",
     "updated_entity": "Updated {entity}",
     "video_clip_picture": "Video clips can't be used as a picture"
   },

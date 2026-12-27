@@ -9,6 +9,7 @@ type Performer struct {
 	ID             int              `json:"id"`
 	Name           string           `json:"name"`
 	Disambiguation string           `json:"disambiguation"`
+	SortName       string           `json:"sort_name"`
 	Gender         *GenderEnum      `json:"gender"`
 	Birthdate      *Date            `json:"birthdate"`
 	Ethnicity      string           `json:"ethnicity"`
@@ -66,6 +67,7 @@ func NewPerformer() Performer {
 type PerformerPartial struct {
 	Name           OptionalString
 	Disambiguation OptionalString
+	SortName       OptionalString
 	Gender         OptionalString
 	URLs           *UpdateStrings
 	Birthdate      OptionalDate

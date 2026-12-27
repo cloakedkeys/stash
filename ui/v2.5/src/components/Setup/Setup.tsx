@@ -39,6 +39,7 @@ interface ISetupContextState {
   windows: boolean;
   macApp: boolean;
   homeDirPath: string;
+  stashDirName: string;
   pwd: string;
   workingDir: string;
 }
@@ -90,8 +91,12 @@ const SetupContext: React.FC<{
   // so in this situation disallow setting up in the working directory.
   const macApp = status?.os === "darwin" && workingDir === "/";
 
-  const homeDirPath = pathJoin(status?.homeDir ?? homeDir, ".stash");
-
+  const homeDirPath =
+    status?.defaultConfigDir ?? pathJoin(status?.homeDir ?? homeDir, ".stash");
+  // how it's explained to the user
+  const stashDirName = homeDirPath.endsWith(".stash")
+    ? pathJoin(homeDir, ".stash")
+    : pathJoin("$XDG_CONFIG_HOME", "stash");
   const state: ISetupContextState = {
     systemStatus,
     configuration,
@@ -101,6 +106,7 @@ const SetupContext: React.FC<{
     pathDir,
     homeDir,
     homeDirPath,
+    stashDirName,
     pwd,
     workingDir,
     setupState,
@@ -163,10 +169,10 @@ const WelcomeSpecificConfig: React.FC<IWizardStep> = ({ next }) => {
 };
 
 const DefaultWelcomeStep: React.FC<IWizardStep> = ({ next }) => {
-  const { pathJoin, homeDir, macApp, homeDirPath, pwd, workingDir } =
+  const { pathJoin, stashDirName, macApp, homeDirPath, pwd, workingDir } =
     useSetupContext();
 
-  const fallbackStashDir = pathJoin(homeDir, ".stash");
+  const fallbackStashDir = stashDirName;
   const fallbackConfigPath = pathJoin(fallbackStashDir, "config.yml");
 
   function onConfigLocationChosen(inWorkingDir: boolean) {
