@@ -48,6 +48,9 @@ func (t *GeneratePreviewTask) Start(ctx context.Context) {
 
 		t.generator.SampleAspectRatio = videoFile.SampleAspectRatio()
 		t.generator.Range = ffmpeg.StreamRange{Start: t.Scene.StartTime, End: t.Scene.EndTime}
+		if t.Scene.Files.PrimaryLoaded() {
+			t.generator.FlatVR = flatVRFilter(t.Scene.Files.Primary())
+		}
 
 		if err := t.generateVideo(videoChecksum, videoFile.Path, videoFile.Width, videoFile.Height, videoFile.VideoStreamDuration, videoFile.FrameRate); err != nil {
 			logger.Errorf("error generating preview: %v", err)

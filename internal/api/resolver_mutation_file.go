@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -12,8 +13,11 @@ import (
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/plugin/hook"
 	"github.com/stashapp/stash/pkg/session"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/sliceutil/stringslice"
+	"github.com/stashapp/stash/pkg/utils"
 )
 
 func (r *mutationResolver) MoveFiles(ctx context.Context, input MoveFilesInput) (bool, error) {
@@ -147,7 +151,29 @@ func (r *mutationResolver) validateFileExtensionList(exts []string, oldBasename,
 	return nil
 }
 
-func (r *mutationResolver) DeleteFiles(ctx context.Context, ids []string) (ret bool, err error) {
+// releasePrimaryFile makes sure that only scenes have the file as their primary
+// file, and prepares them for its deletion.
+func (r *mutationResolver) releasePrimaryFile(ctx context.Context, f models.File) ([]*models.Scene, error) {
+	id := f.Base().ID
+	for _, count := range []func(context.Context, models.FileID) (int, error){
+		r.repository.Image.CountByFileID,
+		r.repository.Gallery.CountByFileID,
+		r.repository.Audio.CountByFileID,
+		r.repository.Story.CountByFileID,
+	} {
+		n, err := count(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			return nil, errors.New("only the primary file of scenes can be deleted")
+		}
+	}
+
+	return r.sceneService.ReleasePrimaryFile(ctx, id)
+}
+
+func (r *mutationResolver) DeleteFiles(ctx context.Context, ids []string, allowPrimary *bool) (ret bool, err error) {
 	fileIDs, err := stringslice.StringSliceToIntSlice(ids)
 	if err != nil {
 		return false, fmt.Errorf("converting ids: %w", err)
@@ -161,7 +187,11 @@ func (r *mutationResolver) DeleteFiles(ctx context.Context, ids []string) (ret b
 		FolderDestroyer: r.repository.Folder,
 	}
 
+	// scenes whose primary file was deleted
+	var scenes []*models.Scene
+
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		scenes = nil
 		qb := r.repository.File
 
 		for _, fileIDInt := range fileIDs {
@@ -171,16 +201,32 @@ func (r *mutationResolver) DeleteFiles(ctx context.Context, ids []string) (ret b
 				return err
 			}
 
+			if len(f) == 0 {
+				return fmt.Errorf("file with id %d not found", fileID)
+			}
+
 			path := f[0].Base().Path
 
-			// ensure not a primary file
 			isPrimary, err := qb.IsPrimary(ctx, fileID)
 			if err != nil {
 				return fmt.Errorf("checking if file %s is primary: %w", path, err)
 			}
 
 			if isPrimary {
-				return fmt.Errorf("cannot delete primary file %s", path)
+				if !utils.IsTrue(allowPrimary) {
+					return fmt.Errorf("cannot delete primary file %s", path)
+				}
+
+				released, err := r.releasePrimaryFile(ctx, f[0])
+				if err != nil {
+					return fmt.Errorf("cannot delete primary file %s: %w", path, err)
+				}
+
+				for _, s := range released {
+					// a file that's being played can't be deleted on Windows
+					manager.KillRunningStreams(s, manager.GetInstance().Config.GetVideoFileNamingAlgorithm())
+				}
+				scenes = append(scenes, released...)
 			}
 
 			// destroy files in zip file
@@ -210,6 +256,10 @@ func (r *mutationResolver) DeleteFiles(ctx context.Context, ids []string) (ret b
 
 	// perform the post-commit actions
 	fileDeleter.Commit()
+
+	for _, id := range sliceutil.Unique(sliceutil.Map(scenes, func(s *models.Scene) int { return s.ID })) {
+		r.hookExecutor.ExecutePostHooks(ctx, id, hook.SceneUpdatePost, models.SceneUpdateInput{ID: strconv.Itoa(id)}, nil)
+	}
 
 	return true, nil
 }

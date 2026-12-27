@@ -71,6 +71,8 @@ import {
 } from "../List/FilteredListToolbar";
 import { FilterTags } from "../List/FilterTags";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
+import { selectAllResultsOperation } from "../List/selectAllResults";
+import { StashBoxChangesDialog } from "../Tagger/scenes/StashBoxChangesDialog";
 
 function renderMetadataByline(result: GQL.FindScenesQueryResult) {
   const duration = result?.data?.findScenes?.duration;
@@ -240,6 +242,7 @@ const SceneList: React.FC<{
           selectedIds={selectedIds}
           onSelectChange={onSelectChange}
           fromGroupId={fromGroupId}
+          showLastPlayed={filter.sortBy === "last_played_at"}
           onMove={canModify ? onMove : undefined}
         />
       );
@@ -401,6 +404,7 @@ interface IFilteredScenes {
   extraOperations?: IItemListOperation<GQL.FindScenesQueryResult>[];
   filterHook?: (filter: ListFilterModel) => ListFilterModel;
   defaultSort?: string;
+  defaultSortDir?: GQL.SortDirectionEnum;
   view?: View;
   alterQuery?: boolean;
   fromGroupId?: string;
@@ -420,6 +424,7 @@ export const FilteredSceneList = PatchComponent(
     const {
       filterHook,
       defaultSort,
+      defaultSortDir,
       view,
       alterQuery,
       fromGroupId,
@@ -442,6 +447,7 @@ export const FilteredSceneList = PatchComponent(
         filterStateProps: {
           filterMode: GQL.FilterMode.Scenes,
           defaultSort,
+          defaultSortDir,
           view,
           useURL: alterQuery,
         },
@@ -517,22 +523,24 @@ export const FilteredSceneList = PatchComponent(
     });
 
     const onEdit = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditScenesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     const onDelete = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteScenesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     useListOperationShortcuts({ hasSelection, onEdit, onDelete });
 
@@ -553,6 +561,8 @@ export const FilteredSceneList = PatchComponent(
     );
 
     const playRandom = usePlayRandom(effectiveFilter, totalCount);
+    const { configuration } = useConfigurationContext();
+    const hasStashBox = !!configuration?.general?.stashBoxes.length;
     const playSelected = usePlaySelected(selectedIds);
     const playFirst = usePlayFirst();
 
@@ -571,7 +581,15 @@ export const FilteredSceneList = PatchComponent(
       }
 
       // if there are selected items, play those
-      if (hasSelection) {
+      // so many ids don't fit into an address, but the filter does
+      // (all of them, as they are still)
+      const playFilter =
+        listSelect.allResults?.idsOnly &&
+        listSelect.allResults.isAllSelected &&
+        !listSelect.allResults.hasChanged;
+      if (hasSelection && !playFilter) {
+        // nor do some of them, nor what changed meanwhile
+        if (listSelect.allResults?.blocks()) return;
         playSelected();
         return;
       }
@@ -596,6 +614,7 @@ export const FilteredSceneList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       const selected =
         selectedItems.map((s) => {
           return {
@@ -651,6 +670,7 @@ export const FilteredSceneList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -692,9 +712,22 @@ export const FilteredSceneList = PatchComponent(
         isDisplayed: () => hasSelection,
       },
       {
+        text: `${intl.formatMessage({ id: "component_tagger.changes.check_bulk" })}…`,
+        requiredRole: GQL.RoleEnum.Modify,
+        onClick: () =>
+          showModal(
+            <StashBoxChangesDialog
+              titles={new Map(selectedItems.map((s) => [s.id, objectTitle(s)]))}
+              onClose={() => closeModal()}
+            />
+          ),
+        isDisplayed: () => hasSelection && hasStashBox,
+      },
+      {
         text: `${intl.formatMessage({ id: "actions.merge_metadata" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: () => onMerge(),
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {
@@ -722,6 +755,8 @@ export const FilteredSceneList = PatchComponent(
         onDelete={onDelete}
         onPlay={onPlay}
         operationsMenuClassName="scene-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
+        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 
