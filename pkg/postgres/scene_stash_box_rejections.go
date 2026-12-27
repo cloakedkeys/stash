@@ -84,6 +84,10 @@ func (qb *SceneStore) GetManyStashBoxRejections(ctx context.Context, ids []int) 
 // MergeStashBoxRejections gives the destination the rejected stash-box matches
 // of the sources, except for its own stash IDs.
 func (qb *SceneStore) MergeStashBoxRejections(ctx context.Context, destinationID int, sourceIDs []int) error {
+	// a mark added to a source meanwhile would be deleted with it
+	if err := lockRows(ctx, sceneTable, sourceIDs); err != nil {
+		return err
+	}
 	for _, id := range sourceIDs {
 		if _, err := dbWrapper.Exec(ctx, `INSERT INTO scene_stash_box_rejections (scene_id, endpoint, stash_id, reported_fingerprints, created_at)
 SELECT ?, endpoint, stash_id, reported_fingerprints, created_at FROM scene_stash_box_rejections WHERE scene_id = ?
