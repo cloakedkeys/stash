@@ -161,6 +161,11 @@ export const SceneListTable: React.FC<ISceneListTableProps> = (
     />
   );
 
+  const LastPlayedCell = (scene: GQL.SlimSceneDataFragment) =>
+    scene.last_played_at
+      ? TextUtils.formatDateTime(intl, scene.last_played_at)
+      : null;
+
   const PlayDurationCell = (scene: GQL.SlimSceneDataFragment) => (
     <>{TextUtils.secondsToTimestamp(scene.play_duration ?? 0)}</>
   );
@@ -337,6 +342,11 @@ export const SceneListTable: React.FC<ISceneListTableProps> = (
       value: "play_count",
       label: intl.formatMessage({ id: "play_count" }),
       render: PlayCountCell,
+    },
+    {
+      value: "last_played_at",
+      label: intl.formatMessage({ id: "last_played_at" }),
+      render: LastPlayedCell,
     },
     {
       value: "play_duration",

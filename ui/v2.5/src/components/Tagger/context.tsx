@@ -11,7 +11,6 @@ import {
   queryScrapeSceneQueryFragment,
   stashBoxSceneBatchQuery,
   useListSceneScrapers,
-  usePerformerCreate,
   usePerformerUpdate,
   useSceneUpdate,
   useStudioCreate,
@@ -21,6 +20,7 @@ import {
 } from "src/core/StashService";
 import { useToast } from "src/hooks/Toast";
 import { useConfigurationContext } from "src/hooks/Config";
+import { useCreatePerformer } from "src/hooks/useDefaultGender";
 import { useIsAdmin } from "src/hooks/CurrentUser";
 import { ITaggerSource, SCRAPER_PREFIX, STASH_BOX_PREFIX } from "./constants";
 import { errorToString } from "src/utils";
@@ -140,7 +140,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
   const Toast = useToast();
   const intl = useIntl();
   const [createTag] = useTagCreate();
-  const [createPerformer] = usePerformerCreate();
+  const createPerformer = useCreatePerformer();
   const [updatePerformer] = usePerformerUpdate();
   const [createStudio] = useStudioCreate();
   const [updateStudio] = useStudioUpdate();
@@ -594,11 +594,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
     toCreate: GQL.PerformerCreateInput
   ) {
     try {
-      const result = await createPerformer({
-        variables: {
-          input: toCreate,
-        },
-      });
+      const result = await createPerformer(toCreate);
 
       const performerID = result.data?.performerCreate?.id;
       if (performerID === undefined) return undefined;
