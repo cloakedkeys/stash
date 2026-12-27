@@ -363,7 +363,7 @@
     },
     "general": {
       "flat_vr_previews": {
-        "description": "Generate previews, markers and covers of VR videos as a normal picture of what's in front, for files with VR details. Existing ones have to be generated again. Needs FFmpeg 4.3 or later with the v360 filter.",
+        "description": "Generate previews, markers and covers of VR videos as a normal picture of what's in front, for files with VR details. If the wrong part is shown, set the projection and stereo mode of the file. Existing ones have to be generated again. Needs FFmpeg 4.3 or later with the v360 filter.",
         "heading": "Flat previews of VR videos"
       },
       "auth": {
