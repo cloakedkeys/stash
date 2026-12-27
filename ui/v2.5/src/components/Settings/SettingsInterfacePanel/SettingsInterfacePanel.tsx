@@ -46,6 +46,7 @@ import { defaultMaxOptionsShown, defaultPreviewVolume } from "src/core/config";
 import { useFindSavedFilters } from "src/core/StashService";
 import { PatchComponent } from "src/patch";
 import { Icon } from "src/components/Shared/Icon";
+import { allLanguages, captionsOff } from "src/utils/caption";
 import { faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
 
 const allMenuItems = [
@@ -689,6 +690,31 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
             checked={ui.showAbLoopControls ?? undefined}
             onChange={(v) => saveUI({ showAbLoopControls: v })}
           />
+          <SelectSetting
+            id="caption-language"
+            headingID="config.ui.scene_player.options.caption_language.heading"
+            subHeadingID="config.ui.scene_player.options.caption_language.description"
+            value={ui.captionLanguage ?? ""}
+            onChange={(v) => saveUI({ captionLanguage: v })}
+          >
+            <option value="">
+              {intl.formatMessage({
+                id: "config.ui.scene_player.options.caption_language.browser",
+              })}
+            </option>
+            <option value={captionsOff}>
+              {intl.formatMessage({
+                id: "config.ui.scene_player.options.caption_language.off",
+              })}
+            </option>
+            {[...allLanguages()]
+              .filter(([code]) => code !== "00")
+              .map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+          </SelectSetting>
           <SelectSetting
             id="default-stream-type"
             headingID="config.ui.scene_player.options.default_stream_type.heading"

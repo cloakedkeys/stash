@@ -4,7 +4,9 @@ import { CaptionCriterion } from "src/models/list-filter/criteria/captions";
 import {
   allLanguages,
   canonicalLanguageCode,
+  captionsOff,
   currentLanguageName,
+  getDefaultCaptionLanguage,
   languageMap,
   languageName,
   languageSearchText,
@@ -172,5 +174,22 @@ describe("all languages", () => {
     const linked = new CaptionCriterion();
     linked.fromDecodedParams({ value: "cs" });
     expect(linked.value).toBe("Čeština");
+  });
+});
+
+describe("getDefaultCaptionLanguage", () => {
+  it("is the browser's language unless one is chosen", () => {
+    expect(getDefaultCaptionLanguage(undefined, "en-GB")).toBe("en");
+    expect(getDefaultCaptionLanguage("", "de")).toBe("de");
+    expect(getDefaultCaptionLanguage("", "pt_BR")).toBe("pt");
+  });
+
+  it("is the language from the settings", () => {
+    expect(getDefaultCaptionLanguage("cs", "en-GB")).toBe("cs");
+    expect(getDefaultCaptionLanguage("jpn", "en-GB")).toBe("ja");
+  });
+
+  it("is nothing if captions are off", () => {
+    expect(getDefaultCaptionLanguage(captionsOff, "en-GB")).toBeUndefined();
   });
 });

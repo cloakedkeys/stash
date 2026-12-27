@@ -44,7 +44,12 @@ import {
   InteractiveContext,
 } from "src/hooks/Interactive/context";
 import { SceneInteractiveStatus } from "src/hooks/Interactive/status";
-import { canonicalLanguageCode, languageName } from "src/utils/caption";
+import {
+  canonicalLanguageCode,
+  getDefaultCaptionLanguage,
+  hasSavedCaptionStyle,
+  languageName,
+} from "src/utils/caption";
 import { isPartScene, scenePlaybackDuration } from "src/utils/scenePlayback";
 import { VIDEO_PLAYER_ID } from "./util";
 import { objectTitle } from "src/core/files";
@@ -356,6 +361,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
     const interactiveReady = useRef(false);
     const minimumPlayPercent = uiConfig?.minimumPlayPercent ?? 0;
     const trackActivity = uiConfig?.trackActivity ?? true;
+    const captionLanguage = uiConfig?.captionLanguage;
     const vrTag = uiConfig?.vrTag ?? undefined;
 
     useEffect(() => {
@@ -444,6 +450,8 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
             backward: 10,
           },
         },
+        // remember the style the user chose for captions, in this browser
+        persistTextTrackSettings: true,
         html5: {
           preloadTextTracks: false,
           dash: {
@@ -611,10 +619,12 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
 
       /* biome-ignore lint/suspicious/noExplicitAny: intentional */
       const settings = (vjs as any).textTrackSettings;
-      settings.setValues({
-        backgroundColor: "#000",
-        backgroundOpacity: "0.5",
-      });
+      if (!hasSavedCaptionStyle()) {
+        settings.setValues({
+          backgroundColor: "#000",
+          backgroundOpacity: "0.5",
+        });
+      }
       settings.updateDisplay();
 
       vjs.focus();
@@ -962,30 +972,19 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       // Wait for the embedded lookup (including failure) before selecting among
       // all captions, so an early default cannot replace a saved language.
       const sourceSelector = player.sourceSelector();
-      function getDefaultLanguageCode() {
-        let languageCode = window.navigator.language;
-
-        if (languageCode.indexOf("-") !== -1) {
-          languageCode = languageCode.split("-")[0];
-        }
-
-        if (languageCode.indexOf("_") !== -1) {
-          languageCode = languageCode.split("_")[0];
-        }
-
-        return languageCode;
-      }
+      const defaultLanguage = getDefaultCaptionLanguage(
+        captionLanguage,
+        window.navigator.language
+      );
+      const isDefaultLanguage = (code: string) =>
+        !!defaultLanguage && canonicalLanguageCode(code) === defaultLanguage;
+      let hasDefault = false;
 
       if (scene.paths.caption && scene.captions && scene.captions.length > 0) {
-        const languageCode = getDefaultLanguageCode();
-        let hasDefault = false;
-
         for (const caption of scene.captions) {
           const lang = caption.language_code;
           const label = languageName(lang) + " (" + caption.caption_type + ")";
-          const setAsDefault =
-            !hasDefault &&
-            canonicalLanguageCode(languageCode) === canonicalLanguageCode(lang);
+          const setAsDefault = !hasDefault && isDefaultLanguage(lang);
           if (setAsDefault) {
             hasDefault = true;
           }
@@ -1028,6 +1027,13 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         const lang = track.language_code || "und";
         const language = languageName(lang);
         const title = track.title ? " - " + track.title : "";
+        // these have to be extracted first, so the browser's language isn't
+        // enough to turn one on
+        const setAsDefault =
+          !hasDefault && !!captionLanguage && isDefaultLanguage(lang);
+        if (setAsDefault) {
+          hasDefault = true;
+        }
         sourceSelector.addTextTrack(
           {
             src: captionURL.toString(),
@@ -1041,13 +1047,20 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
               ", #" +
               track.stream_index +
               ")",
-            default: false,
+            default: setAsDefault,
           },
           false
         );
       }
       sourceSelector.selectTextTrack();
-    }, [getPlayer, scene, embeddedCaptions, embeddedCaptionsError, isPart]);
+    }, [
+      getPlayer,
+      scene,
+      embeddedCaptions,
+      embeddedCaptionsError,
+      isPart,
+      captionLanguage,
+    ]);
 
     useEffect(() => {
       return () => {

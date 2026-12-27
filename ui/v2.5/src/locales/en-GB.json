@@ -1024,6 +1024,12 @@
             "description": "When deleting a scene from the scene player, play the next scene in the queue instead of returning to the previous page.",
             "heading": "Play next scene after deleting"
           },
+          "caption_language": {
+            "browser": "Language of the browser",
+            "description": "The captions to turn on when a scene opens, if it has any in this language.",
+            "heading": "Caption language",
+            "off": "Off"
+          },
           "show_ab_loop_controls": "Show AB loop controls",
           "show_scrubber": "Show scrubber",
           "show_range_markers": "Show range markers",
