@@ -937,6 +937,13 @@ div.dropdown-menu {
   width: 100%;
   z-index: 1051;
 
+  .toast-undo {
+    color: $text-color;
+    padding-bottom: 0;
+    padding-top: 0;
+    text-decoration: underline;
+  }
+
   @include media-breakpoint-up(sm) {
     &.hidden {
       right: -350px;

@@ -103,6 +103,8 @@ type sceneUserDataRow struct {
 	Rating       null.Int `db:"rating"`
 	ResumeTime   float64  `db:"resume_time"`
 	PlayDuration float64  `db:"play_duration"`
+	// Reserved by DF-6; scanned only until watch-later support is delivered.
+	WatchLaterAt NullTimestamp `db:"watch_later_at" goqu:"skipinsert,skipupdate"`
 }
 
 func (r sceneUserDataRow) apply(s *models.Scene) {
@@ -1409,6 +1411,18 @@ func (qb *SceneStore) setSceneSort(ctx context.Context, query *queryBuilder, fin
 		return err
 	}
 
+	query.sort += qb.sceneSortKey(ctx, query, sort, findFilter.GetDirection())
+
+	// Whatever the sorting, always use title/id as a final sort
+	query.sort += ", COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE \"natural_ci\" ASC"
+	query.addGroupBy("scenes.title", "scenes.id")
+
+	return nil
+}
+
+// sceneSortKey returns the ORDER BY clause of one scene sort, and adds what it
+// needs to the query. The sort must be one of sceneSortOptions.
+func (qb *SceneStore) sceneSortKey(ctx context.Context, query *queryBuilder, sort, direction string) string {
 	addFileTable := func() {
 		query.addJoins(
 			join{
@@ -1445,30 +1459,29 @@ func (qb *SceneStore) setSceneSort(ctx context.Context, query *queryBuilder, fin
 		)
 	}
 
-	direction := findFilter.GetDirection()
 	switch sort {
 	case "movie_scene_number":
 		query.joinSort(groupsScenesTable, "", "scenes.id = groups_scenes.scene_id")
 		add, group := getSort("scene_index", direction, groupsScenesTable)
-		query.sort += add
 		query.addGroupBy(group...)
+		return add
 	case "group_scene_number":
 		query.joinSort(groupsScenesTable, "scene_group", "scenes.id = scene_group.scene_id")
 		add, group := getSort("scene_index", direction, "scene_group")
-		query.sort += add
 		query.addGroupBy(group...)
+		return add
 	case "tag_count":
-		query.sort += getCountSort(sceneTable, scenesTagsTable, sceneIDColumn, direction)
+		return getCountSort(sceneTable, scenesTagsTable, sceneIDColumn, direction)
 	case "performer_count":
-		query.sort += getCountSort(sceneTable, performersScenesTable, sceneIDColumn, direction)
+		return getCountSort(sceneTable, performersScenesTable, sceneIDColumn, direction)
 	case "file_count":
-		query.sort += getCountSort(sceneTable, scenesFilesTable, sceneIDColumn, direction)
+		return getCountSort(sceneTable, scenesFilesTable, sceneIDColumn, direction)
 	case "path":
 		// special handling for path
 		addFileTable()
 		addFolderTable()
-		query.sort += fmt.Sprintf(" ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE \"natural_ci\" %s", direction)
 		query.addGroupBy("folders.path", "files.basename")
+		return fmt.Sprintf(" ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE \"natural_ci\" %s", direction)
 	case "perceptual_similarity":
 		// special handling for phash
 		addFileTable()
@@ -1481,55 +1494,55 @@ func (qb *SceneStore) setSceneSort(ctx context.Context, query *queryBuilder, fin
 			},
 		)
 
-		query.sort += " ORDER BY " + phashColumn("fingerprints_phash") + " " + direction + ", files.size DESC"
 		query.addGroupBy("fingerprints_phash.type", "fingerprints_phash.fingerprint", "files.size")
+		return " ORDER BY " + phashColumn("fingerprints_phash") + " " + direction + ", files.size DESC"
 	case "bitrate":
 		sort = "bit_rate"
 		addVideoFileTable()
 		add, group := getSort(sort, direction, videoFileTable)
-		query.sort += add
 		query.addGroupBy(group...)
+		return add
 	case "file_mod_time":
 		sort = "mod_time"
 		addFileTable()
 		add, agg := getSort(sort, direction, fileTable)
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	case "framerate":
 		sort = "frame_rate"
 		addVideoFileTable()
 		add, agg := getSort(sort, direction, videoFileTable)
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	case "resolution":
 		addVideoFileTable()
-		query.sort += fmt.Sprintf(" ORDER BY LEAST(%s.width, %s.height) %s", videoFileTable, videoFileTable, getSortDirection(direction))
 		query.addGroupBy(videoFileTable+".width", videoFileTable+".height")
+		return fmt.Sprintf(" ORDER BY LEAST(%s.width, %s.height) %s", videoFileTable, videoFileTable, getSortDirection(direction))
 	case "filesize":
-		query.sort += getFileSizeSort(sceneTable, scenesFilesTable, sceneIDColumn, direction)
+		return getFileSizeSort(sceneTable, scenesFilesTable, sceneIDColumn, direction)
 	case "duration":
 		// a part of a file sorts by the part's length
 		addVideoFileTable()
-		query.sort += " ORDER BY " + sceneFileDurationSQL + " " + getSortDirection(direction)
 		query.addGroupBy("video_files.duration", "scenes_files.start_time", "scenes_files.end_time")
+		return " ORDER BY " + sceneFileDurationSQL + " " + getSortDirection(direction)
 	case "interactive", "interactive_speed":
 		addVideoFileTable()
 		add, agg := getSort(sort, direction, videoFileTable)
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	case "title":
 		addFileTable()
 		addFolderTable()
-		query.sort += " ORDER BY COALESCE(scenes.title, files.basename) COLLATE \"natural_ci\" " + direction + ", folders.path COLLATE \"natural_ci\" " + direction
 		query.addGroupBy("scenes.title", "files.basename", "folders.path")
+		return " ORDER BY COALESCE(scenes.title, files.basename) COLLATE \"natural_ci\" " + direction + ", folders.path COLLATE \"natural_ci\" " + direction
 	case "play_count":
-		query.sort += getUserCountSort(sceneTable, scenesViewDatesTable, sceneIDColumn, currentUserID(ctx), direction)
+		return getUserCountSort(sceneTable, scenesViewDatesTable, sceneIDColumn, currentUserID(ctx), direction)
 	case "last_played_at":
-		query.sort += fmt.Sprintf(" ORDER BY (SELECT MAX(view_date) FROM %s AS sort WHERE sort.%s = %s.id AND sort.%s = %d) %s", scenesViewDatesTable, sceneIDColumn, sceneTable, userIDColumn, currentUserID(ctx), getSortDirection(direction))
+		return fmt.Sprintf(" ORDER BY (SELECT MAX(view_date) FROM %s AS sort WHERE sort.%s = %s.id AND sort.%s = %d) %s", scenesViewDatesTable, sceneIDColumn, sceneTable, userIDColumn, currentUserID(ctx), getSortDirection(direction))
 	case "last_o_at":
-		query.sort += fmt.Sprintf(" ORDER BY (SELECT MAX(o_date) FROM %s AS sort WHERE sort.%s = %s.id AND sort.%s = %d) %s", scenesODatesTable, sceneIDColumn, sceneTable, userIDColumn, currentUserID(ctx), getSortDirection(direction))
+		return fmt.Sprintf(" ORDER BY (SELECT MAX(o_date) FROM %s AS sort WHERE sort.%s = %s.id AND sort.%s = %d) %s", scenesODatesTable, sceneIDColumn, sceneTable, userIDColumn, currentUserID(ctx), getSortDirection(direction))
 	case "o_counter":
-		query.sort += getUserCountSort(sceneTable, scenesODatesTable, sceneIDColumn, currentUserID(ctx), direction)
+		return getUserCountSort(sceneTable, scenesODatesTable, sceneIDColumn, currentUserID(ctx), direction)
 	case "performer_age":
 		// Looking at the youngest performer by default
 		aggregation := "MIN"
@@ -1542,7 +1555,7 @@ func (qb *SceneStore) setSceneSort(ctx context.Context, query *queryBuilder, fin
 			// When sorting ascending, NULLs are first by default. Coalescing to the MAX int value supported by sqlite
 			fallback = "9223372036854775807"
 		}
-		query.sort += fmt.Sprintf(
+		return fmt.Sprintf(
 			" ORDER BY (SELECT COALESCE(%s((%s::date - performers.birthdate::date)), %s) FROM %s as performers INNER JOIN %s AS aggregation ON performers.id = aggregation.%s AND aggregation.%s = %s.id) %s",
 			aggregation,
 			sceneAgeDateExpr,
@@ -1557,31 +1570,25 @@ func (qb *SceneStore) setSceneSort(ctx context.Context, query *queryBuilder, fin
 	case "studio":
 		query.joinSort(studioTable, "", "scenes.studio_id = studios.id")
 		add, agg := getSort("name", direction, studioTable)
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	case "favorite":
 		sceneUserData.joinSort(ctx, query)
-		query.sort += " ORDER BY " + sceneUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
+		return " ORDER BY " + sceneUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
 	case "rating":
 		sceneUserData.joinSort(ctx, query)
 		add, agg := getSort(sort, direction, scenesUserDataTable)
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	case "resume_time", "play_duration":
 		sceneUserData.joinSort(ctx, query)
-		query.sort += " ORDER BY " + sceneUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
 		query.addGroupBy("scenes_user_data.resume_time", "scenes_user_data.play_duration")
+		return " ORDER BY " + sceneUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
 	default:
 		add, agg := getSort(sort, direction, "scenes")
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	}
-
-	// Whatever the sorting, always use title/id as a final sort
-	query.sort += ", COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE \"natural_ci\" ASC"
-	query.addGroupBy("scenes.title", "scenes.id")
-
-	return nil
 }
 
 func (qb *SceneStore) SaveActivity(ctx context.Context, id int, resumeTime *float64, playDuration *float64) (bool, error) {
@@ -1881,7 +1888,7 @@ func (qb *SceneStore) CountPendingFingerprintSubmissions(ctx context.Context, en
 	return count(ctx, qb.pendingFingerprintsQuery(ctx, endpoint).Select(goqu.COUNT("*")))
 }
 
-func (qb *SceneStore) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool) ([][]*models.Scene, error) {
+func (qb *SceneStore) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool, rejected []models.ScenePair) ([][]*models.Scene, error) {
 	if stashID {
 		return qb.findDuplicatesByStashID(ctx, filter)
 	}
@@ -1989,7 +1996,7 @@ ORDER BY SUM(file_size) DESC;
 			return nil, err
 		}
 
-		dupeIds = utils.FindDuplicates(hashes, distance, durationDiff)
+		dupeIds = utils.FindDuplicates(hashes, distance, durationDiff, models.ScenePairFilter(rejected))
 	}
 
 	var duplicates [][]*models.Scene
