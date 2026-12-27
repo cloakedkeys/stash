@@ -1,3 +1,16 @@
+"What a tag can be meant for"
+enum TagObjectType {
+  SCENE
+  SCENE_MARKER
+  AUDIO
+  IMAGE
+  GALLERY
+  GROUP
+  PERFORMER
+  STUDIO
+  STORY
+}
+
 type Tag {
   id: ID!
   name: String!
@@ -6,6 +19,12 @@ type Tag {
   description: String
   aliases: [String!]!
   ignore_auto_tag: Boolean!
+  "Like #a1b2c3"
+  color: String
+  "Whether the tag isn't offered when choosing tags for something"
+  hide_from_pickers: Boolean!
+  "What the tag is meant for. Empty means everything."
+  applies_to: [TagObjectType!]! # Resolver
   # rating expressed as 1-100
   rating100: Int
   created_at: Time!
@@ -38,6 +57,11 @@ input TagCreateInput {
   "Duplicate aliases and those equal to name will be ignored (case-insensitive)"
   aliases: [String!]
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  "Like #a1b2c3. Empty for none."
+  color: String
+  hide_from_pickers: Boolean
+  "What the tag is meant for. Empty means everything."
+  applies_to: [TagObjectType!]
   favorite: Boolean
   # rating expressed as 1-100
   rating100: Int
@@ -60,6 +84,11 @@ input TagUpdateInput {
   "Duplicate aliases and those equal to name will be ignored (case-insensitive)"
   aliases: [String!]
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  "Like #a1b2c3. Empty for none."
+  color: String
+  hide_from_pickers: Boolean
+  "What the tag is meant for. Empty means everything."
+  applies_to: [TagObjectType!]
   favorite: Boolean
   # rating expressed as 1-100
   rating100: Int
@@ -95,6 +124,11 @@ input BulkTagUpdateInput {
   "Duplicate aliases and those equal to name will result in an error (case-insensitive)"
   aliases: BulkUpdateStrings
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  "Like #a1b2c3. Empty for none."
+  color: String
+  hide_from_pickers: Boolean
+  "What the tag is meant for. Empty means everything."
+  applies_to: [TagObjectType!]
   favorite: Boolean
   # rating expressed as 1-100
   rating100: Int

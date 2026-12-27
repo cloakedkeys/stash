@@ -62,6 +62,10 @@ func (s *exportConnectionTags) GetAliases(_ context.Context, id int) ([]string, 
 	return []string{fmt.Sprintf("alias%d", id)}, nil
 }
 
+func (*exportConnectionTags) GetAppliesTo(context.Context, int) ([]models.TagObjectType, error) {
+	return nil, nil
+}
+
 func (*exportConnectionTags) GetStashIDs(context.Context, int) ([]models.StashID, error) {
 	return nil, nil
 }

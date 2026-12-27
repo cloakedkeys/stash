@@ -8,6 +8,7 @@ import (
 	"github.com/stashapp/stash/pkg/models/jsonschema"
 	"github.com/stashapp/stash/pkg/models/mocks"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 
 	"testing"
 	"time"
@@ -162,6 +163,7 @@ func TestToJSON(t *testing.T) {
 	db.Tag.On("GetAliases", testCtx, errParentsID).Return(nil, nil).Once()
 	db.Tag.On("GetAliases", testCtx, errCustomFieldsID).Return(nil, nil).Once()
 
+	db.Tag.On("GetAppliesTo", testCtx, mock.Anything).Return(nil, nil)
 	db.Tag.On("GetStashIDs", testCtx, tagID).Return(nil, nil).Once()
 	db.Tag.On("GetStashIDs", testCtx, customFieldsID).Return(nil, nil).Once()
 	db.Tag.On("GetStashIDs", testCtx, noImageID).Return(nil, nil).Once()

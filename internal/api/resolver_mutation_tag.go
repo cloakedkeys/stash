@@ -8,6 +8,7 @@ import (
 
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/plugin/hook"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/sliceutil/stringslice"
 	"github.com/stashapp/stash/pkg/tag"
 	"github.com/stashapp/stash/pkg/utils"
@@ -41,6 +42,8 @@ func (r *mutationResolver) TagCreate(ctx context.Context, input TagCreateInput) 
 	newTag.Favorite = translator.bool(input.Favorite)
 	newTag.Description = translator.string(input.Description)
 	newTag.IgnoreAutoTag = translator.bool(input.IgnoreAutoTag)
+	newTag.HideFromPickers = translator.bool(input.HideFromPickers)
+	newTag.AppliesTo = models.NewRelatedValues(sliceutil.AppendUniques(nil, input.AppliesTo))
 	newTag.Rating = input.Rating100
 
 	var stashIDInputs models.StashIDInputs
@@ -52,6 +55,11 @@ func (r *mutationResolver) TagCreate(ctx context.Context, input TagCreateInput) 
 	newTag.StashIDs = models.NewRelatedStashIDs(stashIDInputs.ToStashIDs())
 
 	var err error
+
+	newTag.Color, err = models.NormalizeTagColor(translator.string(input.Color))
+	if err != nil {
+		return nil, err
+	}
 
 	newTag.ParentIDs, err = translator.relatedIds(input.ParentIds)
 	if err != nil {
@@ -113,6 +121,8 @@ func tagPartialFromInput(input TagUpdateInput, translator changesetTranslator) (
 	updatedTag.SortName = translator.optionalString(input.SortName, "sort_name")
 	updatedTag.Favorite = translator.optionalBool(input.Favorite, "favorite")
 	updatedTag.IgnoreAutoTag = translator.optionalBool(input.IgnoreAutoTag, "ignore_auto_tag")
+	updatedTag.HideFromPickers = translator.optionalBool(input.HideFromPickers, "hide_from_pickers")
+	updatedTag.AppliesTo = translator.updateTagObjectTypes(input.AppliesTo, "applies_to")
 	updatedTag.Description = translator.optionalString(input.Description, "description")
 	updatedTag.Rating = translator.optionalInt(input.Rating100, "rating100")
 
@@ -127,6 +137,11 @@ func tagPartialFromInput(input TagUpdateInput, translator changesetTranslator) (
 	updatedTag.StashIDs = translator.updateStashIDs(updateStashIDInputs, "stash_ids")
 
 	var err error
+	updatedTag.Color, err = translator.optionalTagColor(input.Color, "color")
+	if err != nil {
+		return nil, err
+	}
+
 	updatedTag.ParentIDs, err = translator.updateIds(input.ParentIds, "parent_ids")
 	if err != nil {
 		return nil, fmt.Errorf("converting parent tag ids: %w", err)
@@ -240,9 +255,16 @@ func (r *mutationResolver) BulkTagUpdate(ctx context.Context, input BulkTagUpdat
 	updatedTag.Description = translator.optionalString(input.Description, "description")
 	updatedTag.Favorite = translator.optionalBool(input.Favorite, "favorite")
 	updatedTag.IgnoreAutoTag = translator.optionalBool(input.IgnoreAutoTag, "ignore_auto_tag")
+	updatedTag.HideFromPickers = translator.optionalBool(input.HideFromPickers, "hide_from_pickers")
+	updatedTag.AppliesTo = translator.updateTagObjectTypes(input.AppliesTo, "applies_to")
 	updatedTag.Rating = translator.optionalInt(input.Rating100, "rating100")
 
 	updatedTag.Aliases = translator.updateStringsBulk(input.Aliases, "aliases")
+
+	updatedTag.Color, err = translator.optionalTagColor(input.Color, "color")
+	if err != nil {
+		return nil, err
+	}
 
 	updatedTag.ParentIDs, err = translator.updateIdsBulk(input.ParentIds, "parent_ids")
 	if err != nil {

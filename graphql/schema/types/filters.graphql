@@ -753,6 +753,15 @@ input TagFilterType {
   "Filter by autotag ignore value"
   ignore_auto_tag: Boolean
 
+  "Filter by whether the tag is hidden from pickers"
+  hide_from_pickers: Boolean
+
+  "Filter to tags that are meant for this, or for everything"
+  applies_to: TagObjectType
+
+  "Filter by color"
+  color: StringCriterionInput
+
   "Filter by StashID"
   stash_id_endpoint: StashIDCriterionInput
     @deprecated(reason: "use stash_ids_endpoint instead")

@@ -74,6 +74,9 @@ func (qb *tagFilterHandler) criterionHandler() criterionHandler {
 		stringCriterionHandler(tagFilter.Description, tagTable+".description"),
 		intCriterionHandler(tagFilter.Rating100, tagTable+".rating", nil),
 		boolCriterionHandler(tagFilter.IgnoreAutoTag, tagTable+".ignore_auto_tag", nil),
+		boolCriterionHandler(tagFilter.HideFromPickers, tagTable+".hide_from_pickers", nil),
+		stringCriterionHandler(tagFilter.Color, tagTable+".color"),
+		qb.appliesToCriterionHandler(tagFilter.AppliesTo),
 
 		qb.isMissingCriterionHandler(tagFilter.IsMissing),
 		qb.sceneCountCriterionHandler(tagFilter.SceneCount),
@@ -370,5 +373,17 @@ func (qb *tagFilterHandler) markerCountCriterionHandler(markerCount *models.Hier
 		// tags without markers aren't in the joined table
 		clause, args := getIntCriterionWhereClause("COALESCE("+countAlias+".item_count, 0)", intInput)
 		f.addWhere(clause, args...)
+	}
+}
+
+// appliesToCriterionHandler finds the tags that are meant for the object type,
+// or for everything.
+func (qb *tagFilterHandler) appliesToCriterionHandler(objectType *models.TagObjectType) criterionHandlerFunc {
+	return func(ctx context.Context, f *filterBuilder) {
+		if objectType == nil {
+			return
+		}
+		f.addWhere(`(NOT EXISTS (SELECT 1 FROM tag_object_types t WHERE t.tag_id = tags.id)
+OR EXISTS (SELECT 1 FROM tag_object_types t WHERE t.tag_id = tags.id AND t.object_type = ?))`, objectType.String())
 	}
 }

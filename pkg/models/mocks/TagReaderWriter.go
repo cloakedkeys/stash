@@ -588,6 +588,29 @@ func (_m *TagReaderWriter) GetAliases(ctx context.Context, relatedID int) ([]str
 	return r0, r1
 }
 
+// GetAppliesTo provides a mock function with given fields: ctx, relatedID
+func (_m *TagReaderWriter) GetAppliesTo(ctx context.Context, relatedID int) ([]models.TagObjectType, error) {
+	ret := _m.Called(ctx, relatedID)
+
+	var r0 []models.TagObjectType
+	if rf, ok := ret.Get(0).(func(context.Context, int) []models.TagObjectType); ok {
+		r0 = rf(ctx, relatedID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.TagObjectType)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = rf(ctx, relatedID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // GetChildIDs provides a mock function with given fields: ctx, relatedID
 func (_m *TagReaderWriter) GetChildIDs(ctx context.Context, relatedID int) ([]int, error) {
 	ret := _m.Called(ctx, relatedID)

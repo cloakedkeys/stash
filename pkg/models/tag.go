@@ -44,6 +44,12 @@ type TagFilterType struct {
 	ChildCount *IntCriterionInput `json:"child_count"`
 	// Filter by autotag ignore value
 	IgnoreAutoTag *bool `json:"ignore_auto_tag"`
+	// Filter by whether the tag is hidden from pickers
+	HideFromPickers *bool `json:"hide_from_pickers"`
+	// Filter to tags that are meant for this object type, or for everything
+	AppliesTo *TagObjectType `json:"applies_to"`
+	// Filter by color
+	Color *StringCriterionInput `json:"color"`
 	// Filter by StashID Endpoint
 	StashIDEndpoint *StashIDCriterionInput `json:"stash_id_endpoint"`
 	// Filter by StashIDs Endpoint
