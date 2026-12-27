@@ -47,9 +47,9 @@ func FlatVRFilter(f *models.VideoFile) ffmpeg.VideoFilter {
 	case models.ProjectionEnumEquirectangular:
 		// The angle isn't known. For each eye, half of the sphere is square, and
 		// all of it twice as wide as high.
-		input = "equirect"
-		if stereo == "sbs" || (stereo == "2d" && f.Width == f.Height) {
-			input = "hequirect"
+		input = "hequirect"
+		if vrEyeShape(f, stereo) > 1.5 {
+			input = "equirect"
 		}
 	default:
 		angle, ok := vrFisheyeAngles[projection]
@@ -60,8 +60,29 @@ func FlatVRFilter(f *models.VideoFile) ffmpeg.VideoFilter {
 	}
 
 	return ffmpeg.VideoFilter(fmt.Sprintf(
-		"v360=input=%s:output=flat:in_stereo=%s:out_stereo=2d:h_fov=%d:v_fov=%g:w=%d:h=%d",
+		// v360 keeps the shape of the pixels, which doesn't fit the new picture
+		"v360=input=%s:output=flat:in_stereo=%s:out_stereo=2d:h_fov=%d:v_fov=%g:w=%d:h=%d,setsar=1",
 		input, stereo, flatVRHFov, flatVRVFov, flatVRWidth, flatVRHeight))
+}
+
+// vrEyeShape returns the width divided by the height of the picture for one eye,
+// as it's shown. A squeezed one is stretched to the size of the whole video.
+func vrEyeShape(f *models.VideoFile, stereo string) float64 {
+	shape := float64(f.Width) / float64(f.Height)
+	if f.StereoMode != nil {
+		switch *f.StereoMode {
+		case models.StereoModeEnumSBSSqueezedLeft, models.StereoModeEnumSBSSqueezedRight,
+			models.StereoModeEnumTBSqueezedLeft, models.StereoModeEnumTBSqueezedRight:
+			return shape
+		}
+	}
+	switch stereo {
+	case "sbs":
+		return shape / 2
+	case "tb":
+		return shape * 2
+	}
+	return shape
 }
 
 // vrStereo returns how the pictures for the two eyes are arranged.

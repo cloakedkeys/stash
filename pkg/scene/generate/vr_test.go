@@ -8,7 +8,7 @@ import (
 )
 
 func TestFlatVRFilter(t *testing.T) {
-	const end = ":out_stereo=2d:h_fov=100:v_fov=67.7:w=1280:h=720"
+	const end = ":out_stereo=2d:h_fov=100:v_fov=67.7:w=1280:h=720,setsar=1"
 	sbs, tb, mono, squeezed := models.StereoModeEnumSBS, models.StereoModeEnumTB, models.StereoModeEnumMono, models.StereoModeEnumSBSSqueezedLeft
 
 	for _, tt := range []struct {
@@ -32,6 +32,10 @@ func TestFlatVRFilter(t *testing.T) {
 		{"360 degrees, one eye", models.ProjectionEnumSphere, nil, 4096, 2048, "v360=input=equirect:output=flat:in_stereo=2d" + end},
 		{"360 degrees, mono", models.ProjectionEnumEquirectangular, &mono, 4096, 2048, "v360=input=equirect:output=flat:in_stereo=2d" + end},
 		{"equirectangular side by side", models.ProjectionEnumEquirectangular, &sbs, 5760, 2880, "v360=input=hequirect:output=flat:in_stereo=sbs" + end},
+		{"equirectangular side by side, 360 degrees", models.ProjectionEnumEquirectangular, &sbs, 4096, 1024, "v360=input=equirect:output=flat:in_stereo=sbs" + end},
+		{"equirectangular side by side, squeezed 360 degrees", models.ProjectionEnumEquirectangular, &squeezed, 4096, 2048, "v360=input=equirect:output=flat:in_stereo=sbs" + end},
+		{"equirectangular top and bottom", models.ProjectionEnumEquirectangular, &tb, 2880, 5760, "v360=input=hequirect:output=flat:in_stereo=tb" + end},
+		{"equirectangular top and bottom, 360 degrees", models.ProjectionEnumEquirectangular, &tb, 4096, 4096, "v360=input=equirect:output=flat:in_stereo=tb" + end},
 		{"equirectangular, square", models.ProjectionEnumEquirectangular, &mono, 2880, 2880, "v360=input=hequirect:output=flat:in_stereo=2d" + end},
 		{"equirectangular, by its shape", models.ProjectionEnumEquirectangular, nil, 5760, 2880, "v360=input=hequirect:output=flat:in_stereo=sbs" + end},
 		{"fisheye", models.ProjectionEnumMKX200, &sbs, 5760, 2880, "v360=input=fisheye:ih_fov=200:iv_fov=200:output=flat:in_stereo=sbs" + end},
