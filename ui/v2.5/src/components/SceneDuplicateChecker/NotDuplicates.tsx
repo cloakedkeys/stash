@@ -27,12 +27,22 @@ export const NotDuplicatesButton: React.FC<{
   const inputs = notDuplicateInputs(group, isTicked);
 
   async function change(
-    mutate: (input: GQL.SceneDuplicatePairsInput) => Promise<unknown>
+    mutate: (input: GQL.SceneDuplicatePairsInput) => Promise<unknown>,
+    undo?: (input: GQL.SceneDuplicatePairsInput) => Promise<unknown>
   ) {
+    const done: GQL.SceneDuplicatePairsInput[] = [];
     try {
-      for (const input of inputs) await mutate(input);
+      for (const input of inputs) {
+        await mutate(input);
+        done.push(input);
+      }
       return true;
     } catch (e) {
+      // each scene is its own request: take back the ones before, so that
+      // nothing is left marked without an Undo
+      if (undo) {
+        for (const input of done) await undo(input).catch(() => {});
+      }
       Toast.error(e);
       return false;
     } finally {
@@ -42,7 +52,10 @@ export const NotDuplicatesButton: React.FC<{
 
   async function onClick() {
     setRunning(true);
-    const done = await change(mutateSceneDuplicatesReject);
+    const done = await change(
+      mutateSceneDuplicatesReject,
+      mutateSceneDuplicatesRestore
+    );
     setRunning(false);
     if (!done) return;
 
@@ -87,7 +100,8 @@ export const NotDuplicatesButton: React.FC<{
 /** What a scene isn't a duplicate of, each with a button to take it back. */
 export const NotDuplicateOf: React.FC<{
   sceneID: string;
-  scenes: Pick<GQL.Scene, "id" | "title">[];
+  // the file names are shown for scenes without a title
+  scenes: (Pick<GQL.Scene, "id" | "title"> & { files: { path: string }[] })[];
   onChanged: () => void;
 }> = ({ sceneID, scenes, onChanged }) => {
   const Toast = useToast();
