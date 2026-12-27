@@ -2,6 +2,7 @@ package dlna
 
 import (
 	"context"
+	"strings"
 
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/txn"
@@ -78,12 +79,22 @@ func getSceneList(id string) (sceneList, bool) {
 }
 
 func (me *contentDirectoryService) getSceneListScenes(l sceneList, paths []string, host string) []interface{} {
-	if page := getPageFromID(paths); page != nil {
-		return me.getSortedPageVideos(l.filter, l.sort, l.id, *page, host)
+	// a player can still ask for a folder that isn't in the list anymore, since
+	// there are several users now. Every scene would be unplayed.
+	if l.needsUser && !me.hasUser() {
+		return nil
 	}
 
+	page := getPageFromID(paths)
 	if l.latest {
+		if page != nil {
+			return nil
+		}
 		return me.getSortedPageVideos(l.filter, l.sort, l.id, 1, host)
+	}
+
+	if page != nil {
+		return me.getSortedPageVideos(l.filter, l.sort, strings.Join(paths, "/"), *page, host)
 	}
 
 	return me.getSortedVideos(l.filter, l.sort, l.id, host)

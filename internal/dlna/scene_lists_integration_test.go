@@ -160,7 +160,14 @@ func TestSceneListsOnDatabase(t *testing.T) {
 	assert.Equal(t, []string{"none", "half"}, browse(me, "recently-added"))
 	assert.Equal(t, []string{"Page 1", "Page 2"}, browse(me, "unplayed"))
 	unplayed, _ := getSceneList("unplayed")
-	assert.Equal(t, []string{"five"}, titles(me.getSceneListScenes(unplayed, []string{"unplayed", "page", "2"}, "")))
+	page := me.getSceneListScenes(unplayed, []string{"unplayed", "page", "2"}, "")
+	assert.Equal(t, []string{"five"}, titles(page))
+	assert.Equal(t, "unplayed/page/2", page[0].(upnpav.Item).ParentID)
+	// these only have the latest ones
+	for _, id := range []string{"recently-added", "recently-viewed"} {
+		l, _ := getSceneList(id)
+		assert.Empty(t, me.getSceneListScenes(l, []string{id, "page", "2"}, ""), id)
+	}
 
 	// DLNA can't know who is watching, if there are several users
 	me = service(0)
@@ -168,5 +175,9 @@ func TestSceneListsOnDatabase(t *testing.T) {
 	assert.Contains(t, root, "recently added")
 	assert.NotContains(t, root, "recently viewed")
 	assert.NotContains(t, root, "unplayed")
+	// also not for a player that remembers them
+	assert.Empty(t, browse(me, "recently-viewed"))
+	assert.Empty(t, browse(me, "unplayed"))
+	assert.Empty(t, me.getSceneListScenes(unplayed, []string{"unplayed", "page", "1"}, ""))
 	assert.Empty(t, browse(me, "5"))
 }
