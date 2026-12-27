@@ -672,6 +672,12 @@ div.dropdown-menu {
     color: $text-color;
   }
 
+  .react-select__group-heading {
+    color: $text-muted;
+    font-weight: bold;
+    text-transform: none;
+  }
+
   .react-select__option--is-focused,
   .dropdown-item:focus,
   .dropdown-item:hover {
