@@ -92,6 +92,10 @@ func main() {
 
 	l := initLog(cfg)
 
+	if msg := cfg.GetRecoveryMessage(); msg != "" {
+		logger.Warn(msg)
+	}
+
 	stoprequests.OnWaiting(func() {
 		logger.Info(waitingMessage(migrationguard.Doing(), runtime.GOOS))
 	})

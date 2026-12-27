@@ -10,7 +10,8 @@ This task is part of the advanced settings mode.
 
  - Multi-word names are matched when words appear in order and are separated by any of these characters: `.`, `-`, `_`, or whitespace. These separators are treated as word boundaries.
  - Matching is case-insensitive but requires complete words within word boundaries. Partial words or misspelled words will not match.
- - Auto tag does not match performer aliases. Aliases will not be considered during matching.
+ - Performer aliases are only matched if **Use performer aliases** is turned on. This also skips names inside longer matches: with the performers "Jane Doe" and "Mary Major" (alias "Jane"), `Jane Doe.mp4` only gets Jane Doe. If several performers have the same alias, all of them are added.
+ - On the page of a performer with aliases, Auto Tag asks whether to look for them as well.
 
 ### Examples (performer "Jane Doe")
 
@@ -39,7 +40,7 @@ Scenes, images, and galleries that have the Organized flag added to them will no
 
 Auto tag does not change a scene's [locked](/help/LockedFields.md) performers, tags or studio.
 
-Studios also support the Organized flag, however it is purely informational. It serves as a front-end indicator for the user to mark that a studio's collection is complete and does not affect Auto tag behavior. The Ignore Auto tag flag should be used to exclude a studio from Auto tag.
+Studios, performers and tags also support the Organized flag, however it is purely informational. It serves as an indicator for the user, for example that a studio's collection is complete, and does not affect Auto tag behavior. The Ignore Auto tag flag should be used to exclude them from Auto tag.
 
 ### Ignore auto tag flag
 

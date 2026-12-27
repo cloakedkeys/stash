@@ -518,7 +518,40 @@ func (qb *sceneFilterHandler) captionCriterionHandler(captions *models.StringCri
 		},
 	}
 
+	if captions != nil {
+		if codes := models.CaptionLanguageCodes(captions.Value); codes != nil {
+			switch captions.Modifier {
+			case models.CriterionModifierIncludes, models.CriterionModifierExcludes:
+				return qb.captionLanguageHandler(h, captions.Modifier, codes)
+			}
+		}
+	}
+
 	return h.handler(captions)
+}
+
+// captionLanguageHandler finds scenes with captions in a language, which can
+// have any of the codes. Searching for the text would find en in ven.
+func (qb *sceneFilterHandler) captionLanguageHandler(h stringListCriterionHandlerBuilder, modifier models.CriterionModifier, codes []string) criterionHandlerFunc {
+	return func(ctx context.Context, f *filterBuilder) {
+		clause := "LOWER(video_captions.language_code) IN " + getInBinding(len(codes))
+		args := make([]interface{}, len(codes))
+		for i, c := range codes {
+			args[i] = c
+		}
+
+		if modifier == models.CriterionModifierExcludes {
+			clause = `scenes.id NOT IN (
+				SELECT scenes_files.scene_id from scenes_files
+				INNER JOIN video_captions on video_captions.file_id = scenes_files.file_id
+				WHERE ` + clause + `
+			)`
+		} else {
+			h.addJoinTable(f, joinTypeInner)
+		}
+
+		f.addWhere(clause, args...)
+	}
 }
 
 func (qb *sceneFilterHandler) tagsCriterionHandler(tags *models.HierarchicalMultiCriterionInput) criterionHandlerFunc {
