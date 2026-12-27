@@ -17,6 +17,9 @@ export function useTroubleshootingMode() {
 
   const isActive =
     config?.configuration?.interface?.disableCustomizations ?? false;
+  // set when starting stash, so it can't be turned off here
+  const isOverridden =
+    config?.configuration?.interface?.disableCustomizationsOverridden ?? false;
   const currentLogLevel = config?.configuration?.general?.logLevel || "Info";
 
   useEffect(() => {
@@ -79,5 +82,5 @@ export function useTroubleshootingMode() {
     }
   }
 
-  return { isActive, isLoading, enable, disable };
+  return { isActive, isOverridden, isLoading, enable, disable };
 }

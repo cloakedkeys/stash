@@ -68,6 +68,8 @@ function playback() {
     loop: (value) => {
       state.loop = value;
     },
+    one() {},
+    off() {},
     abLoopPlugin: {
       getOptions: () => state.ab,
       setOptions: (options) => {

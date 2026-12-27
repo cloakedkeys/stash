@@ -35,10 +35,19 @@ const (
 	Stash               = "stash"
 	Cache               = "cache"
 	BackupDirectoryPath = "backup_directory_path"
-	Generated           = "generated"
-	Metadata            = "metadata"
-	BlobsPath           = "blobs_path"
-	Downloads           = "downloads"
+
+	// ScheduledBackupHours is the time between automatic backups of the database,
+	// or 0 for none.
+	ScheduledBackupHours = "scheduled_backup_hours"
+	// BackupBeforePlugins makes a backup before plugins are installed or updated.
+	BackupBeforePlugins = "backup_before_plugins"
+	// AutomaticBackupKeep is how many automatic backups of each kind are kept.
+	AutomaticBackupKeep        = "automatic_backup_keep"
+	automaticBackupKeepDefault = 5
+	Generated                  = "generated"
+	Metadata                   = "metadata"
+	BlobsPath                  = "blobs_path"
+	Downloads                  = "downloads"
 
 	LegacyAPIKey   = "api_key"
 	LegacyUsername = "username"
@@ -161,13 +170,22 @@ const (
 	Host        = "host"
 	hostDefault = "0.0.0.0"
 
-	Port        = "port"
-	portDefault = 9999
+	Port = "port"
+
+	// StrictTransportSecurity makes browsers only use HTTPS for the host name
+	StrictTransportSecurity = "strict_transport_security"
+	portDefault             = 9999
 
 	ExternalHost = "external_host"
 
 	// http proxy url if required
 	Proxy = "proxy"
+
+	// limits of one GraphQL request. 0 is no limit
+	GraphQLMaxAliases           = "graphql_max_aliases"
+	graphQLMaxAliasesDefault    = 1000
+	GraphQLMaxComplexity        = "graphql_max_complexity"
+	graphQLMaxComplexityDefault = 10000
 
 	// urls or IPs that should not use the proxy
 	NoProxy        = "no_proxy"
@@ -289,6 +307,9 @@ const (
 	DrawFunscriptHeatmapRange        = "draw_funscript_heatmap_range"
 	drawFunscriptHeatmapRangeDefault = true
 
+	// if true, previews, markers and covers of VR videos are a normal picture
+	FlatVRPreviews = "flat_vr_previews"
+
 	ThemeColor        = "theme_color"
 	DefaultThemeColor = "#202b33"
 
@@ -390,8 +411,10 @@ type Config struct {
 	// not written to config file
 	overrides *koanf.Koanf
 
-	filePath    string
-	isNewSystem bool
+	// set if the config file was restored when starting
+	recoveryMessage string
+	filePath        string
+	isNewSystem     bool
 	// configUpdates  chan int
 	certFile string
 	keyFile  string
@@ -419,6 +442,12 @@ func GetInstance() *Config {
 }
 
 func (i *Config) load(f string) error {
+	message, err := i.recoverConfigFile(f)
+	if err != nil {
+		return err
+	}
+	i.recoveryMessage = message
+
 	if err := i.main.Load(file.Provider(f), yaml.Parser()); err != nil {
 		return err
 	}
@@ -499,6 +528,8 @@ type ipWhitelist struct {
 }
 
 func (i *Config) initialisePublicWhitelist() error {
+	i.publicIPWhitelist.nets, i.publicIPWhitelist.addrs = nil, nil
+
 	// ensure ip whitelist entries are valid
 	for _, ip := range i.getStringSlice(PublicWhitelist) {
 		if ip == "*" {
@@ -640,26 +671,13 @@ func (i *Config) Write() error {
 	return i.writeNoLock()
 }
 
-func writeFilePrivate(path string, data []byte) error {
-	if err := os.WriteFile(path, data, 0600); err != nil {
-		return err
-	}
-	// os.WriteFile only applies mode when creating a new file; explicitly tighten
-	// existing files on upgrade as well. Log rather than fail if the filesystem
-	// (e.g. a network mount) does not support POSIX chmod.
-	if err := os.Chmod(path, 0600); err != nil {
-		logger.Warnf("error setting permissions on %v: %v", path, err)
-	}
-	return nil
-}
-
 func (i *Config) writeNoLock() error {
 	data, err := i.marshal()
 	if err != nil {
 		return err
 	}
 
-	return writeFilePrivate(i.filePath, data)
+	return i.writeConfigFile(i.filePath, data)
 }
 
 func (i *Config) Marshal() ([]byte, error) {
@@ -793,6 +811,37 @@ func (i *Config) getInt(key string) int {
 	return i.forKey(key).Int(key)
 }
 
+// getLimit returns a limit, which is 0 for none. With anything else than a
+// number, or with a negative one, the default is used, so that a mistake doesn't
+// turn it off.
+func (i *Config) getLimit(key string, def int) int {
+	i.RLock()
+	defer i.RUnlock()
+
+	v := i.forKey(key)
+	if !v.Exists(key) {
+		return def
+	}
+	ret, err := strconv.Atoi(strings.TrimSpace(v.String(key)))
+	if err != nil || ret < 0 {
+		logger.Warnf("%s must be a number, or 0 for no limit. Using %d.", key, def)
+		return def
+	}
+	return ret
+}
+
+// GetGraphQLMaxAliases returns how many aliases one GraphQL request can have,
+// or 0 for no limit.
+func (i *Config) GetGraphQLMaxAliases() int {
+	return i.getLimit(GraphQLMaxAliases, graphQLMaxAliasesDefault)
+}
+
+// GetGraphQLMaxComplexity returns how many fields one GraphQL request can ask
+// for, or 0 for no limit.
+func (i *Config) GetGraphQLMaxComplexity() int {
+	return i.getLimit(GraphQLMaxComplexity, graphQLMaxComplexityDefault)
+}
+
 func (i *Config) getFloat64(key string) float64 {
 	i.RLock()
 	defer i.RUnlock()
@@ -906,6 +955,27 @@ func (i *Config) GetDatabasePath() string {
 
 func (i *Config) GetBackupDirectoryPath() string {
 	return i.getString(BackupDirectoryPath)
+}
+
+// GetScheduledBackupHours returns the hours between automatic backups of the
+// database, or 0 if there are none.
+func (i *Config) GetScheduledBackupHours() int {
+	return max(i.getInt(ScheduledBackupHours), 0)
+}
+
+// GetBackupBeforePlugins returns true if the database is backed up before
+// plugins are installed or updated.
+func (i *Config) GetBackupBeforePlugins() bool {
+	return i.getBool(BackupBeforePlugins)
+}
+
+// GetAutomaticBackupKeep returns how many automatic backups of each kind are
+// kept. It's at least one.
+func (i *Config) GetAutomaticBackupKeep() int {
+	if ret := i.getInt(AutomaticBackupKeep); ret > 0 {
+		return ret
+	}
+	return automaticBackupKeepDefault
 }
 
 func (i *Config) GetBackupDirectoryPathOrDefault() string {
@@ -1167,6 +1237,12 @@ func (i *Config) GetHost() string {
 	return ret
 }
 
+// GetStrictTransportSecurity returns true if browsers are told to only use
+// HTTPS for the host name, on all ports, once Stash was opened with HTTPS.
+func (i *Config) GetStrictTransportSecurity() bool {
+	return i.getBool(StrictTransportSecurity)
+}
+
 func (i *Config) GetPort() int {
 	ret := i.getInt(Port)
 	if ret == 0 {
@@ -1388,6 +1464,12 @@ func (i *Config) GetLiveTranscodeInputArgs() []string {
 
 func (i *Config) GetLiveTranscodeOutputArgs() []string {
 	return i.getStringSlice(LiveTranscodeOutputArgs)
+}
+
+// GetFlatVRPreviews returns true if previews, markers and covers of VR videos
+// are a normal picture.
+func (i *Config) GetFlatVRPreviews() bool {
+	return i.getBool(FlatVRPreviews)
 }
 
 func (i *Config) GetDrawFunscriptHeatmapRange() bool {

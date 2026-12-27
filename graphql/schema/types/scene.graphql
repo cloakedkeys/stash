@@ -109,6 +109,9 @@ type Scene {
 
   "Return valid stream paths"
   sceneStreams: [SceneStreamEndpoint!]!
+
+  "Scenes that were marked as not duplicates of this one"
+  not_duplicate_of: [Scene!]!
 }
 
 input SceneMovieInput {
@@ -369,4 +372,10 @@ input SceneMergeInput {
 type HistoryMutationResult {
   count: Int!
   history: [Time!]!
+}
+
+input SceneDuplicatePairsInput {
+  "Every pair of these scenes. With other_scene_ids: each of these with each of those."
+  scene_ids: [ID!]!
+  other_scene_ids: [ID!]
 }

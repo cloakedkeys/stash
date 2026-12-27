@@ -16,7 +16,10 @@ type Phash struct {
 	Bucket    int
 }
 
-func FindDuplicates(hashes []*Phash, distance int, durationDiff float64) [][]int {
+// FindDuplicates returns groups of the IDs whose hashes are close to each other,
+// also by way of another one in the group. The IDs of a pair that skip returns
+// true for aren't compared. It can be nil.
+func FindDuplicates(hashes []*Phash, distance int, durationDiff float64, skip func(a, b int) bool) [][]int {
 	for i, scene := range hashes {
 		sceneHash := goimagehash.NewImageHash(uint64(scene.Hash), goimagehash.PHash)
 		for j, neighbor := range hashes {
@@ -28,7 +31,7 @@ func FindDuplicates(hashes []*Phash, distance int, durationDiff float64) [][]int
 				if (neighbourDurationDistance <= durationDiff) || (durationDiff < 0) {
 					neighborHash := goimagehash.NewImageHash(uint64(neighbor.Hash), goimagehash.PHash)
 					neighborDistance, _ := sceneHash.Distance(neighborHash)
-					if neighborDistance <= distance {
+					if neighborDistance <= distance && (skip == nil || !skip(scene.SceneID, neighbor.SceneID)) {
 						scene.Neighbors = append(scene.Neighbors, j)
 					}
 				}

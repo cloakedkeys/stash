@@ -49,7 +49,7 @@ import { lazyComponent } from "./utils/lazyComponent";
 import { isPlatformUniquelyRenderedByApple } from "./utils/apple";
 import Event from "./hooks/event";
 
-import { PluginRoutes, PluginsLoader } from "./plugins";
+import { PluginErrors, PluginRoutes, PluginsLoader } from "./plugins";
 
 // import plugin_api to run code
 import "./pluginApi";
@@ -409,6 +409,7 @@ export const App: React.FC = () => {
                   {maybeRenderReleaseNotes()}
                   <ConnectionMonitor />
                   <PluginErrorMonitor />
+                  <PluginErrors />
                   <TroubleshootingModeOverlay />
                   <Suspense fallback={<LoadingIndicator />}>
                     <LightboxProvider>
