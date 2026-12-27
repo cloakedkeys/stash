@@ -105,6 +105,7 @@ func (j *autoTagJob) autoTagFiles(ctx context.Context, progress *job.Progress, p
 		performers:       performers,
 		studios:          studios,
 		tags:             tags,
+		dates:            j.input.SetDate,
 		progress:         progress,
 		repository:       j.repository,
 		cache:            &j.cache,
@@ -495,6 +496,7 @@ type autoTagFilesTask struct {
 	performers       bool
 	studios          bool
 	tags             bool
+	dates            bool
 
 	progress   *job.Progress
 	repository models.Repository
@@ -685,6 +687,7 @@ func (t *autoTagFilesTask) processScenes(ctx context.Context) {
 					performers:       t.performers,
 					studios:          t.studios,
 					tags:             t.tags,
+					dates:            t.dates,
 					cache:            t.cache,
 					performerOptions: t.performerOptions,
 				}
@@ -745,6 +748,7 @@ func (t *autoTagFilesTask) processAudios(ctx context.Context) {
 				performers:       t.performers,
 				studios:          t.studios,
 				tags:             t.tags,
+				dates:            t.dates,
 				cache:            t.cache,
 				performerOptions: t.performerOptions,
 			}
@@ -824,6 +828,7 @@ func (t *autoTagFilesTask) processImages(ctx context.Context) {
 					performers:       t.performers,
 					studios:          t.studios,
 					tags:             t.tags,
+					dates:            t.dates,
 					cache:            t.cache,
 					performerOptions: t.performerOptions,
 				}
@@ -899,6 +904,7 @@ func (t *autoTagFilesTask) processGalleries(ctx context.Context) {
 					performers:       t.performers,
 					studios:          t.studios,
 					tags:             t.tags,
+					dates:            t.dates,
 					cache:            t.cache,
 					performerOptions: t.performerOptions,
 				}
@@ -951,6 +957,7 @@ type autoTagSceneTask struct {
 	performers bool
 	studios    bool
 	tags       bool
+	dates      bool
 
 	cache *match.Cache
 }
@@ -980,6 +987,11 @@ func (t *autoTagSceneTask) Start(ctx context.Context) {
 				return fmt.Errorf("tagging scene tags for %s: %v", t.scene.DisplayName(), err)
 			}
 		}
+		if t.dates {
+			if err := tagger.SceneDateAtPath(ctx, t.scene, r.Scene); err != nil {
+				return fmt.Errorf("setting scene date for %s: %v", t.scene.DisplayName(), err)
+			}
+		}
 
 		return nil
 	}); err != nil {
@@ -997,6 +1009,7 @@ type autoTagAudioTask struct {
 	performers bool
 	studios    bool
 	tags       bool
+	dates      bool
 
 	cache *match.Cache
 }
@@ -1025,6 +1038,11 @@ func (t *autoTagAudioTask) Start(ctx context.Context, wg *sync.WaitGroup) {
 				return fmt.Errorf("tagging audio tags for %s: %v", t.audio.DisplayName(), err)
 			}
 		}
+		if t.dates {
+			if err := (&autotag.Tagger{}).AudioDateAtPath(ctx, t.audio, r.Audio); err != nil {
+				return fmt.Errorf("setting audio date for %s: %v", t.audio.DisplayName(), err)
+			}
+		}
 
 		return nil
 	}); err != nil {
@@ -1042,6 +1060,7 @@ type autoTagImageTask struct {
 	performers bool
 	studios    bool
 	tags       bool
+	dates      bool
 
 	cache *match.Cache
 }
@@ -1066,6 +1085,11 @@ func (t *autoTagImageTask) Start(ctx context.Context) {
 				return fmt.Errorf("tagging image tags for %s: %v", t.image.DisplayName(), err)
 			}
 		}
+		if t.dates {
+			if err := tagger.ImageDateAtPath(ctx, t.image, r.Image); err != nil {
+				return fmt.Errorf("setting image date for %s: %v", t.image.DisplayName(), err)
+			}
+		}
 
 		return nil
 	}); err != nil {
@@ -1083,6 +1107,7 @@ type autoTagGalleryTask struct {
 	performers bool
 	studios    bool
 	tags       bool
+	dates      bool
 
 	cache *match.Cache
 }
@@ -1105,6 +1130,11 @@ func (t *autoTagGalleryTask) Start(ctx context.Context) {
 		if t.tags {
 			if err := tagger.GalleryTagsAtPath(ctx, t.gallery, r.Gallery, r.Tag); err != nil {
 				return fmt.Errorf("tagging gallery tags for %s: %v", t.gallery.DisplayName(), err)
+			}
+		}
+		if t.dates {
+			if err := tagger.GalleryDateAtPath(ctx, t.gallery, r.Gallery); err != nil {
+				return fmt.Errorf("setting gallery date for %s: %v", t.gallery.DisplayName(), err)
 			}
 		}
 

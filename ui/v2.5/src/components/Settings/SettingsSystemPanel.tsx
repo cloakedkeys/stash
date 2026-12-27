@@ -605,6 +605,14 @@ export const SettingsConfigurationPanel: React.FC = () => {
         />
 
         <BooleanSetting
+          id="generate-markers-on-save"
+          headingID="config.general.generate_markers_on_save.heading"
+          subHeadingID="config.general.generate_markers_on_save.description"
+          checked={general.generateMarkersOnSave ?? false}
+          onChange={(v) => saveGeneral({ generateMarkersOnSave: v })}
+        />
+
+        <BooleanSetting
           id="flat-vr-previews"
           headingID="config.general.flat_vr_previews.heading"
           subHeadingID="config.general.flat_vr_previews.description"

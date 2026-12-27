@@ -56,10 +56,14 @@ import {
   sceneFilterFromQuery,
   setSceneFilterQuery,
 } from "./sceneFilter";
+import { NotDuplicateOf, NotDuplicatesButton } from "./NotDuplicates";
 
 const CLASSNAME = "duplicate-checker";
 
 const defaultDurationDiff = "1";
+
+type DuplicateScene =
+  GQL.FindDuplicateScenesQuery["findDuplicateScenes"][number][number];
 
 function getGroupTotalSize(group: GQL.SlimSceneDataFragment[]) {
   // Sum all file sizes across all scenes in the group
@@ -82,6 +86,7 @@ export const SceneDuplicateChecker: React.FC = () => {
   // Only show the groups with this scene. Like in the full list, a group can
   // have scenes that are only similar to another one in it.
   const onlySceneID = query.get("scene")?.match(/^\d+$/)?.[0];
+  const showHidden = query.get("hidden") === "true";
   const hashDistance = Number.parseInt(query.get("distance") ?? "0", 10);
   const durationDiff = Number.parseFloat(
     query.get("durationDiff") ?? defaultDurationDiff
@@ -110,6 +115,7 @@ export const SceneDuplicateChecker: React.FC = () => {
     fetchPolicy: "no-cache",
     variables: {
       ...(matchStashID ? { stash_id: true } : {}),
+      ...(showHidden ? { include_rejected: true } : {}),
       distance: hashDistance,
       duration_diff: durationDiff,
       scene_filter: makeSceneFilter(sceneFilter),
@@ -744,10 +750,7 @@ export const SceneDuplicateChecker: React.FC = () => {
     }
   }
 
-  function onMergeClicked(
-    sceneGroup: GQL.SlimSceneDataFragment[],
-    scene: GQL.SlimSceneDataFragment
-  ) {
+  function onMergeClicked(sceneGroup: DuplicateScene[], scene: DuplicateScene) {
     const selected = scenes.flat().filter((s) => checkedScenes[s.id]);
 
     // if scenes in this group other than this scene are selected, then only
@@ -954,6 +957,22 @@ export const SceneDuplicateChecker: React.FC = () => {
             <Form.Text>
               <FormattedMessage id="dupe_check.scene_filter_description" />
             </Form.Text>
+          </Form.Group>
+
+          <Form.Group>
+            <Form.Check
+              type="checkbox"
+              id="show-not-duplicates"
+              label={intl.formatMessage({ id: "dupe_check.show_hidden" })}
+              checked={showHidden}
+              onChange={(e) => {
+                setQuery({
+                  hidden: e.currentTarget.checked ? "true" : undefined,
+                  page: undefined,
+                });
+                resetCheckboxSelection();
+              }}
+            />
           </Form.Group>
 
           {codecOptions.length > 0 && (
@@ -1168,6 +1187,15 @@ export const SceneDuplicateChecker: React.FC = () => {
                           </Link>
                         </p>
                         <p className="scene-path">{file?.path ?? ""}</p>
+                        {showHidden && (
+                          <NotDuplicateOf
+                            sceneID={scene.id}
+                            scenes={group.filter((s) =>
+                              scene.not_duplicate_of.some((n) => n.id === s.id)
+                            )}
+                            onChanged={() => refetch()}
+                          />
+                        )}
                       </td>
                       <td className="scene-details">
                         {maybeRenderPopoverButtonGroup(scene)}
@@ -1204,6 +1232,16 @@ export const SceneDuplicateChecker: React.FC = () => {
                         >
                           <FormattedMessage id="actions.merge_metadata_into_this" />
                         </Button>
+                        {i === 0 && (
+                          <NotDuplicatesButton
+                            group={group}
+                            isTicked={(id) => !!checkedScenes[id]}
+                            onChanged={() => {
+                              resetCheckboxSelection();
+                              refetch();
+                            }}
+                          />
+                        )}
                       </td>
                     </tr>
                   </>
