@@ -945,6 +945,7 @@ func (g *sceneGenerators) Generate(ctx context.Context, s *models.Scene, f *mode
 				ScenePaths:   g.paths.Scene,
 				Overwrite:    overwrite,
 			}
+			generator.FlatVR = flatVRFilter(f)
 
 			taskPreview := GeneratePreviewTask{
 				Scene:               *s,

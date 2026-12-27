@@ -1,0 +1,2054 @@
+{
+  "favorite 1": {
+    "saved": {
+      "favorite": {
+        "value": "true",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "favorite": true
+    }
+  },
+  "favorite 2": {
+    "saved": {
+      "favorite": {
+        "value": "false",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "favorite": false
+    }
+  },
+  "title 1": {
+    "saved": {
+      "title": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "title": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "title 2": {
+    "saved": {
+      "title": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "title": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "code 1": {
+    "saved": {
+      "code": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "code": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "code 2": {
+    "saved": {
+      "code": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "code": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "path 1": {
+    "saved": {
+      "path": {
+        "value": "/videos",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "path": {
+        "value": "/videos",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "folder 1": {
+    "saved": {
+      "folder": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            },
+            {
+              "id": "2",
+              "label": "Name 2"
+            }
+          ],
+          "excluded": [
+            {
+              "id": "3",
+              "label": "Name 3"
+            }
+          ],
+          "depth": -1
+        },
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "files_filter": {
+        "parent_folder": {
+          "value": [
+            "1",
+            "2"
+          ],
+          "excludes": [
+            "3"
+          ],
+          "modifier": "INCLUDES",
+          "depth": -1
+        }
+      }
+    }
+  },
+  "details 1": {
+    "saved": {
+      "details": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "details": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "details 2": {
+    "saved": {
+      "details": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "details": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "director 1": {
+    "saved": {
+      "director": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "director": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "director 2": {
+    "saved": {
+      "director": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "director": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "oshash 1": {
+    "saved": {
+      "oshash": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "oshash": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "oshash 2": {
+    "saved": {
+      "oshash": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "oshash": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "checksum 1": {
+    "saved": {
+      "checksum": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "checksum": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "checksum 2": {
+    "saved": {
+      "checksum": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "checksum": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "phash_distance 1": {
+    "saved": {
+      "phash_distance": {
+        "value": {
+          "value": "abcdef",
+          "distance": 4
+        },
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "phash_distance": {
+        "value": "abcdef",
+        "modifier": "EQUALS",
+        "distance": 4
+      }
+    }
+  },
+  "duplicated 1": {
+    "saved": {
+      "duplicated": {
+        "value": {
+          "phash": true,
+          "url": false
+        },
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "duplicated": {
+        "phash": true,
+        "url": false
+      }
+    }
+  },
+  "organized 1": {
+    "saved": {
+      "organized": {
+        "value": "true",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "organized": true
+    }
+  },
+  "organized 2": {
+    "saved": {
+      "organized": {
+        "value": "false",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "organized": false
+    }
+  },
+  "rating100 1": {
+    "saved": {
+      "rating100": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "rating100": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "rating100 2": {
+    "saved": {
+      "rating100": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "rating100": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "rating100 3": {
+    "saved": {
+      "rating100": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "rating100": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "o_counter 1": {
+    "saved": {
+      "o_counter": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "o_counter": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "o_counter 2": {
+    "saved": {
+      "o_counter": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "o_counter": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "o_counter 3": {
+    "saved": {
+      "o_counter": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "o_counter": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "resolution 1": {
+    "saved": {
+      "resolution": {
+        "value": "1080p",
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "resolution": {
+        "value": "FULL_HD",
+        "modifier": "GREATER_THAN"
+      }
+    }
+  },
+  "resolution 2": {
+    "saved": {
+      "resolution": {
+        "value": "4k",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "resolution": {
+        "value": "FOUR_K",
+        "modifier": "EQUALS"
+      }
+    }
+  },
+  "orientation 1": {
+    "saved": {
+      "orientation": {
+        "value": [
+          "Landscape",
+          "Square"
+        ],
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "orientation": {
+        "value": [
+          "LANDSCAPE",
+          "SQUARE"
+        ]
+      }
+    }
+  },
+  "framerate 1": {
+    "saved": {
+      "framerate": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "framerate": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "framerate 2": {
+    "saved": {
+      "framerate": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "framerate": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "framerate 3": {
+    "saved": {
+      "framerate": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "framerate": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "bitrate 1": {
+    "saved": {
+      "bitrate": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "bitrate": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "bitrate 2": {
+    "saved": {
+      "bitrate": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "bitrate": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "bitrate 3": {
+    "saved": {
+      "bitrate": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "bitrate": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "video_codec 1": {
+    "saved": {
+      "video_codec": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "video_codec": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "video_codec 2": {
+    "saved": {
+      "video_codec": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "video_codec": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "audio_codec 1": {
+    "saved": {
+      "audio_codec": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "audio_codec": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "audio_codec 2": {
+    "saved": {
+      "audio_codec": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "audio_codec": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "duration 1": {
+    "saved": {
+      "duration": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "duration": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "duration 2": {
+    "saved": {
+      "duration": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "duration": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "duration 3": {
+    "saved": {
+      "duration": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "duration": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "resume_time 1": {
+    "saved": {
+      "resume_time": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "resume_time": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "resume_time 2": {
+    "saved": {
+      "resume_time": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "resume_time": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "resume_time 3": {
+    "saved": {
+      "resume_time": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "resume_time": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "play_duration 1": {
+    "saved": {
+      "play_duration": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "play_duration": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "play_duration 2": {
+    "saved": {
+      "play_duration": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "play_duration": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "play_duration 3": {
+    "saved": {
+      "play_duration": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "play_duration": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "play_count 1": {
+    "saved": {
+      "play_count": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "play_count": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "play_count 2": {
+    "saved": {
+      "play_count": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "play_count": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "play_count 3": {
+    "saved": {
+      "play_count": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "play_count": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "last_played_at 1": {
+    "saved": {
+      "last_played_at": {
+        "value": {
+          "value": "2020-01-01 10:30",
+          "value2": "2021-01-01"
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "last_played_at": {
+        "modifier": "BETWEEN",
+        "value": "2020-01-01T10:30",
+        "value2": "2021-01-01"
+      }
+    }
+  },
+  "last_played_at 2": {
+    "saved": {
+      "last_played_at": {
+        "value": {
+          "value": "2020-01-01"
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "last_played_at": {
+        "modifier": "GREATER_THAN",
+        "value": "2020-01-01",
+        "value2": null
+      }
+    }
+  },
+  "has_markers 1": {
+    "saved": {
+      "has_markers": {
+        "value": "true",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "has_markers": "true"
+    }
+  },
+  "has_markers 2": {
+    "saved": {
+      "has_markers": {
+        "value": "false",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "has_markers": "false"
+    }
+  },
+  "is_missing 1": {
+    "saved": {
+      "is_missing": {
+        "value": "title",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "is_missing": "title"
+    }
+  },
+  "tags 1": {
+    "saved": {
+      "tags": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            },
+            {
+              "id": "2",
+              "label": "Name 2"
+            }
+          ],
+          "excluded": [
+            {
+              "id": "3",
+              "label": "Name 3"
+            }
+          ],
+          "depth": -1
+        },
+        "modifier": "INCLUDES_ALL"
+      }
+    },
+    "sent": {
+      "tags": {
+        "value": [
+          "1",
+          "2"
+        ],
+        "excludes": [
+          "3"
+        ],
+        "modifier": "INCLUDES_ALL",
+        "depth": -1
+      }
+    }
+  },
+  "tags 2": {
+    "saved": {
+      "tags": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            }
+          ],
+          "excluded": [],
+          "depth": -1
+        },
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "tags": {
+        "value": [
+          "1"
+        ],
+        "excludes": [],
+        "modifier": "EQUALS",
+        "depth": 0
+      }
+    }
+  },
+  "tags 3": {
+    "saved": {
+      "tags": {
+        "value": {
+          "items": [],
+          "excluded": [],
+          "depth": 0
+        },
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "tags": {
+        "value": [],
+        "excludes": [],
+        "modifier": "IS_NULL",
+        "depth": 0
+      }
+    }
+  },
+  "tag_count 1": {
+    "saved": {
+      "tag_count": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "tag_count": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "tag_count 2": {
+    "saved": {
+      "tag_count": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "tag_count": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "tag_count 3": {
+    "saved": {
+      "tag_count": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "tag_count": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "performer_tags 1": {
+    "saved": {
+      "performer_tags": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            },
+            {
+              "id": "2",
+              "label": "Name 2"
+            }
+          ],
+          "excluded": [
+            {
+              "id": "3",
+              "label": "Name 3"
+            }
+          ],
+          "depth": -1
+        },
+        "modifier": "INCLUDES_ALL"
+      }
+    },
+    "sent": {
+      "performer_tags": {
+        "value": [
+          "1",
+          "2"
+        ],
+        "excludes": [
+          "3"
+        ],
+        "modifier": "INCLUDES_ALL",
+        "depth": -1
+      }
+    }
+  },
+  "performer_tags 2": {
+    "saved": {
+      "performer_tags": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            }
+          ],
+          "excluded": [],
+          "depth": -1
+        },
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "performer_tags": {
+        "value": [
+          "1"
+        ],
+        "excludes": [],
+        "modifier": "EQUALS",
+        "depth": 0
+      }
+    }
+  },
+  "performer_tags 3": {
+    "saved": {
+      "performer_tags": {
+        "value": {
+          "items": [],
+          "excluded": [],
+          "depth": 0
+        },
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "performer_tags": {
+        "value": [],
+        "excludes": [],
+        "modifier": "IS_NULL",
+        "depth": 0
+      }
+    }
+  },
+  "performers 1": {
+    "saved": {
+      "performers": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            },
+            {
+              "id": "2",
+              "label": "Name 2"
+            }
+          ],
+          "excluded": [
+            {
+              "id": "3",
+              "label": "Name 3"
+            }
+          ]
+        },
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "performers": {
+        "value": [
+          "1",
+          "2"
+        ],
+        "excludes": [
+          "3"
+        ],
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "performer_count 1": {
+    "saved": {
+      "performer_count": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "performer_count": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "performer_count 2": {
+    "saved": {
+      "performer_count": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "performer_count": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "performer_count 3": {
+    "saved": {
+      "performer_count": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "performer_count": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "performer_age 1": {
+    "saved": {
+      "performer_age": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "performer_age": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "performer_age 2": {
+    "saved": {
+      "performer_age": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "performer_age": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "performer_age 3": {
+    "saved": {
+      "performer_age": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "performer_age": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "performer_favorite 1": {
+    "saved": {
+      "performer_favorite": {
+        "value": "true",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "performer_favorite": true
+    }
+  },
+  "performer_favorite 2": {
+    "saved": {
+      "performer_favorite": {
+        "value": "false",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "performer_favorite": false
+    }
+  },
+  "studios 1": {
+    "saved": {
+      "studios": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            },
+            {
+              "id": "2",
+              "label": "Name 2"
+            }
+          ],
+          "excluded": [
+            {
+              "id": "3",
+              "label": "Name 3"
+            }
+          ],
+          "depth": -1
+        },
+        "modifier": "INCLUDES_ALL"
+      }
+    },
+    "sent": {
+      "studios": {
+        "value": [
+          "1",
+          "2"
+        ],
+        "excludes": [
+          "3"
+        ],
+        "modifier": "INCLUDES_ALL",
+        "depth": -1
+      }
+    }
+  },
+  "studios 2": {
+    "saved": {
+      "studios": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            }
+          ],
+          "excluded": [],
+          "depth": -1
+        },
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "studios": {
+        "value": [
+          "1"
+        ],
+        "excludes": [],
+        "modifier": "EQUALS",
+        "depth": 0
+      }
+    }
+  },
+  "studios 3": {
+    "saved": {
+      "studios": {
+        "value": {
+          "items": [],
+          "excluded": [],
+          "depth": 0
+        },
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "studios": {
+        "value": [],
+        "excludes": [],
+        "modifier": "IS_NULL",
+        "depth": 0
+      }
+    }
+  },
+  "groups 1": {
+    "saved": {
+      "groups": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            },
+            {
+              "id": "2",
+              "label": "Name 2"
+            }
+          ],
+          "excluded": [
+            {
+              "id": "3",
+              "label": "Name 3"
+            }
+          ],
+          "depth": -1
+        },
+        "modifier": "INCLUDES_ALL"
+      }
+    },
+    "sent": {
+      "groups": {
+        "value": [
+          "1",
+          "2"
+        ],
+        "excludes": [
+          "3"
+        ],
+        "modifier": "INCLUDES_ALL",
+        "depth": -1
+      }
+    }
+  },
+  "groups 2": {
+    "saved": {
+      "groups": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            }
+          ],
+          "excluded": [],
+          "depth": -1
+        },
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "groups": {
+        "value": [
+          "1"
+        ],
+        "excludes": [],
+        "modifier": "EQUALS",
+        "depth": 0
+      }
+    }
+  },
+  "groups 3": {
+    "saved": {
+      "groups": {
+        "value": {
+          "items": [],
+          "excluded": [],
+          "depth": 0
+        },
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "groups": {
+        "value": [],
+        "excludes": [],
+        "modifier": "IS_NULL",
+        "depth": 0
+      }
+    }
+  },
+  "movies 1": {
+    "saved": {
+      "groups": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            },
+            {
+              "id": "2",
+              "label": "Name 2"
+            }
+          ],
+          "excluded": [
+            {
+              "id": "3",
+              "label": "Name 3"
+            }
+          ],
+          "depth": -1
+        },
+        "modifier": "INCLUDES_ALL"
+      }
+    },
+    "sent": {
+      "groups": {
+        "value": [
+          "1",
+          "2"
+        ],
+        "excludes": [
+          "3"
+        ],
+        "modifier": "INCLUDES_ALL",
+        "depth": -1
+      }
+    }
+  },
+  "movies 2": {
+    "saved": {
+      "groups": {
+        "value": {
+          "items": [
+            {
+              "id": "1",
+              "label": "Name 1"
+            }
+          ],
+          "excluded": [],
+          "depth": -1
+        },
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "groups": {
+        "value": [
+          "1"
+        ],
+        "excludes": [],
+        "modifier": "EQUALS",
+        "depth": 0
+      }
+    }
+  },
+  "movies 3": {
+    "saved": {
+      "groups": {
+        "value": {
+          "items": [],
+          "excluded": [],
+          "depth": 0
+        },
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "groups": {
+        "value": [],
+        "excludes": [],
+        "modifier": "IS_NULL",
+        "depth": 0
+      }
+    }
+  },
+  "galleries 1": {
+    "saved": {
+      "galleries": {
+        "value": [
+          {
+            "id": "1",
+            "label": "Name 1"
+          },
+          {
+            "id": "2",
+            "label": "Name 2"
+          }
+        ],
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "galleries": {
+        "value": [
+          "1",
+          "2"
+        ],
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "url 1": {
+    "saved": {
+      "url": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "url": {
+        "value": "some text",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "url 2": {
+    "saved": {
+      "url": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "url": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "stash_id_endpoint 1": {
+    "saved": {
+      "stash_id_endpoint": {
+        "value": {
+          "endpoint": "https://box",
+          "stashID": "x-y"
+        },
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "stash_id_endpoint": {
+        "endpoint": "https://box",
+        "stash_id": "x-y",
+        "modifier": "EQUALS"
+      }
+    }
+  },
+  "stash_id_count 1": {
+    "saved": {
+      "stash_id_count": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "stash_id_count": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "stash_id_count 2": {
+    "saved": {
+      "stash_id_count": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "stash_id_count": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "stash_id_count 3": {
+    "saved": {
+      "stash_id_count": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "stash_id_count": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "interactive 1": {
+    "saved": {
+      "interactive": {
+        "value": "true",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "interactive": true
+    }
+  },
+  "interactive 2": {
+    "saved": {
+      "interactive": {
+        "value": "false",
+        "modifier": "EQUALS"
+      }
+    },
+    "sent": {
+      "interactive": false
+    }
+  },
+  "captions 1": {
+    "saved": {
+      "captions": {
+        "value": "Deutsch",
+        "modifier": "INCLUDES"
+      }
+    },
+    "sent": {
+      "captions": {
+        "value": "de",
+        "modifier": "INCLUDES"
+      }
+    }
+  },
+  "captions 2": {
+    "saved": {
+      "captions": {
+        "value": "Unknown",
+        "modifier": "EXCLUDES"
+      }
+    },
+    "sent": {
+      "captions": {
+        "value": "00",
+        "modifier": "EXCLUDES"
+      }
+    }
+  },
+  "captions 3": {
+    "saved": {
+      "captions": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "captions": {
+        "value": "",
+        "modifier": "IS_NULL"
+      }
+    }
+  },
+  "interactive_speed 1": {
+    "saved": {
+      "interactive_speed": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "interactive_speed": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "interactive_speed 2": {
+    "saved": {
+      "interactive_speed": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "interactive_speed": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "interactive_speed 3": {
+    "saved": {
+      "interactive_speed": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "interactive_speed": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "file_count 1": {
+    "saved": {
+      "file_count": {
+        "value": {
+          "value": 10,
+          "value2": 20
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "file_count": {
+        "modifier": "BETWEEN",
+        "value": 10,
+        "value2": 20
+      }
+    }
+  },
+  "file_count 2": {
+    "saved": {
+      "file_count": {
+        "value": {
+          "value": 5
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "file_count": {
+        "modifier": "GREATER_THAN",
+        "value": 5
+      }
+    }
+  },
+  "file_count 3": {
+    "saved": {
+      "file_count": {
+        "value": {},
+        "modifier": "IS_NULL"
+      }
+    },
+    "sent": {
+      "file_count": {
+        "modifier": "IS_NULL",
+        "value": 0
+      }
+    }
+  },
+  "date 1": {
+    "saved": {
+      "date": {
+        "value": {
+          "value": "2020-01-01",
+          "value2": "2021-01-01"
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "date": {
+        "modifier": "BETWEEN",
+        "value": "2020-01-01",
+        "value2": "2021-01-01"
+      }
+    }
+  },
+  "date 2": {
+    "saved": {
+      "date": {
+        "value": {
+          "value": "2020-01-01"
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "date": {
+        "modifier": "GREATER_THAN",
+        "value": "2020-01-01"
+      }
+    }
+  },
+  "production_date 1": {
+    "saved": {
+      "production_date": {
+        "value": {
+          "value": "2020-01-01",
+          "value2": "2021-01-01"
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "production_date": {
+        "modifier": "BETWEEN",
+        "value": "2020-01-01",
+        "value2": "2021-01-01"
+      }
+    }
+  },
+  "production_date 2": {
+    "saved": {
+      "production_date": {
+        "value": {
+          "value": "2020-01-01"
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "production_date": {
+        "modifier": "GREATER_THAN",
+        "value": "2020-01-01"
+      }
+    }
+  },
+  "created_at 1": {
+    "saved": {
+      "created_at": {
+        "value": {
+          "value": "2020-01-01 10:30",
+          "value2": "2021-01-01"
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "created_at": {
+        "modifier": "BETWEEN",
+        "value": "2020-01-01T10:30",
+        "value2": "2021-01-01"
+      }
+    }
+  },
+  "created_at 2": {
+    "saved": {
+      "created_at": {
+        "value": {
+          "value": "2020-01-01"
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "created_at": {
+        "modifier": "GREATER_THAN",
+        "value": "2020-01-01",
+        "value2": null
+      }
+    }
+  },
+  "updated_at 1": {
+    "saved": {
+      "updated_at": {
+        "value": {
+          "value": "2020-01-01 10:30",
+          "value2": "2021-01-01"
+        },
+        "modifier": "BETWEEN"
+      }
+    },
+    "sent": {
+      "updated_at": {
+        "modifier": "BETWEEN",
+        "value": "2020-01-01T10:30",
+        "value2": "2021-01-01"
+      }
+    }
+  },
+  "updated_at 2": {
+    "saved": {
+      "updated_at": {
+        "value": {
+          "value": "2020-01-01"
+        },
+        "modifier": "GREATER_THAN"
+      }
+    },
+    "sent": {
+      "updated_at": {
+        "modifier": "GREATER_THAN",
+        "value": "2020-01-01",
+        "value2": null
+      }
+    }
+  },
+  "custom_fields": {
+    "saved": {
+      "custom_fields": [
+        {
+          "field": "f",
+          "modifier": "EQUALS",
+          "value": [
+            "x"
+          ]
+        }
+      ]
+    },
+    "sent": {
+      "custom_fields": [
+        {
+          "field": "f",
+          "modifier": "EQUALS",
+          "value": [
+            "x"
+          ]
+        }
+      ]
+    }
+  },
+  "same kind twice": {
+    "saved": {
+      "title": {
+        "value": "a",
+        "modifier": "INCLUDES"
+      },
+      "AND": {
+        "title": {
+          "value": "b",
+          "modifier": "INCLUDES"
+        }
+      }
+    },
+    "sent": {
+      "title": {
+        "value": "a",
+        "modifier": "INCLUDES"
+      },
+      "AND": {
+        "title": {
+          "value": "b",
+          "modifier": "INCLUDES"
+        }
+      }
+    }
+  },
+  "groups": {
+    "saved": {
+      "organized": {
+        "value": "true",
+        "modifier": "EQUALS"
+      },
+      "ALL_OF": [
+        {
+          "title": {
+            "value": "a",
+            "modifier": "INCLUDES"
+          },
+          "OR": {
+            "title": {
+              "value": "b",
+              "modifier": "INCLUDES"
+            }
+          }
+        },
+        {
+          "NOT": {
+            "tags": {
+              "value": {
+                "items": [
+                  {
+                    "id": "1",
+                    "label": "Name 1"
+                  },
+                  {
+                    "id": "2",
+                    "label": "Name 2"
+                  }
+                ],
+                "excluded": [
+                  {
+                    "id": "3",
+                    "label": "Name 3"
+                  }
+                ],
+                "depth": -1
+              },
+              "modifier": "INCLUDES"
+            },
+            "OR": {
+              "rating100": {
+                "value": {
+                  "value": 60
+                },
+                "modifier": "GREATER_THAN"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sent": {
+      "organized": true,
+      "ALL_OF": [
+        {
+          "title": {
+            "value": "a",
+            "modifier": "INCLUDES"
+          },
+          "OR": {
+            "title": {
+              "value": "b",
+              "modifier": "INCLUDES"
+            }
+          }
+        },
+        {
+          "NOT": {
+            "tags": {
+              "value": [
+                "1",
+                "2"
+              ],
+              "excludes": [
+                "3"
+              ],
+              "modifier": "INCLUDES",
+              "depth": -1
+            },
+            "OR": {
+              "rating100": {
+                "modifier": "GREATER_THAN",
+                "value": 60
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

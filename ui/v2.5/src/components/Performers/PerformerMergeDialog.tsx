@@ -73,6 +73,9 @@ const PerformerMergeDetails: React.FC<IPerformerMergeDetailsProps> = ({
   const [disambiguation, setDisambiguation] = useState<ScrapeResult<string>>(
     new ScrapeResult<string>(dest.disambiguation)
   );
+  const [sortName, setSortName] = useState<ScrapeResult<string>>(
+    new ScrapeResult<string>(dest.sort_name)
+  );
   const [aliases, setAliases] = useState<ScrapeResult<string[]>>(
     new ScrapeResult<string[]>(dest.alias_list)
   );
@@ -180,6 +183,13 @@ const PerformerMergeDetails: React.FC<IPerformerMergeDetailsProps> = ({
         dest.disambiguation,
         sources.find((s) => s.disambiguation)?.disambiguation,
         !dest.disambiguation
+      )
+    );
+    setSortName(
+      new ScrapeResult(
+        dest.sort_name,
+        sources.find((s) => s.sort_name)?.sort_name,
+        !dest.sort_name
       )
     );
 
@@ -396,6 +406,7 @@ const PerformerMergeDetails: React.FC<IPerformerMergeDetailsProps> = ({
       hasScrapedValues([
         name,
         disambiguation,
+        sortName,
         aliases,
         birthdate,
         deathDate,
@@ -423,6 +434,7 @@ const PerformerMergeDetails: React.FC<IPerformerMergeDetailsProps> = ({
   }, [
     name,
     disambiguation,
+    sortName,
     aliases,
     birthdate,
     deathDate,
@@ -478,6 +490,12 @@ const PerformerMergeDetails: React.FC<IPerformerMergeDetailsProps> = ({
           title={intl.formatMessage({ id: "disambiguation" })}
           result={disambiguation}
           onChange={(value) => setDisambiguation(value)}
+        />
+        <ScrapedInputGroupRow
+          field="sort_name"
+          title={intl.formatMessage({ id: "sort_name" })}
+          result={sortName}
+          onChange={(value) => setSortName(value)}
         />
         <ScrapedStringListRow
           field="aliases"
@@ -650,6 +668,7 @@ const PerformerMergeDetails: React.FC<IPerformerMergeDetailsProps> = ({
         id: dest.id,
         name: name.getNewValue(),
         disambiguation: disambiguation.getNewValue(),
+        sort_name: sortName.getNewValue(),
         alias_list: aliases
           .getNewValue()
           ?.map((s) => s.trim())
