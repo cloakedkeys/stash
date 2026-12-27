@@ -881,6 +881,11 @@
         }
       },
       "editing": {
+        "default_gender": {
+          "description": "Used for new performers if no gender is given.",
+          "heading": "Default gender",
+          "none": "None"
+        },
         "auto_save_confirmed_fields": {
           "description": "Save scene changes to tags, performers and other picked fields without pressing Save.",
           "heading": "Auto-save on selection"
