@@ -14,13 +14,44 @@ import (
 const maxStashBoxSceneChanges = 40
 
 func (r *queryResolver) StashBoxSceneChanges(ctx context.Context, input StashBoxSceneChangeInput) ([]*StashBoxSceneChangeResult, error) {
+	// before any is read
+	if len(sliceutil.AppendUniques(nil, input.SceneIds)) > maxStashBoxSceneChanges {
+		return nil, fmt.Errorf("only %d scenes can be checked at once: use stashBoxSceneChangesJob for more", maxStashBoxSceneChanges)
+	}
+	check, err := r.newStashBoxSceneCheck(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if len(check.matches) > maxStashBoxSceneChanges {
+		return nil, fmt.Errorf("only %d scenes can be checked at once: use stashBoxSceneChangesJob for more", maxStashBoxSceneChanges)
+	}
+
+	ret := []*StashBoxSceneChangeResult{}
+	for _, m := range check.matches {
+		result, err := check.run(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		ret = append(ret, result)
+	}
+	return ret, nil
+}
+
+type stashBoxSceneMatch struct {
+	sceneID int
+	models.StashID
+}
+
+type stashBoxSceneCheck struct {
+	client  *stashbox.Client
+	matches []stashBoxSceneMatch
+}
+
+// newStashBoxSceneCheck finds the matches of the scenes with the stash-box.
+func (r *Resolver) newStashBoxSceneCheck(ctx context.Context, input StashBoxSceneChangeInput) (*stashBoxSceneCheck, error) {
 	sceneIDs, err := stringslice.StringSliceToIntSlice(input.SceneIds)
 	if err != nil {
 		return nil, fmt.Errorf("converting scene ids: %w", err)
-	}
-	sceneIDs = sliceutil.AppendUniques(nil, sceneIDs)
-	if len(sceneIDs) > maxStashBoxSceneChanges {
-		return nil, fmt.Errorf("only %d scenes can be checked at once", maxStashBoxSceneChanges)
 	}
 
 	box, err := resolveStashBox(nil, &input.StashBoxEndpoint)
@@ -28,33 +59,46 @@ func (r *queryResolver) StashBoxSceneChanges(ctx context.Context, input StashBox
 		return nil, err
 	}
 
-	matches := make(map[int][]models.StashID)
-	if err := r.withReadTxn(ctx, func(ctx context.Context) error {
-		for _, id := range sceneIDs {
-			if matches[id], err = r.repository.Scene.GetStashIDs(ctx, id); err != nil {
+	ret := &stashBoxSceneCheck{client: r.newStashBoxClient(*box)}
+	err = r.withReadTxn(ctx, func(ctx context.Context) error {
+		qb := r.repository.Scene
+		// leaves out scenes that were deleted meanwhile, as before
+		found, err := qb.FindByIDs(ctx, sliceutil.AppendUniques(nil, sceneIDs))
+		if err != nil {
+			return err
+		}
+		ids := make([]int, len(found))
+		for i, s := range found {
+			ids[i] = s.ID
+		}
+		// and those that this user can't see
+		scenes, err := qb.FindMany(ctx, ids)
+		if err != nil {
+			return err
+		}
+		for _, s := range scenes {
+			stashIDs, err := qb.GetStashIDs(ctx, s.ID)
+			if err != nil {
 				return err
+			}
+			for _, id := range stashIDs {
+				if id.Endpoint == box.Endpoint {
+					ret.matches = append(ret.matches, stashBoxSceneMatch{s.ID, id})
+				}
 			}
 		}
 		return nil
-	}); err != nil {
-		return nil, err
-	}
+	})
+	return ret, err
+}
 
-	client := r.newStashBoxClient(*box)
-	ret := []*StashBoxSceneChangeResult{}
-	for _, id := range sceneIDs {
-		for _, match := range matches[id] {
-			if match.Endpoint != box.Endpoint {
-				continue
-			}
-			info, err := client.FindSceneUpdateInfo(ctx, match.StashID)
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-			ret = append(ret, stashBoxSceneChange(id, match, info, err))
-		}
+// run checks one match. It only returns an error if it was cancelled.
+func (c *stashBoxSceneCheck) run(ctx context.Context, m stashBoxSceneMatch) (*StashBoxSceneChangeResult, error) {
+	info, err := c.client.FindSceneUpdateInfo(ctx, m.StashID.StashID)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
 	}
-	return ret, nil
+	return stashBoxSceneChange(m.sceneID, m.StashID, info, err), nil
 }
 
 func stashBoxSceneChange(sceneID int, match models.StashID, info *stashbox.SceneUpdateInfo, err error) *StashBoxSceneChangeResult {

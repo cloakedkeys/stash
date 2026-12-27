@@ -185,6 +185,8 @@ type Query {
 
   "Checks whether the stash-box scenes that up to 40 scenes were matched with have changed since. Scenes without a match are left out."
   stashBoxSceneChanges(input: StashBoxSceneChangeInput!): [StashBoxSceneChangeResult!]! @hasRole(role: MODIFY)
+  "What a job of stashBoxSceneChangesJob found so far. Null if it isn't known anymore, or was started by somebody else."
+  stashBoxSceneChangesJobResult(job_id: ID!): StashBoxSceneChangesJobResult @hasRole(role: MODIFY)
 
   "Scrape for a single scene"
   scrapeSingleScene(
@@ -806,6 +808,12 @@ type Mutation {
   "Run batch tag tag task. Returns the job ID."
   stashBoxBatchTagTag(input: StashBoxBatchTagInput!): String!
     @hasRole(role: ADMIN)
+
+  "Checks any number of scenes for changes on the stash-box, as a job. Returns the job ID."
+  stashBoxSceneChangesJob(input: StashBoxSceneChangeInput!): ID!
+    @hasRole(role: MODIFY)
+  "Stops a job of stashBoxSceneChangesJob that this user started."
+  stopStashBoxSceneChangesJob(job_id: ID!): Boolean! @hasRole(role: MODIFY)
 
   "Enables DLNA for an optional duration. Has no effect if DLNA is enabled by default"
   enableDLNA(input: EnableDLNAInput!): Boolean! @hasRole(role: ADMIN)
