@@ -821,3 +821,15 @@ func InvalidatePerformerImages(ctx context.Context, ids ...int) {
 		ldrs.PerformerImages.Clear(id)
 	}
 }
+
+// InvalidateNotDuplicateOf makes later mutation fields in the same request see
+// changed pairs. A change of one scene can be one of many others.
+func InvalidateNotDuplicateOf(ctx context.Context) {
+	ldrs, ok := ctx.Value(loadersCtxKey).(Loaders)
+	if !ok || ldrs.SceneNotDuplicateOf == nil {
+		return
+	}
+	ldrs.SceneNotDuplicateOf.mu.Lock()
+	defer ldrs.SceneNotDuplicateOf.mu.Unlock()
+	ldrs.SceneNotDuplicateOf.cache = nil
+}

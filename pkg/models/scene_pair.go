@@ -13,6 +13,16 @@ func NewScenePair(a, b int) ScenePair {
 	return ScenePair{a, b}
 }
 
+// ScenePairFilter returns a function that returns true for the scenes of any of
+// the pairs.
+func ScenePairFilter(pairs []ScenePair) func(a, b int) bool {
+	has := make(map[ScenePair]bool, len(pairs))
+	for _, p := range pairs {
+		has[p] = true
+	}
+	return func(a, b int) bool { return has[NewScenePair(a, b)] }
+}
+
 // SceneDuplicateRejecter stores which scenes aren't duplicates of each other.
 type SceneDuplicateRejecter interface {
 	RejectDuplicates(ctx context.Context, pairs []ScenePair) (int, error)

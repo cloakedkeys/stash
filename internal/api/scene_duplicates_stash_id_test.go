@@ -67,7 +67,7 @@ func TestSceneDuplicatesReject(t *testing.T) {
 		}
 		return nil
 	}))
-	srv := loaders.Middleware{Repository: db.Repository()}.Middleware(newTestGraphQLServer(&Resolver{repository: db.Repository()}))
+	srv := loaders.Middleware{Repository: db.Repository()}.Middleware(newTestGraphQLServer(&Resolver{repository: db.Repository(), hookExecutor: &mockHookExecutor{}}))
 
 	find := func(args string, want ...string) {
 		t.Helper()
@@ -88,6 +88,11 @@ func TestSceneDuplicatesReject(t *testing.T) {
 
 	body := customFieldsRequest(t, srv, reader, `{ findScenes(filter:{sort:"id"}) { scenes { not_duplicate_of { id } } } }`, `{}`)
 	require.JSONEq(t, fmt.Sprintf(`{"data":{"findScenes":{"scenes":[{"not_duplicate_of":[{"id":"%d"},{"id":"%d"}]},{"not_duplicate_of":[{"id":"%[3]d"}]},{"not_duplicate_of":[{"id":"%[3]d"}]}]}}}`, ids[1], ids[2], ids[0]), body)
+
+	// several in one request, where the first answer is cached
+	pairs := `sceneUserDataUpdate(input:{id:"%[1]d"}) { not_duplicate_of { id } }`
+	body = customFieldsRequest(t, srv, editor, fmt.Sprintf(`mutation($i: SceneDuplicatePairsInput!) { a:`+pairs+` sceneDuplicatesRestore(input:$i) b:`+pairs+` sceneDuplicatesReject(input:$i) c:`+pairs+` }`, ids[1]), `{"i":`+first+`}`)
+	require.JSONEq(t, fmt.Sprintf(`{"data":{"a":{"not_duplicate_of":[{"id":"%[1]d"}]},"sceneDuplicatesRestore":2,"b":{"not_duplicate_of":[]},"sceneDuplicatesReject":2,"c":{"not_duplicate_of":[{"id":"%[1]d"}]}}}`, ids[0]), body)
 
 	require.JSONEq(t, `{"data":{"sceneDuplicatesRestore":2}}`, change(editor, "sceneDuplicatesRestore", first))
 	find("", all)

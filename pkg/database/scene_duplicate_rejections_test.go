@@ -4,6 +4,8 @@ package database_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -84,4 +86,85 @@ func TestSceneDuplicateRejections(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, 990, n)
 	})
+}
+
+// 1 and 2 are similar, and 2 and 3, but 1 and 3 aren't.
+func TestFindDuplicatesWithRejectedChain(t *testing.T) {
+	runWithRollbackTxn(t, "chain", func(t *testing.T, ctx context.Context) {
+		folder := &models.Folder{Path: "rejected_chain"}
+		require.NoError(t, db.Folder().Create(ctx, folder))
+		var ids []int
+		for i, bits := range []int64{0, 1, 3} {
+			basename := fmt.Sprintf("chain_%d.mp4", i)
+			f := &models.VideoFile{BaseFile: &models.BaseFile{
+				Path: folder.Path + "/" + basename, Basename: basename, ParentFolderID: folder.ID,
+				Fingerprints: models.Fingerprints{{Type: models.FingerprintTypePhash, Fingerprint: int64(0x3c3c5a5a3c3c5a5a) ^ bits}},
+			}, Duration: 10}
+			require.NoError(t, db.File().Create(ctx, f))
+			s := models.NewScene()
+			require.NoError(t, db.Scene().Create(ctx, &s, []models.FileID{f.ID}))
+			ids = append(ids, s.ID)
+		}
+
+		find := func(rejected ...models.ScenePair) [][]int {
+			groups, err := db.Scene().FindDuplicates(ctx, 1, -1, nil, false, rejected)
+			require.NoError(t, err)
+			var ret [][]int
+			for _, g := range groups {
+				var group []int
+				for _, s := range g {
+					if slices.Contains(ids, s.ID) {
+						group = append(group, s.ID)
+					}
+				}
+				if len(group) > 0 {
+					ret = append(ret, group)
+				}
+			}
+			return ret
+		}
+		assert.Equal(t, [][]int{ids}, find())
+		assert.Equal(t, [][]int{ids[1:]}, find(models.NewScenePair(ids[0], ids[1])))
+		assert.Empty(t, find(models.NewScenePair(ids[0], ids[1]), models.NewScenePair(ids[1], ids[2])))
+	})
+}
+
+// A pair that's added while its scene is merged must not get lost without an error.
+func TestRejectDuplicatesDuringMerge(t *testing.T) {
+	var ids []int
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		for range 3 {
+			s := models.NewScene()
+			if err := db.Scene().Create(ctx, &s, nil); err != nil {
+				return err
+			}
+			ids = append(ids, s.ID)
+		}
+		return nil
+	}))
+	source, dest, other := ids[0], ids[1], ids[2]
+	defer func() {
+		require.NoError(t, withTxn(func(ctx context.Context) error {
+			if err := db.Scene().Destroy(ctx, dest); err != nil {
+				return err
+			}
+			return db.Scene().Destroy(ctx, other)
+		}))
+	}()
+
+	done := make(chan error)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		if err := db.Scene().MergeDuplicateRejections(ctx, dest, []int{source}); err != nil {
+			return err
+		}
+		go func() {
+			done <- withTxn(func(ctx context.Context) error {
+				_, err := db.Scene().RejectDuplicates(ctx, []models.ScenePair{models.NewScenePair(source, other)})
+				return err
+			})
+		}()
+		waitUntilBlocked(t)
+		return db.Scene().Destroy(ctx, source)
+	}))
+	require.Error(t, <-done, "the scene is gone")
 }

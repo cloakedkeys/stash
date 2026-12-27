@@ -699,13 +699,13 @@ func (_m *SceneReaderWriter) FindByPrimaryFileID(ctx context.Context, fileID mod
 	return r0, r1
 }
 
-// FindDuplicates provides a mock function with given fields: ctx, distance, durationDiff, filter, stashID
-func (_m *SceneReaderWriter) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool) ([][]*models.Scene, error) {
-	ret := _m.Called(ctx, distance, durationDiff, filter, stashID)
+// FindDuplicates provides a mock function with given fields: ctx, distance, durationDiff, filter, stashID, rejected
+func (_m *SceneReaderWriter) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool, rejected []models.ScenePair) ([][]*models.Scene, error) {
+	ret := _m.Called(ctx, distance, durationDiff, filter, stashID, rejected)
 
 	var r0 [][]*models.Scene
-	if rf, ok := ret.Get(0).(func(context.Context, int, float64, *models.SceneFilterType, bool) [][]*models.Scene); ok {
-		r0 = rf(ctx, distance, durationDiff, filter, stashID)
+	if rf, ok := ret.Get(0).(func(context.Context, int, float64, *models.SceneFilterType, bool, []models.ScenePair) [][]*models.Scene); ok {
+		r0 = rf(ctx, distance, durationDiff, filter, stashID, rejected)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([][]*models.Scene)
@@ -713,8 +713,8 @@ func (_m *SceneReaderWriter) FindDuplicates(ctx context.Context, distance int, d
 	}
 
 	var r1 error
-	if rf, ok := ret.Get(1).(func(context.Context, int, float64, *models.SceneFilterType, bool) error); ok {
-		r1 = rf(ctx, distance, durationDiff, filter, stashID)
+	if rf, ok := ret.Get(1).(func(context.Context, int, float64, *models.SceneFilterType, bool, []models.ScenePair) error); ok {
+		r1 = rf(ctx, distance, durationDiff, filter, stashID, rejected)
 	} else {
 		r1 = ret.Error(1)
 	}

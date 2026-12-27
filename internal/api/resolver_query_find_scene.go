@@ -240,12 +240,15 @@ func (r *queryResolver) FindDuplicateScenes(ctx context.Context, distance *int, 
 		durDiff = *durationDiff
 	}
 	if err := r.withReadTxn(ctx, func(ctx context.Context) error {
-		ret, err = r.repository.Scene.FindDuplicates(ctx, dist, durDiff, sceneFilter, stashID != nil && *stashID)
-		if err != nil || (includeRejected != nil && *includeRejected) {
-			return err
+		var rejected []models.ScenePair
+		if includeRejected == nil || !*includeRejected {
+			rejected, err = r.repository.Scene.GetDuplicateRejections(ctx)
+			if err != nil {
+				return err
+			}
 		}
 
-		rejected, err := r.repository.Scene.GetDuplicateRejections(ctx)
+		ret, err = r.repository.Scene.FindDuplicates(ctx, dist, durDiff, sceneFilter, stashID != nil && *stashID, rejected)
 		if err != nil {
 			return err
 		}

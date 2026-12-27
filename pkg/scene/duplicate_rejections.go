@@ -10,18 +10,18 @@ import (
 // MaxDuplicatePairs is how many pairs of scenes one request can have.
 const MaxDuplicatePairs = 5000
 
-// WithoutRejected leaves out what isn't a duplicate. In each group, every scene
-// is paired with every other one. Without the rejected pairs, scenes that are
-// still connected stay together, also by way of another scene.
+// WithoutRejected leaves out what isn't a duplicate, from groups where every
+// scene matches every other one. Scenes that are still connected without the
+// rejected pairs stay together, also by way of another scene.
+//
+// It changes nothing in groups of scenes that are only similar, if
+// FindDuplicates had the same pairs.
 func WithoutRejected(groups [][]*models.Scene, rejected []models.ScenePair) [][]*models.Scene {
 	if len(rejected) == 0 {
 		return groups
 	}
 
-	isRejected := make(map[models.ScenePair]bool, len(rejected))
-	for _, p := range rejected {
-		isRejected[p] = true
-	}
+	isRejected := models.ScenePairFilter(rejected)
 
 	ret := make([][]*models.Scene, 0, len(groups))
 	for _, group := range groups {
@@ -32,7 +32,7 @@ func WithoutRejected(groups [][]*models.Scene, rejected []models.ScenePair) [][]
 			for i := 0; i < len(connected); i++ {
 				var others []*models.Scene
 				for _, s := range left {
-					if isRejected[models.NewScenePair(connected[i].ID, s.ID)] {
+					if isRejected(connected[i].ID, s.ID) {
 						others = append(others, s)
 					} else {
 						connected = append(connected, s)
@@ -66,6 +66,11 @@ func inOrderOf(group, scenes []*models.Scene) []*models.Scene {
 // DuplicatePairs returns every pair of the scenes, or if there are others, each
 // of the scenes with each of the others.
 func DuplicatePairs(sceneIDs, otherIDs []int) ([]models.ScenePair, error) {
+	// so many can't be fine, and the number of pairs could be too large for an int
+	if max(len(sceneIDs), len(otherIDs)) > MaxDuplicatePairs {
+		return nil, fmt.Errorf("only %d pairs of scenes are allowed at once", MaxDuplicatePairs)
+	}
+
 	seen := map[int]bool{}
 	for _, id := range append(append([]int{}, sceneIDs...), otherIDs...) {
 		if seen[id] {

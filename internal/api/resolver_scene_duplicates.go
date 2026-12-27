@@ -67,5 +67,6 @@ func (r *mutationResolver) changeDuplicatePairs(ctx context.Context, input Scene
 		ret, err = change(ctx, pairs)
 		return err
 	})
+	loaders.InvalidateNotDuplicateOf(ctx)
 	return ret, err
 }

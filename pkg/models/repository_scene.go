@@ -28,7 +28,10 @@ type SceneFinder interface {
 	FindByPerformerID(ctx context.Context, performerID int) ([]*Scene, error)
 	FindByGalleryID(ctx context.Context, performerID int) ([]*Scene, error)
 	FindByGroupID(ctx context.Context, groupID int) ([]*Scene, error)
-	FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *SceneFilterType, stashID bool) ([][]*Scene, error)
+	// FindDuplicates returns groups of similar scenes. With a distance, the
+	// rejected pairs aren't compared. Other groups still have them, since every
+	// scene matches every other one there: see scene.WithoutRejected.
+	FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *SceneFilterType, stashID bool, rejected []ScenePair) ([][]*Scene, error)
 }
 
 // SceneQueryer provides methods to query scenes.

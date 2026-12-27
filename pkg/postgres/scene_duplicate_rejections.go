@@ -129,6 +129,10 @@ func (qb *SceneStore) MergeDuplicateRejections(ctx context.Context, destinationI
 		merged[id] = true
 	}
 
+	// Otherwise a pair that somebody adds now would be deleted with the source.
+	if err := lockRows(ctx, sceneTable, sourceIDs); err != nil {
+		return err
+	}
 	others, err := qb.GetManyNotDuplicateOf(ctx, sourceIDs)
 	if err != nil {
 		return err

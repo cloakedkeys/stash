@@ -9,6 +9,20 @@ import (
 	"github.com/stashapp/stash/pkg/models"
 )
 
+// On 32-bit systems, the number of pairs would be too large.
+func TestDuplicatePairsTooMany(t *testing.T) {
+	many := make([]int, 70000)
+	for i := range many {
+		many[i] = i + 1
+	}
+	_, err := DuplicatePairs(many, nil)
+	require.Error(t, err)
+	_, err = DuplicatePairs(many[:1], many[1:])
+	require.Error(t, err)
+	_, err = DuplicatePairs(many[1:], many[:1])
+	require.Error(t, err)
+}
+
 func TestWithoutRejected(t *testing.T) {
 	pair := models.NewScenePair
 	for _, tt := range []struct {
