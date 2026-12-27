@@ -207,3 +207,14 @@ query ScrapeStoryURL($url: String!) {
     ...ScrapedStoryData
   }
 }
+
+query StashBoxSceneChanges($input: StashBoxSceneChangeInput!) {
+  stashBoxSceneChanges(input: $input) {
+    scene_id
+    stash_id
+    change
+    remote_updated_at
+    matched_at
+    error
+  }
+}

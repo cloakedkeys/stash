@@ -177,3 +177,17 @@ export const hasSavedCaptionStyle = () => {
     return false;
   }
 };
+
+// ass and ssa files lose their styles, so any other kind is better
+const captionTypes = ["vtt", "srt", "ass", "ssa"];
+
+// Sorts captions by how well the player supports their kind of file.
+export const sortCaptions = <T extends { caption_type: string }>(
+  captions: T[]
+) => {
+  const rank = ({ caption_type }: T) => {
+    const i = captionTypes.indexOf(caption_type.toLowerCase());
+    return i === -1 ? captionTypes.length : i;
+  };
+  return [...captions].sort((a, b) => rank(a) - rank(b));
+};

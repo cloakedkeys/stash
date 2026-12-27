@@ -24,6 +24,7 @@ import { StudioCardGrid } from "./StudioCardGrid";
 import { StudioListTable } from "./StudioListTable";
 import { View } from "../List/views";
 import { EditStudiosDialog } from "./EditStudiosDialog";
+import { StudioMergeModal } from "./StudioMergeDialog";
 import {
   FilteredListToolbar,
   IItemListOperation,
@@ -52,6 +53,7 @@ import { SidebarBooleanFilter } from "../List/Filters/BooleanFilter";
 import { FavoriteStudioCriterionOption } from "src/models/list-filter/criteria/favorite";
 import { Button } from "react-bootstrap";
 import cx from "classnames";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 // list table columns whose sort field has a different name
 const studioColumnSortMap: Record<string, string> = {
@@ -246,6 +248,7 @@ function useAddKeybinds(filter: ListFilterModel, count: number) {
 export const FilteredStudioList = PatchComponent(
   "FilteredStudioList",
   (props: IStudioList) => {
+    const history = useHistory();
     const intl = useIntl();
 
     const searchFocus = useFocus();
@@ -365,6 +368,21 @@ export const FilteredStudioList = PatchComponent(
       );
     }
 
+    function onMerge() {
+      showModal(
+        <StudioMergeModal
+          studios={selectedItems}
+          onClose={(mergedId?: string) => {
+            onCloseEditDelete();
+            if (mergedId) {
+              history.push(`/studios/${mergedId}`);
+            }
+          }}
+          show
+        />
+      );
+    }
+
     const convertedExtraOperations = extraOperations.map((op) => ({
       text: op.text,
       onClick: () => op.onClick(result, filter, selectedIds),
@@ -378,6 +396,7 @@ export const FilteredStudioList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -391,6 +410,12 @@ export const FilteredStudioList = PatchComponent(
       {
         text: intl.formatMessage({ id: "actions.view_random" }),
         onClick: viewRandom,
+      },
+      {
+        text: `${intl.formatMessage({ id: "actions.merge" })}…`,
+        requiredRole: GQL.RoleEnum.Modify,
+        onClick: onMerge,
+        isDisplayed: () => hasSelection,
       },
       {
         text: intl.formatMessage({ id: "actions.export" }),

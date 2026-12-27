@@ -1,6 +1,6 @@
 # Captions
 
-Stash supports captioning with SRT and VTT files.
+Stash supports captioning with SRT, VTT, ASS and SSA files. Only the text and italics, bold and underlined text of ASS and SSA files are shown, without their fonts, colours, positions and drawings.
 
 Captions will only be detected if they are located in the same folder as the corresponding scene file.
 
