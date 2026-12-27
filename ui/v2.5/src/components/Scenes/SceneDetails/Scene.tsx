@@ -518,13 +518,17 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
             }
           />
         </Dropdown.Item>
-        <Dropdown.Item
-          key="make-group"
-          className="bg-secondary text-white"
-          onClick={() => history.push(`/groups/new?from_scene_id=${scene.id}`)}
-        >
-          <FormattedMessage id="actions.make_group_from_scene" />
-        </Dropdown.Item>
+        {canModify && (
+          <Dropdown.Item
+            key="make-group"
+            className="bg-secondary text-white"
+            onClick={() =>
+              history.push(`/groups/new?from_scene_id=${scene.id}`)
+            }
+          >
+            <FormattedMessage id="actions.make_group_from_scene" />
+          </Dropdown.Item>
+        )}
         {canAdminister && !!scene.files.length && (
           <Dropdown.Item
             key="rescan"
@@ -543,7 +547,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
             <FormattedMessage id="actions.generate" />…
           </Dropdown.Item>
         )}
-        {boxes.length > 0 && (
+        {canModify && boxes.length > 0 && (
           <Dropdown.Item
             key="submit"
             className="bg-secondary text-white"
@@ -552,24 +556,28 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
             <FormattedMessage id="actions.submit_stash_box" />
           </Dropdown.Item>
         )}
-        <Dropdown.Item
-          key="merge-scene"
-          className="bg-secondary text-white"
-          onClick={() => setIsMerging(true)}
-        >
-          <FormattedMessage id="actions.merge" />
-          ...
-        </Dropdown.Item>
-        <Dropdown.Item
-          key="delete-scene"
-          className="bg-secondary text-white"
-          onClick={() => setIsDeleteAlertOpen(true)}
-        >
-          <FormattedMessage
-            id="actions.delete"
-            values={{ entityType: intl.formatMessage({ id: "scene" }) }}
-          />
-        </Dropdown.Item>
+        {canModify && (
+          <Dropdown.Item
+            key="merge-scene"
+            className="bg-secondary text-white"
+            onClick={() => setIsMerging(true)}
+          >
+            <FormattedMessage id="actions.merge" />
+            ...
+          </Dropdown.Item>
+        )}
+        {canModify && (
+          <Dropdown.Item
+            key="delete-scene"
+            className="bg-secondary text-white"
+            onClick={() => setIsDeleteAlertOpen(true)}
+          >
+            <FormattedMessage
+              id="actions.delete"
+              values={{ entityType: intl.formatMessage({ id: "scene" }) }}
+            />
+          </Dropdown.Item>
+        )}
       </Dropdown.Menu>
     </Dropdown>
   );
@@ -813,7 +821,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
                   onClick={onOrganizedClick}
                 />
               </span>
-              {canModify && <span>{renderOperations()}</span>}
+              <span>{renderOperations()}</span>
             </span>
           </div>
         </div>

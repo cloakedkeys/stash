@@ -98,6 +98,9 @@ func TestSceneWatchLater(t *testing.T) {
 		assert.Equal(t, []int{3, 1, 2}, list(ctx, asc))
 
 		// merging keeps the earliest time and the favorite, for every user
+		before, err := qb.Find(ctx, ids[1])
+		require.NoError(t, err)
+		require.NotNil(t, before.WatchLaterAt)
 		require.NoError(t, qb.MergeUserData(ctx, ids[2], []int{ids[1], ids[0]}, false, false))
 		require.NoError(t, qb.Destroy(ctx, ids[1]))
 		require.NoError(t, qb.Destroy(ctx, ids[0]))
@@ -107,6 +110,8 @@ func TestSceneWatchLater(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, s.Favorite)
 		assert.Equal(t, 60, *s.Rating)
+		require.NotNil(t, s.WatchLaterAt)
+		assert.True(t, before.WatchLaterAt.Equal(*s.WatchLaterAt), "the time of the merged scene, added first")
 
 		set(ctx, false, 2)
 		s, err = qb.Find(ctx, ids[2])

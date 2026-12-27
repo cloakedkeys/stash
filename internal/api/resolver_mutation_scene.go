@@ -1335,7 +1335,11 @@ func (r *mutationResolver) SceneAddPlay(ctx context.Context, id string, t []*tim
 			return err
 		}
 
-		// it's watched now
+		// it's watched now. A play added by hand for a given time, from the
+		// history, can be an old one, so it doesn't change the list.
+		if len(times) > 0 {
+			return nil
+		}
 		return qb.SetWatchLater(ctx, []int{sceneID}, false)
 	}); err != nil {
 		return nil, err

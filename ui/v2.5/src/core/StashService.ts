@@ -1165,9 +1165,10 @@ export const useSceneIncrementPlayCount = () =>
           play_history() {
             return history;
           },
-          // playing a scene removes it from the list
-          watch_later_at() {
-            return null;
+          // playing a scene removes it from the list. A play added for a
+          // given time can be an old one, so the server keeps it then.
+          watch_later_at(value) {
+            return variables.times?.length ? value : null;
           },
         },
       });
