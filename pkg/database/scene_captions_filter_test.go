@@ -56,7 +56,7 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 		}
 
 		// the same filter for the files of the scenes
-		findFiles := func(value string, modifier models.CriterionModifier) (found []string) {
+		findFiles := func(value string, modifier models.CriterionModifier) (found []string, count int) {
 			perPage := -1
 			result, err := db.File().Query(ctx, models.FileQueryOptions{
 				QueryOptions: models.QueryOptions{FindFilter: &models.FindFilterType{PerPage: &perPage}},
@@ -70,7 +70,7 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 					found = append(found, code)
 				}
 			}
-			return found
+			return found, len(result.IDs)
 		}
 
 		for value, want := range map[string][]string{
@@ -84,8 +84,10 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 		} {
 			found, count := find(value, models.CriterionModifierIncludes)
 			assert.ElementsMatch(t, want, found, "includes %s", value)
-			assert.ElementsMatch(t, want, findFiles(value, models.CriterionModifierIncludes), "files, includes %s", value)
 			assert.Equal(t, len(want), count, "includes %s", value)
+			found, count = findFiles(value, models.CriterionModifierIncludes)
+			assert.ElementsMatch(t, want, found, "files, includes %s", value)
+			assert.Equal(t, len(want), count, "files, includes %s", value)
 
 			var rest []string
 			for _, code := range codes {
@@ -95,7 +97,8 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 			}
 			found, _ = find(value, models.CriterionModifierExcludes)
 			assert.ElementsMatch(t, rest, found, "excludes %s", value)
-			assert.ElementsMatch(t, rest, findFiles(value, models.CriterionModifierExcludes), "files, excludes %s", value)
+			found, _ = findFiles(value, models.CriterionModifierExcludes)
+			assert.ElementsMatch(t, rest, found, "files, excludes %s", value)
 		}
 	})
 }
