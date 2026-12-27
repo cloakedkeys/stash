@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
@@ -51,6 +52,25 @@ func (qb *SceneStore) RejectDuplicates(ctx context.Context, pairs []models.Scene
 // RestoreDuplicates forgets that the scenes of each pair aren't duplicates.
 // It returns how many of the pairs were known.
 func (qb *SceneStore) RestoreDuplicates(ctx context.Context, pairs []models.ScenePair) (int, error) {
+	// A merge would give the pair to the scene that's kept. Like the reject,
+	// which does it for the foreign keys, it waits for a merge first.
+	var ids []int
+	for _, p := range pairs {
+		ids = append(ids, p[0], p[1])
+	}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	if err := batchExec(ids, defaultBatchSize, func(batch []int) error {
+		args := make([]interface{}, len(batch))
+		for i, id := range batch {
+			args[i] = id
+		}
+		_, err := dbWrapper.Exec(ctx, "SELECT 1 FROM "+sceneTable+" WHERE id IN "+getInBinding(len(batch))+" ORDER BY id FOR KEY SHARE", args...)
+		return err
+	}); err != nil {
+		return 0, fmt.Errorf("locking scenes: %w", err)
+	}
+
 	return inPairBatches(pairs, func(batch []models.ScenePair) (int64, error) {
 		where := make([]exp.Expression, len(batch))
 		for i, p := range batch {

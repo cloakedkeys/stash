@@ -163,8 +163,57 @@ func TestRejectDuplicatesDuringMerge(t *testing.T) {
 				return err
 			})
 		}()
-		waitUntilBlocked(t)
+		waitUntilBlocked(ctx, t)
 		return db.Scene().Destroy(ctx, source)
 	}))
 	require.Error(t, <-done, "the scene is gone")
+}
+
+// The same with a pair that's restored.
+func TestRestoreDuplicatesDuringMerge(t *testing.T) {
+	var ids []int
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		for range 3 {
+			s := models.NewScene()
+			if err := db.Scene().Create(ctx, &s, nil); err != nil {
+				return err
+			}
+			ids = append(ids, s.ID)
+		}
+		_, err := db.Scene().RejectDuplicates(ctx, []models.ScenePair{models.NewScenePair(ids[0], ids[2])})
+		return err
+	}))
+	source, dest, other := ids[0], ids[1], ids[2]
+	defer func() {
+		require.NoError(t, withTxn(func(ctx context.Context) error {
+			if err := db.Scene().Destroy(ctx, dest); err != nil {
+				return err
+			}
+			return db.Scene().Destroy(ctx, other)
+		}))
+	}()
+
+	done := make(chan error)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		if err := db.Scene().MergeDuplicateRejections(ctx, dest, []int{source}); err != nil {
+			return err
+		}
+		go func() {
+			done <- withTxn(func(ctx context.Context) error {
+				n, err := db.Scene().RestoreDuplicates(ctx, []models.ScenePair{models.NewScenePair(source, other)})
+				if err == nil && n > 0 {
+					return fmt.Errorf("restored %d pairs of a scene that's gone", n)
+				}
+				return err
+			})
+		}()
+		waitUntilBlocked(ctx, t)
+		return db.Scene().Destroy(ctx, source)
+	}))
+	require.NoError(t, <-done)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		got, err := db.Scene().GetManyNotDuplicateOf(ctx, []int{dest})
+		assert.Equal(t, [][]int{{other}}, got, "it was merged first, so the pair is the kept scene's now")
+		return err
+	}))
 }
