@@ -52,6 +52,7 @@ import { Button } from "react-bootstrap";
 import { IPlaySceneOptions, SceneQueue } from "src/models/sceneQueue";
 import { useConfigurationContext } from "src/hooks/Config";
 import { faPlay } from "@fortawesome/free-solid-svg-icons";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 const SceneMarkerList: React.FC<{
   markers: GQL.SceneMarkerDataFragment[];
@@ -381,6 +382,7 @@ export const FilteredSceneMarkerList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
