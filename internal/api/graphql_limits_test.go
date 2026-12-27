@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	gqlExtension "github.com/99designs/gqlgen/graphql/handler/extension"
+	"github.com/stashapp/stash/internal/manager/config"
 	"github.com/stashapp/stash/pkg/models/mocks"
 	"github.com/stretchr/testify/require"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -22,8 +23,7 @@ func TestGraphQLAliasAndComplexityLimits(t *testing.T) {
 	r := newResolver(db)
 	gql := newTestGraphQLServer(r)
 	gql.Use(gqlExtension.Introspection{})
-	gql.Use(gqlExtension.FixedComplexityLimit(maxComplexity))
-	gql.AroundOperations(graphqlAliasLimitMiddleware(maxAliases))
+	useGraphQLLimits(gql, maxAliases, maxComplexity)
 
 	t.Run("rejects 100+ aliases", func(t *testing.T) {
 		var b strings.Builder
@@ -91,4 +91,47 @@ func TestCountSelectionAliases(t *testing.T) {
 	}
 	b.WriteString(" fragment F60 on Query { x:a }")
 	require.Equal(t, math.MaxInt32, count(b.String()))
+}
+
+func TestGraphQLLimitSettings(t *testing.T) {
+	c := config.GetInstance()
+	ask := func(aliases int) string {
+		srv := newTestGraphQLServer(newResolver(mocks.NewDatabase()))
+		useGraphQLLimits(srv, c.GetGraphQLMaxAliases(), c.GetGraphQLMaxComplexity())
+		var b strings.Builder
+		for i := range aliases {
+			fmt.Fprintf(&b, "a%d:__typename ", i)
+		}
+		body, err := json.Marshal(map[string]string{"query": "{" + b.String() + "}"})
+		require.NoError(t, err)
+		req := httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+		return w.Body.String()
+	}
+	set := func(key string, value interface{}) {
+		c.SetInterface(key, value)
+		t.Cleanup(func() { c.SetInterface(key, nil) })
+	}
+
+	const refused = "query exceeds maximum alias limit"
+	// the default, and what a mistake falls back to
+	for _, value := range []interface{}{nil, "typo", -1} {
+		set(config.GraphQLMaxAliases, value)
+		require.NotContains(t, ask(1000), "errors", value)
+		require.Contains(t, ask(1001), refused, value)
+	}
+	set(config.GraphQLMaxAliases, 5)
+	require.NotContains(t, ask(5), "errors")
+	require.Contains(t, ask(6), refused)
+	set(config.GraphQLMaxAliases, 0)
+	require.NotContains(t, ask(1500), "errors")
+
+	require.Equal(t, 10000, c.GetGraphQLMaxComplexity())
+	set(config.GraphQLMaxComplexity, "20")
+	require.NotContains(t, ask(20), "errors")
+	require.Contains(t, ask(21), "complexity")
+	set(config.GraphQLMaxComplexity, 0)
+	require.NotContains(t, ask(12000), "errors")
 }

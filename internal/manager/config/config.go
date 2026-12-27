@@ -799,26 +799,35 @@ func (i *Config) getInt(key string) int {
 	return i.forKey(key).Int(key)
 }
 
-func (i *Config) getIntOr(key string, def int) int {
+// getLimit returns a limit, which is 0 for none. With anything else than a
+// number, or with a negative one, the default is used, so that a mistake doesn't
+// turn it off.
+func (i *Config) getLimit(key string, def int) int {
 	i.RLock()
 	defer i.RUnlock()
 
-	if v := i.forKey(key); v.Exists(key) {
-		return v.Int(key)
+	v := i.forKey(key)
+	if !v.Exists(key) {
+		return def
 	}
-	return def
+	ret, err := strconv.Atoi(strings.TrimSpace(v.String(key)))
+	if err != nil || ret < 0 {
+		logger.Warnf("%s must be a number, or 0 for no limit. Using %d.", key, def)
+		return def
+	}
+	return ret
 }
 
 // GetGraphQLMaxAliases returns how many aliases one GraphQL request can have,
 // or 0 for no limit.
 func (i *Config) GetGraphQLMaxAliases() int {
-	return i.getIntOr(GraphQLMaxAliases, graphQLMaxAliasesDefault)
+	return i.getLimit(GraphQLMaxAliases, graphQLMaxAliasesDefault)
 }
 
 // GetGraphQLMaxComplexity returns how many fields one GraphQL request can ask
 // for, or 0 for no limit.
 func (i *Config) GetGraphQLMaxComplexity() int {
-	return i.getIntOr(GraphQLMaxComplexity, graphQLMaxComplexityDefault)
+	return i.getLimit(GraphQLMaxComplexity, graphQLMaxComplexityDefault)
 }
 
 func (i *Config) getFloat64(key string) float64 {

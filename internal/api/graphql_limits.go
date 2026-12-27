@@ -6,8 +6,18 @@ import (
 	"math"
 
 	"github.com/99designs/gqlgen/graphql"
+	"github.com/99designs/gqlgen/graphql/handler"
+	"github.com/99designs/gqlgen/graphql/handler/extension"
 	"github.com/vektah/gqlparser/v2/ast"
 )
+
+// useGraphQLLimits limits how much one request can ask for. 0 is no limit.
+func useGraphQLLimits(srv *handler.Server, maxAliases, maxComplexity int) {
+	if maxComplexity > 0 {
+		srv.Use(extension.FixedComplexityLimit(maxComplexity))
+	}
+	srv.AroundOperations(graphqlAliasLimitMiddleware(maxAliases))
+}
 
 // graphqlAliasLimitMiddleware rejects operations that exceed maxAliases field
 // aliases (mitigating alias-overloading DoS attacks such as repeated
@@ -48,14 +58,14 @@ func (c aliasCounter) count(selections ast.SelectionSet) int {
 			if s.Alias != "" && s.Alias != s.Name {
 				n = 1
 			}
-			n += c.count(s.SelectionSet)
+			n = int(min(int64(n)+int64(c.count(s.SelectionSet)), math.MaxInt32))
 		case *ast.InlineFragment:
 			n = c.count(s.SelectionSet)
 		case *ast.FragmentSpread:
 			n = c.fragment(s.Name)
 		}
 		// far above any limit, and can't overflow
-		total = min(total+n, math.MaxInt32)
+		total = int(min(int64(total)+int64(n), math.MaxInt32))
 	}
 	return total
 }

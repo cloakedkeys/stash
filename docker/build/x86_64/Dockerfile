@@ -43,5 +43,5 @@ ENV STASH_CONFIG_FILE=/root/.stash/config.yml
 ENV PYTHONUSERBASE=/root/.stash/python
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 EXPOSE 9999
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD port=${STASH_PORT:-$(sed -n 's/^port: *//p' "$STASH_CONFIG_FILE" 2>/dev/null | tr -dc 0-9)}; port=${port:-9999}; wget -qO- "http://127.0.0.1:$port/healthz" || wget --no-check-certificate -qO- "https://127.0.0.1:$port/healthz" || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD port=${STASH_PORT:-$(tr '\0' ' ' < /proc/1/cmdline | sed -n 's/.* --port[= ]\([0-9]*\).*/\1/p')}; port=${port:-$(sed -n 's/^port: *//p' "$STASH_CONFIG_FILE" 2>/dev/null | tr -dc 0-9)}; [ "${port:-0}" != 0 ] || port=9999; wget -qO- "http://127.0.0.1:$port/healthz" || wget --no-check-certificate -qO- "https://127.0.0.1:$port/healthz" || exit 1
 ENTRYPOINT ["stash"]
