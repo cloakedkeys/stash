@@ -917,11 +917,18 @@ func (s *Scanner) onUnchangedFile(ctx context.Context, f ScannedFile, existing m
 	}
 
 	isMissingMetdata := s.isMissingMetadata(ctx, f, existing)
+	// set if the scene has to know that something about its file has changed
+	var oldFile models.File
 	// set missing information
 	if isMissingMetdata {
+		old := existing
 		existing, err = s.setMissingMetadata(ctx, f, existing)
 		if err != nil {
 			return nil, err
+		}
+
+		if isFunscriptChanged(old, existing) {
+			oldFile = old
 		}
 	}
 
@@ -940,7 +947,7 @@ func (s *Scanner) onUnchangedFile(ctx context.Context, f ScannedFile, existing m
 		return nil, err
 	}
 
-	if !handlerRequired {
+	if !handlerRequired && oldFile == nil {
 		// if this file is a zip file, then we need to rescan the contents
 		// as well. We do this by indicating that the file is updated.
 		return &ScanFileResult{
@@ -951,7 +958,7 @@ func (s *Scanner) onUnchangedFile(ctx context.Context, f ScannedFile, existing m
 	}
 
 	if err := s.Repository.WithTxn(ctx, func(ctx context.Context) error {
-		if err := s.fireHandlers(ctx, existing, nil); err != nil {
+		if err := s.fireHandlers(ctx, existing, oldFile); err != nil {
 			return err
 		}
 
@@ -968,6 +975,18 @@ func (s *Scanner) onUnchangedFile(ctx context.Context, f ScannedFile, existing m
 		HandlerRequired: true,
 		NoLongerMissing: wasMissing,
 	}, nil
+}
+
+// isFunscriptChanged returns true if a funscript was added to a video, or
+// removed from it.
+func isFunscriptChanged(oldFile, newFile models.File) bool {
+	o, ok := oldFile.(*models.VideoFile)
+	if !ok {
+		return false
+	}
+
+	n, ok := newFile.(*models.VideoFile)
+	return ok && o.Interactive != n.Interactive
 }
 
 // sameOnDisk reports whether storedPath, which differs from path only in case,
