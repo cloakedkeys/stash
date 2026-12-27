@@ -112,7 +112,8 @@ describe("all languages", () => {
     expect(names).toContain("Polski");
     expect(names).toContain("Deutsch");
     expect(new Set(names).size).toBe(names.length);
-    expect(names.length).toBe(184);
+    expect(names.length).toBe(185);
+    expect(allLanguages().get("tl")).toBe("Filipino");
     expect(names.at(-1)).toBe("Unknown");
   });
 

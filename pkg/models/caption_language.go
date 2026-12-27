@@ -17,11 +17,31 @@ var bibliographicLanguageCodes = map[string]string{
 	"fas": "per", "ron": "rum", "slk": "slo", "bod": "tib", "cym": "wel",
 }
 
+// oldLanguageCodes are codes which were replaced by another one, by the current
+// two-letter code. Filipino is the standard form of Tagalog, and browsers show
+// the same name for both.
+var oldLanguageCodes = map[string][]string{
+	"he": {"iw"},
+	"id": {"in"},
+	"jv": {"jw"},
+	"ro": {"mo", "mol"},
+	"tl": {"fil"},
+	"yi": {"ji"},
+}
+
+// unknownLanguageCodes are for captions without a language: the code that Stash
+// uses, and the standard one.
+var unknownLanguageCodes = []string{"00", "und"}
+
 // CaptionLanguageCodes returns all codes a caption in the same language can
 // have, in lower case. For example cs, ces and cze for any of them.
 // Returns nil if code isn't a language.
 func CaptionLanguageCodes(code string) []string {
 	code = strings.ToLower(strings.TrimSpace(code))
+	if slices.Contains(unknownLanguageCodes, code) {
+		return slices.Clone(unknownLanguageCodes)
+	}
+
 	known := code
 	for iso3, b := range bibliographicLanguageCodes {
 		if b == code {
@@ -34,8 +54,18 @@ func CaptionLanguageCodes(code string) []string {
 		return nil
 	}
 
+	short := base.String()
+	for current, old := range oldLanguageCodes {
+		if slices.Contains(old, code) || slices.Contains(old, short) {
+			short = current
+		}
+	}
+	if base, err = language.ParseBase(short); err != nil {
+		return nil
+	}
+
 	iso3 := base.ISO3()
-	ret := []string{code, base.String(), iso3}
+	ret := append([]string{code, short, iso3}, oldLanguageCodes[short]...)
 	if b, ok := bibliographicLanguageCodes[iso3]; ok {
 		ret = append(ret, b)
 	}

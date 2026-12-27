@@ -16,7 +16,7 @@ import (
 func TestSceneCaptionLanguageFilter(t *testing.T) {
 	runWithRollbackTxn(t, "captions", func(t *testing.T, ctx context.Context) {
 		// each caption is in a scene of its own
-		codes := []string{"cs", "cze", "CES", "en", "ven", "00"}
+		codes := []string{"cs", "cze", "CES", "en", "ven", "00", "und", "iw", "heb"}
 		result, err := db.Scene().Query(ctx, models.SceneQueryOptions{})
 		require.NoError(t, err)
 		all, err := result.Resolve(ctx)
@@ -57,7 +57,9 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 			"cs":  {"cs", "cze", "CES"},
 			"cze": {"cs", "cze", "CES"},
 			"en":  {"en"},
-			"00":  {"00"},
+			"00":  {"00", "und"},
+			"he":  {"iw", "heb"},
+			"heb": {"iw", "heb"},
 			"da":  nil,
 		} {
 			found, count := find(value, models.CriterionModifierIncludes)
