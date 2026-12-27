@@ -14,6 +14,11 @@ import { SceneSearchResults } from "./StashSearchResult";
 import { useConfigurationContext } from "src/hooks/Config";
 import { useLightbox } from "src/hooks/Lightbox/hooks";
 import { ConfigButton } from "../TaggerConfig";
+import {
+  StashBoxChange,
+  StashBoxChangesControls,
+  useStashBoxChanges,
+} from "./StashBoxChangesPanel";
 
 const Scene: React.FC<{
   scene: GQL.SlimSceneDataFragment;
@@ -23,6 +28,7 @@ const Scene: React.FC<{
   showLightboxImage: (imagePath: string) => void;
   selected?: boolean;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
+  change?: GQL.StashBoxSceneChangeResult;
 }> = ({
   scene,
   searchResult,
@@ -31,6 +37,7 @@ const Scene: React.FC<{
   showLightboxImage,
   selected,
   onSelectedChanged,
+  change,
 }) => {
   const intl = useIntl();
   const { currentSource, doSceneQuery, doSceneFragmentScrape, loading } =
@@ -83,6 +90,14 @@ const Scene: React.FC<{
       selected={selected}
       onSelectedChanged={onSelectedChanged}
     >
+      {change && currentSource?.sourceInput.stash_box_endpoint && (
+        <StashBoxChange
+          scene={scene}
+          endpoint={currentSource.sourceInput.stash_box_endpoint}
+          result={change}
+          onReview={(stashID) => doSceneQuery(scene.id, stashID)}
+        />
+      )}
       {searchResult?.results?.length ? (
         <SceneSearchResults scenes={searchResult.results} target={scene} />
       ) : undefined}
@@ -121,6 +136,10 @@ export const Tagger: React.FC<ITaggerProps> = ({
   const [hideUnmatched, setHideUnmatched] = useState(false);
 
   const intl = useIntl();
+
+  const stashBoxEndpoint =
+    currentSource?.sourceInput.stash_box_endpoint ?? undefined;
+  const changes = useStashBoxChanges(stashBoxEndpoint);
 
   const hasSelection = selectedIds.size > 0;
 
@@ -282,6 +301,17 @@ export const Tagger: React.FC<ITaggerProps> = ({
             <div className="d-flex">
               {maybeRenderShowHideUnmatchedButton()}
               {maybeRenderSubmitFingerprintsButton()}
+              {stashBoxEndpoint && (
+                <StashBoxChangesControls
+                  changes={changes}
+                  scenes={
+                    hasSelection
+                      ? scenes.filter((s) => selectedIds.has(s.id))
+                      : scenes
+                  }
+                  disabled={loading || loadingMulti}
+                />
+              )}
               {renderFragmentScrapeButton()}
               <div className="ml-2">
                 <ConfigButton
@@ -294,11 +324,12 @@ export const Tagger: React.FC<ITaggerProps> = ({
           <Config show={showConfig} />
         </div>
         <div>
-          {filteredScenes.map((s, i) => (
+          {filteredScenes.filter(changes.isShown).map((s, i) => (
             <Scene
               key={s.id}
               scene={s}
               searchResult={searchResults[s.id]}
+              change={changes.results?.[s.id]}
               index={i}
               showLightboxImage={showLightboxImage}
               queue={queue}

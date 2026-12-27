@@ -181,6 +181,9 @@ type Query {
   "List installed scrapers with overlapping URL patterns"
   scraperURLConflicts: [ScraperURLConflict!]!
 
+  "Checks whether the stash-box scenes that up to 40 scenes were matched with have changed since. Scenes without a match are left out."
+  stashBoxSceneChanges(input: StashBoxSceneChangeInput!): [StashBoxSceneChangeResult!]! @hasRole(role: MODIFY)
+
   "Scrape for a single scene"
   scrapeSingleScene(
     source: ScraperSourceInput!

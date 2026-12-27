@@ -247,6 +247,22 @@
     "UNCUT": "Uncut"
   },
   "component_tagger": {
+    "changes": {
+      "changed": "Changed on the stash-box on {remote}.",
+      "check": "Check for changes",
+      "deleted": "Deleted from the stash-box.",
+      "dismiss": "Dismiss",
+      "error": "Couldn't check: {error}",
+      "filter_all": "All scenes",
+      "filter_changed": "Only changed",
+      "filter_deleted": "Only deleted",
+      "matched": "Matched here on {date}.",
+      "matched_untracked": "It was matched before Stash kept track of changes.",
+      "not_found": "The stash-box doesn't have this entry.",
+      "open": "Open it",
+      "review": "Review",
+      "unchanged": "No changes on the stash-box."
+    },
     "config": {
       "active_instance": "Active stash-box instance:",
       "blacklist_desc": "Blacklist items are excluded from queries. Note that they are regular expressions and also case-insensitive. Certain characters must be escaped with a backslash: {chars_require_escape}",
