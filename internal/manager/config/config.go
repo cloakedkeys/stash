@@ -640,13 +640,26 @@ func (i *Config) Write() error {
 	return i.writeNoLock()
 }
 
+func writeFilePrivate(path string, data []byte) error {
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		return err
+	}
+	// os.WriteFile only applies mode when creating a new file; explicitly tighten
+	// existing files on upgrade as well. Log rather than fail if the filesystem
+	// (e.g. a network mount) does not support POSIX chmod.
+	if err := os.Chmod(path, 0600); err != nil {
+		logger.Warnf("error setting permissions on %v: %v", path, err)
+	}
+	return nil
+}
+
 func (i *Config) writeNoLock() error {
 	data, err := i.marshal()
 	if err != nil {
 		return err
 	}
 
-	return os.WriteFile(i.filePath, data, 0640)
+	return writeFilePrivate(i.filePath, data)
 }
 
 func (i *Config) Marshal() ([]byte, error) {
@@ -1739,7 +1752,7 @@ func (i *Config) SetCSS(css string) {
 
 	buf := []byte(css)
 
-	if err := os.WriteFile(fn, buf, 0777); err != nil {
+	if err := writeFilePrivate(fn, buf); err != nil {
 		logger.Warnf("error while writing %v bytes to %v: %v", len(buf), fn, err)
 	}
 }
@@ -1782,7 +1795,7 @@ func (i *Config) SetJavascript(javascript string) {
 
 	buf := []byte(javascript)
 
-	if err := os.WriteFile(fn, buf, 0777); err != nil {
+	if err := writeFilePrivate(fn, buf); err != nil {
 		logger.Warnf("error while writing %v bytes to %v: %v", len(buf), fn, err)
 	}
 }
@@ -1825,7 +1838,7 @@ func (i *Config) SetCustomLocales(customLocales string) {
 
 	buf := []byte(customLocales)
 
-	if err := os.WriteFile(fn, buf, 0777); err != nil {
+	if err := writeFilePrivate(fn, buf); err != nil {
 		logger.Warnf("error while writing %v bytes to %v: %v", len(buf), fn, err)
 	}
 }

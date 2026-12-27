@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/models/jsonschema"
 	performerquery "github.com/stashapp/stash/pkg/performer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -48,6 +49,36 @@ func loadPerformerRelationships(ctx context.Context, expected models.Performer, 
 	}
 
 	return nil
+}
+
+func TestPerformerImportDisambiguation(t *testing.T) {
+	runWithRollbackTxn(t, "same name", func(t *testing.T, ctx context.Context) {
+		qb := db.Performer()
+		named := models.NewPerformer()
+		named.Name = t.Name()
+		named.Disambiguation = "Director"
+		require.NoError(t, qb.Create(ctx, &models.CreatePerformerInput{Performer: &named}))
+
+		importer := performerquery.Importer{
+			ReaderWriter: qb,
+			Input:        jsonschema.Performer{Name: named.Name},
+		}
+		id, err := importer.FindExistingID(ctx)
+		require.NoError(t, err)
+		require.Nil(t, id, "a blank disambiguation must not match the director")
+
+		plain := models.NewPerformer()
+		plain.Name = named.Name
+		require.NoError(t, qb.Create(ctx, &models.CreatePerformerInput{Performer: &plain}))
+		id, err = importer.FindExistingID(ctx)
+		require.NoError(t, err)
+		require.Equal(t, &plain.ID, id)
+
+		importer.Input.Disambiguation = named.Disambiguation
+		id, err = importer.FindExistingID(ctx)
+		require.NoError(t, err)
+		require.Equal(t, &named.ID, id)
+	})
 }
 
 func Test_PerformerStore_Create(t *testing.T) {

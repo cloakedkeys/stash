@@ -27,4 +27,5 @@ LABEL org.opencontainers.image.title="Stash" \
     org.opencontainers.image.licenses="AGPL-3.0"
 
 EXPOSE 9999
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD wget -qO- http://127.0.0.1:9999/healthz || wget --no-check-certificate -qO- https://127.0.0.1:9999/healthz || exit 1
 CMD ["stash"]
