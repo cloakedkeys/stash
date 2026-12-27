@@ -41,6 +41,7 @@ import (
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/plugin"
+	"github.com/stashapp/stash/pkg/session"
 	"github.com/stashapp/stash/pkg/utils"
 	"github.com/stashapp/stash/ui"
 )
@@ -746,6 +747,11 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 	}
 	mediaSrc := "blob: 'self'"
 
+	// The cast script loads its second part with the scheme of the page
+	if r.TLS == nil && !session.ForwardedHTTPS(r) {
+		scriptSrcSlice = append(scriptSrcSlice, "http://www.gstatic.com")
+	}
+
 	// Workaround Safari bug https://bugs.webkit.org/show_bug.cgi?id=201591
 	// Allows websocket requests to any origin
 	connectSrcSlice = append(connectSrcSlice, "ws:", "wss:")
@@ -810,7 +816,8 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 	fn := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if r.TLS != nil {
+		// It applies to the whole host name, and so to other services too
+		if r.TLS != nil && config.GetInstance().GetStrictTransportSecurity() {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		}
 
@@ -826,6 +833,7 @@ type contextKey struct {
 var (
 	BaseURLCtxKey = &contextKey{"BaseURL"}
 	IPCtxKey      = &contextKey{"requestIP"}
+	limitIPCtxKey = &contextKey{"limitIP"}
 )
 
 func BaseURLMiddleware(next http.Handler) http.Handler {
@@ -833,7 +841,7 @@ func BaseURLMiddleware(next http.Handler) http.Handler {
 		ctx := r.Context()
 
 		scheme := "http"
-		if strings.Compare("https", r.URL.Scheme) == 0 || r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		if strings.Compare("https", r.URL.Scheme) == 0 || r.TLS != nil || session.ForwardedHTTPS(r) {
 			scheme = "https"
 		}
 		prefix := getProxyPrefix(r)

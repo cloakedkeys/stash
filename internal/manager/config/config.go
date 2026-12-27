@@ -161,8 +161,11 @@ const (
 	Host        = "host"
 	hostDefault = "0.0.0.0"
 
-	Port        = "port"
-	portDefault = 9999
+	Port = "port"
+
+	// StrictTransportSecurity makes browsers only use HTTPS for the host name
+	StrictTransportSecurity = "strict_transport_security"
+	portDefault             = 9999
 
 	ExternalHost = "external_host"
 
@@ -1202,6 +1205,12 @@ func (i *Config) GetHost() string {
 	}
 
 	return ret
+}
+
+// GetStrictTransportSecurity returns true if browsers are told to only use
+// HTTPS for the host name, on all ports, once Stash was opened with HTTPS.
+func (i *Config) GetStrictTransportSecurity() bool {
+	return i.getBool(StrictTransportSecurity)
 }
 
 func (i *Config) GetPort() int {
