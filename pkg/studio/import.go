@@ -15,6 +15,7 @@ import (
 
 type ImporterReaderWriter interface {
 	models.StudioCreatorUpdater
+	models.StudioGetter
 	FindByName(ctx context.Context, name string, nocase bool) (*models.Studio, error)
 }
 
@@ -213,6 +214,14 @@ func (i *Importer) Create(ctx context.Context) (*int, error) {
 func (i *Importer) Update(ctx context.Context, id int) error {
 	studio := i.studio
 	studio.ID = id
+	if studio.ParentID != nil {
+		if err := LockHierarchy(ctx, i.ReaderWriter); err != nil {
+			return err
+		}
+		if err := validateParent(ctx, id, *studio.ParentID, i.ReaderWriter); err != nil {
+			return err
+		}
+	}
 	err := i.ReaderWriter.Update(ctx, &models.UpdateStudioInput{
 		Studio: &studio,
 		CustomFields: models.CustomFieldsInput{
