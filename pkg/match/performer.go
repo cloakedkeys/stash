@@ -62,7 +62,9 @@ func performersForPathWithAliases(path string, performers []*models.Performer, c
 	for _, p := range performers {
 		// With overlapping ones, "Jo Jo" is found twice in "Jo Jo Jo". Otherwise,
 		// the last word would count for somebody called "Jo".
-		ret = append(ret, pm.performerMatches(path, p, p.Name, true)...)
+		if strings.TrimSpace(p.Name) != "" {
+			ret = append(ret, pm.performerMatches(path, p, p.Name, true)...)
+		}
 		for _, alias := range PerformerAliases(p) {
 			ret = append(ret, pm.performerMatches(path, p, alias, true)...)
 		}
@@ -76,11 +78,29 @@ var (
 )
 
 // boundaryRE matches what has to be around a name.
-func boundaryRE(useUnicode bool) *regexp.Regexp {
-	if useUnicode {
+func (m *pathMatcher) boundaryRE() *regexp.Regexp {
+	if m.useUnicode {
 		return boundaryUnicode
 	}
 	return boundaryASCII
+}
+
+func (m *pathMatcher) isAfterBoundary(i int) bool {
+	if i == 0 {
+		return true
+	}
+	r, _ := utf8.DecodeLastRuneInString(m.loweredPath[:i])
+	return m.boundaryRE().MatchString(string(r))
+}
+
+// nextBoundary returns the first boundary after the character at i, or the end.
+func (m *pathMatcher) nextBoundary(i int) int {
+	_, size := utf8.DecodeRuneInString(m.loweredPath[i:])
+	i += size
+	if found := m.boundaryRE().FindStringIndex(m.loweredPath[i:]); found != nil {
+		return i + found[0]
+	}
+	return len(m.loweredPath)
 }
 
 // performerMatches returns the occurrences of a name of the performer, and
@@ -98,6 +118,11 @@ func (m *pathMatcher) performerMatches(path string, p *models.Performer, name st
 			break
 		}
 		start, end := offset+found[2], offset+found[3]
+		if overlapping && start == offset && !m.isAfterBoundary(start) {
+			// it's in the middle of a word, where only this part of the path starts
+			offset = m.nextBoundary(offset)
+			continue
+		}
 		position, endPosition := start, end
 		if m.useUnicode {
 			position = originalPathOffset(path, start)
@@ -118,10 +143,7 @@ func (m *pathMatcher) performerMatches(path string, p *models.Performer, name st
 			offset = end
 			if overlapping {
 				// the next one can start at the first boundary inside this one
-				_, first := utf8.DecodeRuneInString(m.loweredPath[start:])
-				if i := boundaryRE(m.useUnicode).FindStringIndex(m.loweredPath[start+first : end]); i != nil {
-					offset = start + first + i[0]
-				}
+				offset = min(end, m.nextBoundary(start))
 			}
 		}
 	}

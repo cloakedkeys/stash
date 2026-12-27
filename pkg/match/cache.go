@@ -249,7 +249,8 @@ func (c *Cache) PreloadPerformersWithAliases(ctx context.Context, reader models.
 // start of the name, after characters like @. A path with the name then has a
 // word that starts with them.
 func startsWithWord(name string) bool {
-	notInWord := func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
+	// the same characters as in getPathWords
+	notInWord := func(r rune) bool { return !unicode.IsLetter(r) && (r < '0' || r > '9') }
 	name = strings.TrimLeftFunc(name, notInWord)
 	end := strings.IndexFunc(name, notInWord)
 	if end == -1 {
