@@ -223,6 +223,12 @@ func (s *Store) Logout(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
+	// This request can have moved a login from an older version to it, so it
+	// can be in the response even if the browser didn't send it.
+	options := *s.sessionStore.Options
+	options.MaxAge = -1
+	http.SetCookie(w, sessions.NewCookie(httpCookieName, "", &options))
+
 	return nil
 }
 

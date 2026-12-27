@@ -176,6 +176,26 @@ func TestLoginWithHTTPAndHTTPS(t *testing.T) {
 	require.False(t, loggedIn(old, false))
 }
 
+// The first request after an update can be the one to log out. Checking the login
+// moves it to the new cookie in the same response.
+func TestLogoutWithLoginOfOlderVersion(t *testing.T) {
+	store := NewStore(stubSessionConfig{}, nil, nil)
+	j := cookieJar{}
+	w := httptest.NewRecorder()
+	require.NoError(t, store.LoginForSetup(w, j.request(true), "admin", "secret"))
+	j.store(true, w)
+	j[cookieName].Secure = false
+
+	r := j.request(false)
+	w = httptest.NewRecorder()
+	s, err := store.GetSession(w, r)
+	require.NoError(t, err)
+	require.NotNil(t, s)
+	require.NoError(t, store.Logout(w, r))
+	j.store(false, w)
+	require.Empty(t, j)
+}
+
 func TestSessionCookiesOfOthers(t *testing.T) {
 	store := NewStore(stubSessionConfig{}, nil, nil)
 	login := func(j cookieJar, https bool, user string) {
