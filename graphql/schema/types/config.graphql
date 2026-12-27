@@ -577,6 +577,8 @@ type ConfigInterfaceResult {
 
   "When true, disables all customizations (plugins, CSS, JavaScript, locales) for troubleshooting"
   disableCustomizations: Boolean
+  "True if disableCustomizations was set when starting stash, by the command line or the environment. It can't be changed then"
+  disableCustomizationsOverridden: Boolean!
 
   "Interface language"
   language: String

@@ -1,0 +1,10 @@
+query FindFileScenes($id: ID!) {
+  findFile(id: $id) {
+    id
+    ... on VideoFile {
+      scenes {
+        id
+      }
+    }
+  }
+}

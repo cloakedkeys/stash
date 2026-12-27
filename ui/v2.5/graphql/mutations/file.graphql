@@ -1,5 +1,5 @@
-mutation DeleteFiles($ids: [ID!]!) {
-  deleteFiles(ids: $ids)
+mutation DeleteFiles($ids: [ID!]!, $allow_primary: Boolean) {
+  deleteFiles(ids: $ids, allow_primary: $allow_primary)
 }
 
 mutation FileSetVRMetadata($input: FileSetVRMetadataInput!) {
