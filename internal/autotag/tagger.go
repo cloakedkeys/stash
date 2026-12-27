@@ -24,7 +24,9 @@ import (
 )
 
 type Tagger struct {
-	LongestMatchOnly bool
+	// PerformerOptions apply in both directions, from files and from performers.
+	// The cache must be preloaded with aliases if they are used.
+	PerformerOptions match.PerformerOptions
 	// PerformerReader supplies competing matches for performer-based longest matching.
 	PerformerReader models.PerformerAutoTagQueryer
 	TxnManager      txn.Manager
@@ -32,7 +34,7 @@ type Tagger struct {
 }
 
 type tagger struct {
-	longestMatchOnly bool
+	performerOptions match.PerformerOptions
 	performerReader  models.PerformerAutoTagQueryer
 	ID               int
 	Type             string
@@ -58,11 +60,7 @@ func (t *tagger) addLog(otherType, otherName string) {
 }
 
 func (t *tagger) tagPerformers(ctx context.Context, performerReader models.PerformerAutoTagQueryer, addFunc addLinkFunc) error {
-	find := match.PathToPerformers
-	if t.longestMatchOnly {
-		find = match.PathToLongestPerformers
-	}
-	others, err := find(ctx, t.Path, performerReader, t.cache, t.trimExt)
+	others, err := match.PathToPerformersWithOptions(ctx, t.Path, performerReader, t.cache, t.trimExt, t.performerOptions)
 	if err != nil {
 		return err
 	}
@@ -267,10 +265,10 @@ func (t *tagger) performerMatchesPath(path string) bool {
 }
 
 func (t *tagger) performerMatchesPathWithOptions(ctx context.Context, path string, trimExt bool) (bool, error) {
-	if !t.longestMatchOnly {
+	if t.performerOptions == (match.PerformerOptions{}) {
 		return t.performerMatchesPath(path), nil
 	}
-	performers, err := match.PathToLongestPerformers(ctx, path, t.performerReader, t.cache, trimExt)
+	performers, err := match.PathToPerformersWithOptions(ctx, path, t.performerReader, t.cache, trimExt, t.performerOptions)
 	if err != nil {
 		return false, err
 	}
