@@ -113,6 +113,7 @@ fragment ConfigInterfaceData on ConfigInterfaceResult {
   customLocales
   customLocalesEnabled
   disableCustomizations
+  disableCustomizationsOverridden
   language
   imageLightbox {
     slideshowDelay
