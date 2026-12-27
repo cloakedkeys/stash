@@ -505,6 +505,10 @@ func (me *contentDirectoryService) getSortedVideos(sceneFilter *models.SceneFilt
 
 	r := me.repository
 	if err := me.withReadTxn(func(ctx context.Context) error {
+		if lacksUser(ctx, sceneFilter) {
+			return nil
+		}
+
 		direction := getSortDirection(sceneFilter, sort)
 		findFilter := &models.FindFilterType{
 			PerPage:   &pageSize,
@@ -554,6 +558,10 @@ func (me *contentDirectoryService) getSortedPageVideos(sceneFilter *models.Scene
 
 	r := me.repository
 	if err := me.withReadTxn(func(ctx context.Context) error {
+		if lacksUser(ctx, sceneFilter) {
+			return nil
+		}
+
 		pager := scenePager{
 			sceneFilter: sceneFilter,
 			parentID:    parentID,

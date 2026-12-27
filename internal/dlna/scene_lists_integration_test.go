@@ -54,6 +54,11 @@ func openTestDatabase(ctx context.Context, t *testing.T) database.Database {
 	u, err := url.Parse(dsn)
 	require.NoError(t, err)
 	u.Path = "/" + name
+	// these would win over the path
+	q := u.Query()
+	q.Del("dbname")
+	q.Del("database")
+	u.RawQuery = q.Encode()
 
 	db := postgres.NewDatabase()
 	require.NoError(t, db.Open(ctx, u.String()))
@@ -65,6 +70,18 @@ type testUserResolver struct{ id int }
 
 func (r testUserResolver) DLNAActivityUserID(context.Context) (int, bool, error) {
 	return r.id, r.id != 0, nil
+}
+
+// leavingUserResolver has a user only the first time, like when a password is set
+// while a player asks for a folder.
+type leavingUserResolver struct {
+	id    int
+	calls *int
+}
+
+func (r leavingUserResolver) DLNAActivityUserID(context.Context) (int, bool, error) {
+	*r.calls++
+	return r.id, *r.calls == 1, nil
 }
 
 func titles(objs []interface{}) []string {
@@ -177,6 +194,9 @@ func TestSceneListsOnDatabase(t *testing.T) {
 	assert.NotContains(t, root, "unplayed")
 	// also not for a player that remembers them
 	assert.Empty(t, browse(me, "recently-viewed"))
+	assert.Empty(t, browse(me, "unplayed"))
+	me.activityTracker.userResolver = leavingUserResolver{user.ID, new(int)}
+	require.True(t, me.hasUser())
 	assert.Empty(t, browse(me, "unplayed"))
 	assert.Empty(t, me.getSceneListScenes(unplayed, []string{"unplayed", "page", "1"}, ""))
 	assert.Empty(t, browse(me, "5"))

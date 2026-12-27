@@ -27,6 +27,14 @@ func (me *contentDirectoryService) withReadTxn(fn txn.TxnFunc) error {
 	})
 }
 
+// lacksUser returns true if the filter is about what the user has played, but
+// it isn't known who that is. Every scene would be unplayed. A player can still
+// ask for such a folder if it isn't in the list anymore.
+func lacksUser(ctx context.Context, filter *models.SceneFilterType) bool {
+	_, ok := models.UserIDFromContext(ctx)
+	return filter.PlayCount != nil && !ok
+}
+
 func (me *contentDirectoryService) hasUser() bool {
 	ret := false
 	if me.activityTracker == nil || me.activityTracker.userResolver == nil {
@@ -79,12 +87,6 @@ func getSceneList(id string) (sceneList, bool) {
 }
 
 func (me *contentDirectoryService) getSceneListScenes(l sceneList, paths []string, host string) []interface{} {
-	// a player can still ask for a folder that isn't in the list anymore, since
-	// there are several users now. Every scene would be unplayed.
-	if l.needsUser && !me.hasUser() {
-		return nil
-	}
-
 	page := getPageFromID(paths)
 	if l.latest {
 		if page != nil {

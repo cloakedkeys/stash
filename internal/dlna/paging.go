@@ -46,8 +46,8 @@ func (p *scenePager) getPages(ctx context.Context, r models.SceneQueryer, total 
 			sceneTitle := scenes[0].GetTitle()
 
 			// use the first three letters as a prefix
-			if len(sceneTitle) > 3 {
-				sceneTitle = sceneTitle[0:3]
+			if letters := []rune(sceneTitle); len(letters) > 3 {
+				sceneTitle = string(letters[:3])
 			}
 
 			title += fmt.Sprintf(" (%s...)", sceneTitle)
