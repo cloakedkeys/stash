@@ -5,6 +5,7 @@ import { ListFilterModel } from "src/models/list-filter/filter";
 import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { PageSizeSelector, SearchTermInput } from "./ListFilter";
 import { SortBySelect } from "./SortBySelect";
+import { supportsThenBy } from "src/models/list-filter/thenBy";
 import { ListViewButtonGroup } from "./ListViewOptions";
 import {
   IListFilterOperation,
@@ -221,6 +222,13 @@ export const FilteredListToolbar: React.FC<IFilteredListToolbar> = ({
             <SortBySelect
               sortBy={filter.sortBy}
               sortDirection={filter.sortDirection}
+              thenBy={filter.getThenBy()}
+              onChangeThenBy={
+                supportsThenBy(filter.mode)
+                  ? (v) => setFilter(filter.setThenBy(v))
+                  : undefined
+              }
+              isRandom={filter.isRandomSort()}
               options={filterOptions.sortByOptions}
               pinnedOptions={pinnedOptions}
               togglePinSortBy={togglePinSortBy}
