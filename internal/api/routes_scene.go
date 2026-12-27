@@ -533,6 +533,11 @@ func (rs sceneRoutes) Caption(w http.ResponseWriter, r *http.Request, lang strin
 			continue
 		}
 
+		if fsutil.MatchExtension(caption.Filename, []string{"ass", "ssa"}) {
+			rs.serveASSCaption(w, r, caption.Path(s.Path))
+			return
+		}
+
 		sub, err := video.ReadSubs(caption.Path(s.Path))
 		if err != nil {
 			logger.Warnf("error while reading subs: %v", err)
