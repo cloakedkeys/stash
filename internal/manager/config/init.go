@@ -188,6 +188,9 @@ func (i *Config) initConfig() error {
 		if !exists {
 			i.isNewSystem = true
 			i.SetConfigFile(configFile)
+			if previous := configFile + previousConfigSuffix; isRegularFile(previous) {
+				logger.Warnf("The config file %s is missing. To use its previous version, stop Stash and rename %s.", configFile, previous)
+			}
 
 			if err := checkNewConfigPath(configFile); err != nil {
 				return fmt.Errorf(`could not write to provided config path "%s": %v`, configFile, err)

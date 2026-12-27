@@ -96,6 +96,11 @@ func restrictPermissions(path string) {
 	}
 }
 
+func isRegularFile(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
 // recoverConfigFile restores the previous version of a config file that's empty
 // or damaged. It returns what it did, or an empty string if the file is fine or
 // if there's nothing to restore.
@@ -107,7 +112,7 @@ func (i *Config) recoverConfigFile(path string) (string, error) {
 	}
 
 	// it's never a link, unless somebody else made it
-	if info, err := os.Lstat(path + previousConfigSuffix); err != nil || !info.Mode().IsRegular() {
+	if !isRegularFile(path + previousConfigSuffix) {
 		return "", nil
 	}
 

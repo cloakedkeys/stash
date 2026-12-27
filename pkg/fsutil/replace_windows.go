@@ -73,7 +73,8 @@ func createLike(original, path string, _ fs.FileMode) (*os.File, error) {
 // the ones of the directory.
 func accessOf(path string) (*windows.SecurityAttributes, error) {
 	old, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
+		// a new file, or a filesystem without permissions, such as the one of WSL
 		return nil, nil
 	}
 	if err != nil {
