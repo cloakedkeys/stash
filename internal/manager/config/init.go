@@ -46,6 +46,8 @@ var (
 		"stash":         Stash,
 		"ui":            UILocation,
 		"public_access": PublicAccess,
+
+		"disable_customizations": DisableCustomizations,
 	}
 )
 
@@ -57,6 +59,7 @@ func init() {
 	pflag.StringVarP(&flags.configFilePath, "config", "c", "", "config file to use")
 	pflag.BoolVar(&flags.nobrowser, "nobrowser", false, "Don't open a browser window after launch")
 	pflag.StringP("ui-location", "u", "", "path to the webui")
+	pflag.Bool("disable-customizations", false, "start in troubleshooting mode, without web interface plugins and custom CSS, JavaScript and locales")
 }
 
 // Called at startup
@@ -161,6 +164,16 @@ func (i *Config) loadFromEnv() {
 func (i *Config) initOverrides() {
 	i.loadFromCommandLine()
 	i.loadFromEnv()
+
+	// Either of them turns it on, even if the environment has false.
+	if disable, err := pflag.CommandLine.GetBool("disable-customizations"); err == nil && disable {
+		_ = i.overrides.Set(DisableCustomizations, true)
+	}
+
+	// An override with false would block the button in the settings.
+	if !i.overrides.Bool(DisableCustomizations) {
+		i.overrides.Delete(DisableCustomizations)
+	}
 }
 
 func (i *Config) initConfig() error {

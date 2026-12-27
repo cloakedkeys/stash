@@ -223,10 +223,13 @@ When Stash changes this file, it keeps the version before as `config.yml.previou
 | `theme_color` | Sets the `theme-color` property in the UI. |
 | `gallery_cover_regex` | The regex responsible for selecting images as gallery covers |
 | `guest_account_enabled` | If true, allows read-only access to the system without authentication. Cannot be enabled when running in single-user mode. |
+| `graphql_max_aliases` | How many aliases one GraphQL request can have. Default is `1000`, and `0` is no limit. Restart Stash after changing this setting. |
+| `graphql_max_complexity` | How complex one GraphQL request can be. Each field counts as one, except the ones in `__schema`. Default is `10000`, and `0` is no limit. Restart Stash after changing this setting. |
+| `strict_transport_security` | If `true`, browsers that opened Stash with its own certificate only use HTTPS for this host name for a year, on all ports. This also affects other services on the same host name, so it's off by default. |
 | `proxy` | The URL of an HTTP(S) or SOCKS5 proxy used when Stash calls online services, including scrapers, scraped images and stash-box. Examples: `https://user:password@my.proxy:8080` or `socks5://127.0.0.1:1080`. Go HTTP clients also accept `socks5h://` and resolve target hostnames through the proxy for both SOCKS5 schemes. Restart Stash after changing this setting. |
 | `no_proxy` | A list of domains for which the proxy must not be used. Default is all local LAN: localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 |
 | `sequential_scanning` | Modifies behaviour of the scanning functionality to generate support files (previews/sprites/phash) at the same time as fingerprinting/screenshotting. Useful when scanning cached remote files. |
-| `trusted_proxies` | A list of trusted proxy IPs or CIDR ranges. If a request comes from a trusted proxy or if the request IP address is a local address, the `X-FORWARDED-FOR` header will be used to determine the client's real IP address. Default is empty (no trusted proxies). |
+| `trusted_proxies` | A list of trusted proxy IPs or CIDR ranges. If a request comes from a trusted proxy, the `X-FORWARDED-FOR` header will be used to determine the client's real IP address. This address is shown for failed logins in the log, and as `clientIP` in the access log. Default is empty, which trusts all local addresses. The log then shows the address of the connection first, and the other one as "forwarded for", since any local device can send this header. Set it if a tool like fail2ban reads the log. If you set it, list **all** of your proxies, including local ones. A local proxy missing in the list can still report visitors from public IP addresses, but local visitors are only seen with the address of that proxy. |
 | `trusted_origins` | A list of browser origins allowed to read responses, make changes, and open GraphQL websockets from another site. Default is empty. Use exact origins, including scheme and port, without a path or trailing slash. Restart Stash after editing. Invalid entries prevent startup. See below. |
 | `public_access` | By default, stash rejects any request from a public IP address. Setting this to true will allow requests from public IP addresses. Cannot be enabled when running in single-user mode. |
 | `public_whitelist` | A list of public IP addresses or subnets allowed when `public_access` is disabled. See [Public whitelist](#public-whitelist). |
@@ -243,6 +246,7 @@ The following environment variables are also supported:
 | Environment variable | Remarks |
 |----------------------|---------|
 | `STASH_SQLITE_CACHE_SIZE` | Sets the SQLite cache size. See https://www.sqlite.org/pragma.html#pragma_cache_size. Default is `-2000` which is 2MB. |
+| `STASH_DISABLE_CUSTOMIZATIONS` | Set to `true` to start in [Troubleshooting mode](/help/TroubleshootingMode.md). Same as `--disable-customizations`. |
 | `STASH_HW_TEST_TIMEOUT` | Sets the Hardware Acceleration test timeout in seconds. Default is 10 seconds
 | `STASH_HW_DRI_DEVICE` | Overrides the default `/dev/dri` device used for VAAPI hardware acceleration. Default is `/dev/dri/renderD128`
 

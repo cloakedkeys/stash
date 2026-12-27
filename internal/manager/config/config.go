@@ -161,13 +161,22 @@ const (
 	Host        = "host"
 	hostDefault = "0.0.0.0"
 
-	Port        = "port"
-	portDefault = 9999
+	Port = "port"
+
+	// StrictTransportSecurity makes browsers only use HTTPS for the host name
+	StrictTransportSecurity = "strict_transport_security"
+	portDefault             = 9999
 
 	ExternalHost = "external_host"
 
 	// http proxy url if required
 	Proxy = "proxy"
+
+	// limits of one GraphQL request. 0 is no limit
+	GraphQLMaxAliases           = "graphql_max_aliases"
+	graphQLMaxAliasesDefault    = 1000
+	GraphQLMaxComplexity        = "graphql_max_complexity"
+	graphQLMaxComplexityDefault = 10000
 
 	// urls or IPs that should not use the proxy
 	NoProxy        = "no_proxy"
@@ -790,6 +799,37 @@ func (i *Config) getInt(key string) int {
 	return i.forKey(key).Int(key)
 }
 
+// getLimit returns a limit, which is 0 for none. With anything else than a
+// number, or with a negative one, the default is used, so that a mistake doesn't
+// turn it off.
+func (i *Config) getLimit(key string, def int) int {
+	i.RLock()
+	defer i.RUnlock()
+
+	v := i.forKey(key)
+	if !v.Exists(key) {
+		return def
+	}
+	ret, err := strconv.Atoi(strings.TrimSpace(v.String(key)))
+	if err != nil || ret < 0 {
+		logger.Warnf("%s must be a number, or 0 for no limit. Using %d.", key, def)
+		return def
+	}
+	return ret
+}
+
+// GetGraphQLMaxAliases returns how many aliases one GraphQL request can have,
+// or 0 for no limit.
+func (i *Config) GetGraphQLMaxAliases() int {
+	return i.getLimit(GraphQLMaxAliases, graphQLMaxAliasesDefault)
+}
+
+// GetGraphQLMaxComplexity returns how many fields one GraphQL request can ask
+// for, or 0 for no limit.
+func (i *Config) GetGraphQLMaxComplexity() int {
+	return i.getLimit(GraphQLMaxComplexity, graphQLMaxComplexityDefault)
+}
+
 func (i *Config) getFloat64(key string) float64 {
 	i.RLock()
 	defer i.RUnlock()
@@ -1162,6 +1202,12 @@ func (i *Config) GetHost() string {
 	}
 
 	return ret
+}
+
+// GetStrictTransportSecurity returns true if browsers are told to only use
+// HTTPS for the host name, on all ports, once Stash was opened with HTTPS.
+func (i *Config) GetStrictTransportSecurity() bool {
+	return i.getBool(StrictTransportSecurity)
 }
 
 func (i *Config) GetPort() int {

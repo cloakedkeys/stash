@@ -241,6 +241,8 @@ input CleanGeneratedInput {
 input AutoTagMetadataInput {
   "Only keep performer matches that are not inside a longer performer match"
   longest_match_only: Boolean
+  "Also match the aliases of performers. This always turns on longest_match_only"
+  use_performer_aliases: Boolean
   "Paths to tag, null for all files"
   paths: [String!]
   """
@@ -260,6 +262,8 @@ input AutoTagMetadataInput {
 type AutoTagMetadataOptions {
   "Only keep performer matches that are not inside a longer performer match"
   longest_match_only: Boolean
+  "Also match the aliases of performers. This always turns on longest_match_only"
+  use_performer_aliases: Boolean
   """
   IDs of performers to tag files with, or "*" for all
   """
