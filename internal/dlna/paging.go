@@ -11,34 +11,27 @@ import (
 )
 
 type scenePager struct {
-	sceneFilter *models.SceneFilterType
-	parentID    string
+	query    sceneQuery
+	parentID string
 }
 
 func (p *scenePager) getPageID(page int) string {
 	return p.parentID + "/page/" + strconv.Itoa(page)
 }
 
-func (p *scenePager) getPages(ctx context.Context, r models.SceneQueryer, total int, sort string) ([]interface{}, error) {
+func (p *scenePager) getPages(ctx context.Context, r models.SceneQueryer, total int) ([]interface{}, error) {
 	var objs []interface{}
 
 	// get the first scene of each page to set an appropriate title
 	pages := int(math.Ceil(float64(total) / float64(pageSize)))
 
-	singlePageSize := 1
-	findFilter := &models.FindFilterType{
-		PerPage: &singlePageSize,
-		Sort:    &sort,
-	}
-
 	for page := 1; page <= pages; page++ {
 		// TODO - this is really slow. Not sure if there's a better way
 		title := fmt.Sprintf("Page %d", page)
 		// the first letters only help if the scenes are sorted by them
-		if sort == "title" && (pages <= 10 || (page-1)%(pages/10) == 0) {
+		if p.query.sort == "title" && (pages <= 10 || (page-1)%(pages/10) == 0) {
 			thisPage := ((page - 1) * pageSize) + 1
-			findFilter.Page = &thisPage
-			scenes, err := scene.Query(ctx, r, p.sceneFilter, findFilter)
+			scenes, err := scene.Query(ctx, r, p.query.filter, p.query.findFilter(thisPage, 1))
 			if err != nil {
 				return nil, err
 			}
@@ -64,17 +57,10 @@ func (p *scenePager) getPages(ctx context.Context, r models.SceneQueryer, total 
 	return objs, nil
 }
 
-func (p *scenePager) getPageVideos(ctx context.Context, r SceneFinder, f models.FileGetter, page int, host string, sort string, direction models.SortDirectionEnum) ([]interface{}, error) {
+func (p *scenePager) getPageVideos(ctx context.Context, r SceneFinder, f models.FileGetter, page int, host string) ([]interface{}, error) {
 	var objs []interface{}
 
-	findFilter := &models.FindFilterType{
-		PerPage:   &pageSize,
-		Page:      &page,
-		Sort:      &sort,
-		Direction: &direction,
-	}
-
-	scenes, err := scene.Query(ctx, r, p.sceneFilter, findFilter)
+	scenes, err := scene.Query(ctx, r, p.query.filter, p.query.findFilter(page, pageSize))
 	if err != nil {
 		return nil, err
 	}

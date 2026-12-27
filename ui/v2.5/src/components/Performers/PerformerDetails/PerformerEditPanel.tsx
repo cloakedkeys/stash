@@ -118,6 +118,7 @@ export const PerformerEditPanel: React.FC<IPerformerDetails> = ({
   const schema = yup.object({
     name: yup.string().required(),
     disambiguation: yup.string().ensure(),
+    sort_name: yup.string().ensure(),
     alias_list: yupRequiredStringArray(intl).defined(),
     gender: yupInputEnum(GQL.GenderEnum).nullable().defined(),
     birthdate: yupDateString(intl),
@@ -150,6 +151,7 @@ export const PerformerEditPanel: React.FC<IPerformerDetails> = ({
   const initialValues = {
     name: performer.name ?? "",
     disambiguation: performer.disambiguation ?? "",
+    sort_name: performer.sort_name ?? "",
     alias_list: performer.alias_list ?? [],
     gender: performer.gender ?? (isNew ? defaultGender : null) ?? null,
     birthdate: performer.birthdate ?? "",
@@ -782,6 +784,7 @@ export const PerformerEditPanel: React.FC<IPerformerDetails> = ({
       <Form noValidate onSubmit={formik.handleSubmit} id="performer-edit">
         {renderInputField("name")}
         {renderInputField("disambiguation")}
+        {renderInputField("sort_name")}
 
         {renderStringListField("alias_list", "aliases", { orderable: false })}
 
