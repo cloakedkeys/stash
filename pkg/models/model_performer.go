@@ -9,6 +9,7 @@ type Performer struct {
 	ID             int              `json:"id"`
 	Name           string           `json:"name"`
 	Disambiguation string           `json:"disambiguation"`
+	SortName       string           `json:"sort_name"`
 	Gender         *GenderEnum      `json:"gender"`
 	Birthdate      *Date            `json:"birthdate"`
 	Ethnicity      string           `json:"ethnicity"`
@@ -33,6 +34,7 @@ type Performer struct {
 	HairColor     string `json:"hair_color"`
 	Weight        *int   `json:"weight"`
 	IgnoreAutoTag bool   `json:"ignore_auto_tag"`
+	Organized     bool   `json:"organized"`
 
 	Aliases  RelatedStrings  `json:"aliases"`
 	URLs     RelatedStrings  `json:"urls"`
@@ -65,6 +67,7 @@ func NewPerformer() Performer {
 type PerformerPartial struct {
 	Name           OptionalString
 	Disambiguation OptionalString
+	SortName       OptionalString
 	Gender         OptionalString
 	URLs           *UpdateStrings
 	Birthdate      OptionalDate
@@ -90,6 +93,7 @@ type PerformerPartial struct {
 	HairColor     OptionalString
 	Weight        OptionalInt
 	IgnoreAutoTag OptionalBool
+	Organized     OptionalBool
 
 	Aliases  *UpdateStrings
 	TagIDs   *UpdateIDs

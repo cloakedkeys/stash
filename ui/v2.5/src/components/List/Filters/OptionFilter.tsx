@@ -1,5 +1,5 @@
 import cloneDeep from "lodash-es/cloneDeep";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Form } from "react-bootstrap";
 import {
   CriterionValue,
@@ -21,10 +21,16 @@ interface IOptionsFilter {
   setCriterion: (c: ModifierCriterion<CriterionValue>) => void;
 }
 
+// longer lists get a search box
+const maxOptionsWithoutSearch = 30;
+
 export const OptionFilter: React.FC<IOptionsFilter> = ({
   criterion,
   setCriterion,
 }) => {
+  const intl = useIntl();
+  const [query, setQuery] = useState("");
+
   function onSelect(v: string) {
     const c = cloneDeep(criterion);
     if (c.value === v) {
@@ -36,11 +42,30 @@ export const OptionFilter: React.FC<IOptionsFilter> = ({
     setCriterion(c);
   }
 
-  const { options } = criterion.modifierCriterionOption();
+  const { options = [], optionSearchText } =
+    criterion.modifierCriterionOption();
+  const typed = query.trim().toLowerCase();
+  const shown = options.filter(
+    (o) =>
+      !typed ||
+      criterion.value === o.toString() ||
+      `${o} ${optionSearchText?.(o.toString(), intl.locale) ?? ""}`
+        .toLowerCase()
+        .includes(typed)
+  );
 
   return (
     <div className="option-list-filter">
-      {options?.map((o) => (
+      {options.length > maxOptionsWithoutSearch && (
+        <Form.Control
+          type="search"
+          className="text-input mb-2"
+          placeholder={`${intl.formatMessage({ id: "actions.search" })}...`}
+          value={query}
+          onChange={(e) => setQuery(e.currentTarget.value)}
+        />
+      )}
+      {shown.map((o) => (
         <Form.Check
           id={`${criterion.getId()}-${o.toString()}`}
           key={o.toString()}

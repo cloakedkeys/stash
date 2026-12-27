@@ -8,6 +8,7 @@ query SystemStatus {
     os
     workingDir
     homeDir
+    defaultConfigDir
     ffmpegPath
     ffprobePath
     ffmpegDownloaded
