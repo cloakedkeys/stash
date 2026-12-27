@@ -2874,6 +2874,44 @@ export const useStudiosDestroy = (input: GQL.StudiosDestroyMutationVariables) =>
     },
   });
 
+// what can have a studio
+const studioContentTypeFields = {
+  Scene: ["studio"],
+  Image: ["studio"],
+  Gallery: ["studio"],
+  Group: ["studio"],
+  Audio: ["studio"],
+};
+
+export const useStudioMerge = () =>
+  GQL.useStudioMergeMutation({
+    update(cache, result, { variables }) {
+      if (!result.data?.studioMerge || !variables) return;
+
+      const { source, destination } = variables.input;
+      const ids = Array.isArray(source) ? source : [source];
+      for (const id of ids) {
+        const obj = { __typename: "Studio", id };
+        deleteObject(cache, obj, GQL.FindStudioDocument);
+      }
+      cache.evict({
+        id: cache.identify({ __typename: "Studio", id: destination }),
+      });
+
+      updateStats(cache, "studio_count", -ids.length);
+
+      evictTypeFields(cache, {
+        ...studioMutationImpactedTypeFields,
+        ...studioContentTypeFields,
+        Studio: ["child_studios", "parent_studio"],
+      });
+      evictQueries(cache, [
+        ...studioMutationImpactedQueries,
+        GQL.FindAudiosDocument, // filter by studio
+      ]);
+    },
+  });
+
 const tagMutationImpactedTypeFields = {
   Tag: ["parents", "children"],
 };

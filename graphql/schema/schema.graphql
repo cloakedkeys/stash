@@ -530,6 +530,8 @@ type Mutation {
   studioUpdate(input: StudioUpdateInput!): Studio @hasRole(role: MODIFY)
   studioDestroy(input: StudioDestroyInput!): Boolean! @hasRole(role: MODIFY)
   studiosDestroy(ids: [ID!]!): Boolean! @hasRole(role: MODIFY)
+  "Merges studios into another one, which gets everything that belongs to them"
+  studioMerge(input: StudioMergeInput!): Studio! @hasRole(role: MODIFY)
   bulkStudioUpdate(input: BulkStudioUpdateInput!): [Studio!]
     @hasRole(role: MODIFY)
 

@@ -57,6 +57,11 @@ type StudioDestroyer interface {
 	Destroy(ctx context.Context, id int) error
 }
 
+// StudioMerger provides methods to merge studios.
+type StudioMerger interface {
+	Merge(ctx context.Context, source []int, destination int) error
+}
+
 type StudioFinderCreator interface {
 	StudioFinder
 	StudioCreator
@@ -91,6 +96,7 @@ type StudioWriter interface {
 	StudioCreator
 	StudioUpdater
 	StudioDestroyer
+	StudioMerger
 }
 
 // StudioReaderWriter provides all studio methods.
