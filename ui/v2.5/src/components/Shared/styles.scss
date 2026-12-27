@@ -1064,7 +1064,7 @@ button.btn.favorite-button {
 }
 
 // Detail pages only show a sticky header above 576px.
-@media (width > 576px) {
+@media (min-width: 576.02px) {
   .detail-body .sidebar-toggle-button-container .sidebar-toggle-button {
     top: calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top) + 0.5rem);
   }

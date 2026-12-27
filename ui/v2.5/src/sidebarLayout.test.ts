@@ -46,7 +46,7 @@ it("keeps the detail header, pane and toggle aligned below a cutout", () => {
   expect(index).toMatch(
     /\.sticky\.detail-header \{[^}]*top: calc\(\$navbar-height \+ env\(safe-area-inset-top\)\);/
   );
-  expect(styles).toContain("@media (width > 576px)");
+  expect(styles).toContain("@media (min-width: 576.02px)");
   const offset =
     "top: calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top))";
   expect(styles.split(offset)).toHaveLength(3);
