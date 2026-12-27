@@ -79,7 +79,8 @@ export const SceneDuplicateChecker: React.FC = () => {
   const currentPage = Number.parseInt(query.get("page") ?? "1", 10);
   const pageSize = Number.parseInt(query.get("size") ?? "20", 10);
   const matchStashID = query.get("stashID") === "true";
-  // only show the groups with this scene
+  // Only show the groups with this scene. Like in the full list, a group can
+  // have scenes that are only similar to another one in it.
   const onlySceneID = query.get("scene") ?? undefined;
   const hashDistance = Number.parseInt(query.get("distance") ?? "0", 10);
   const durationDiff = Number.parseFloat(
@@ -189,7 +190,8 @@ export const SceneDuplicateChecker: React.FC = () => {
   if (loading) return <LoadingIndicator />;
   if (!data) return <ErrorMessage error="Error searching for duplicates." />;
 
-  const onlyScene = scenes.flat().find((s) => s.id === onlySceneID);
+  const onlyScene =
+    onlySceneID && scenes.flat().find((s) => s.id === onlySceneID);
 
   const filteredScenes = scenes.slice(
     (currentPage - 1) * pageSize,

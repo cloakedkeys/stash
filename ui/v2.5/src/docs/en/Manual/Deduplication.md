@@ -2,7 +2,7 @@
 
 [The dupe checker](/sceneDuplicateChecker) searches your collection for scenes that are perceptually similar. This means that the files don't need to be identical, and will be identified even with different bitrates, resolutions, and intros/outros.
 
-To only see the duplicates of one scene, click `Similar scenes` in its File Info tab.
+To only see the group of duplicates with a certain scene, click `Similar scenes` in its File Info tab.
 
 To achieve this stash needs to generate what's called a phash, or perceptual hash. Similar to sprite generation stash will generate a set of 25 images from fixed points in the scene. These images will be stitched together, and then hashed using the phash algorithm. The phash can then be used to find scenes that are the same or similar to others in the database. Phash generation can be run during scan, or as a separate task. 
 
