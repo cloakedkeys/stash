@@ -10,6 +10,7 @@ import { MultiSet } from "../Shared/MultiSet";
 import {
   getAggregateState,
   getAggregateStateObject,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import { IndeterminateCheckbox } from "../Shared/IndeterminateCheckbox";
 import { BulkUpdateFormGroup, BulkUpdateTextInput } from "../Shared/BulkUpdate";
@@ -85,6 +86,9 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
   });
   const [existingChildTagIds, setExistingChildTagIds] = useState<string[]>();
 
+  const [aggregateState, setAggregateState] = useState<GQL.BulkTagUpdateInput>(
+    {}
+  );
   const [updateInput, setUpdateInput] = useState<GQL.BulkTagUpdateInput>({});
 
   const unsetDisabled = props.selected.length < 2;
@@ -103,7 +107,7 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
       ids: props.selected.map((tag) => {
         return tag.id;
       }),
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState, tagFields),
       parent_ids: parentTagIDs,
       child_ids: childTagIDs,
     };
@@ -160,6 +164,7 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
 
     setExistingParentTagIds(updateParentTagIds);
     setExistingChildTagIds(updateChildTagIds);
+    setAggregateState(updateState);
     setUpdateInput(updateState);
   }, [props.selected]);
 

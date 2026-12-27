@@ -12,6 +12,7 @@ import {
   getAggregateInputValue,
   getAggregateState,
   getAggregateStateObject,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import {
   genderStrings,
@@ -127,7 +128,7 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
       ids: props.selected.map((performer) => {
         return performer.id;
       }),
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState, performerFields),
       tag_ids: tagIds,
     };
 
