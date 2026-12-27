@@ -13,8 +13,12 @@ import (
 // proxy for every request.
 func logClientIP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if ip, err := getRequestIPFromCtx(r.Context()); err == nil {
-			httplog.LogEntrySetField(r.Context(), "clientIP", ip.String())
+		client, forwardedFor := clientIP(r)
+		if client != nil {
+			httplog.LogEntrySetField(r.Context(), "clientIP", client.String())
+		}
+		if forwardedFor != nil {
+			httplog.LogEntrySetField(r.Context(), "forwardedFor", forwardedFor.String())
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -27,23 +31,35 @@ func useAccessLog(r chi.Router, requestLogger func(http.Handler) http.Handler) {
 	r.Use(logClientIP)
 }
 
-// clientAddr is the address of the connection, or the client's own if it came
-// through a proxy in trusted_proxies. Another address that was sent along can be
-// made up, so it's only added to the one that is sure to be real.
+// clientIP returns the last address that's sure to be real: the client's own if it
+// came through a proxy in trusted_proxies, or the one of the connection. Another
+// address that was sent along can be made up, and is returned as forwardedFor.
+func clientIP(r *http.Request) (client, forwardedFor net.IP) {
+	client, ok := r.Context().Value(verifiedIPCtxKey).(net.IP)
+	if !ok {
+		client = connectionIP(r)
+	}
+	if ip, err := getRequestIPFromCtx(r.Context()); err == nil && !ip.Equal(client) {
+		forwardedFor = ip
+	}
+	return client, forwardedFor
+}
+
+func connectionIP(r *http.Request) net.IP {
+	ip, _, _ := getRequestIPs(&http.Request{RemoteAddr: r.RemoteAddr}, nil, nil)
+	return ip
+}
+
+// clientAddr returns the addresses of clientIP as text. A direct connection has
+// its port as well.
 func clientAddr(r *http.Request) string {
+	client, forwardedFor := clientIP(r)
 	ret := r.RemoteAddr
-	direct, _, err := getRequestIPs(&http.Request{RemoteAddr: r.RemoteAddr}, nil, nil)
-	if err != nil {
-		return ret
+	if client != nil && !client.Equal(connectionIP(r)) {
+		ret = client.String()
 	}
-
-	verified := direct
-	if ip, ok := r.Context().Value(verifiedIPCtxKey).(net.IP); ok && !ip.Equal(direct) {
-		verified, ret = ip, ip.String()
+	if forwardedFor != nil {
+		ret += ", forwarded for " + forwardedFor.String()
 	}
-	if ip, err := getRequestIPFromCtx(r.Context()); err == nil && !ip.Equal(verified) {
-		ret += ", forwarded for " + ip.String()
-	}
-
 	return ret
 }
