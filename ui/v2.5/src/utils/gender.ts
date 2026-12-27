@@ -59,3 +59,12 @@ export const stringToGender = (
 };
 
 export const genderStrings = Array.from(stringGenderMap.keys());
+
+/** Fills in the gender only if there isn't one. */
+export function withDefaultGender(
+  input: GQL.PerformerCreateInput,
+  defaultGender: GQL.GenderEnum | undefined
+): GQL.PerformerCreateInput {
+  if (input.gender || !defaultGender) return input;
+  return { ...input, gender: defaultGender };
+}
