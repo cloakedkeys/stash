@@ -6,6 +6,7 @@ import flattenMessages from "src/utils/flattenMessages";
 import {
   ISelectAllResults,
   loadAllResults,
+  ResultsChangedError,
   resultsKey,
   SelectAllResultsBanner,
 } from "./selectAllResults";
@@ -24,17 +25,30 @@ describe("loading all results", () => {
     [30, 1],
     [250, 2],
     [600, 3],
-    [1000, 4],
+    [1000, 5],
   ])("loads %i items in %i requests", async (count, requests) => {
     const loadPage = load(library(count));
-    expect(await loadAllResults(loadPage)).toHaveLength(count);
+    expect(await loadAllResults(loadPage, count)).toHaveLength(count);
     expect(loadPage).toHaveBeenCalledTimes(requests);
   });
 
-  it("stops at the limit, and has each item once", async () => {
-    expect(await loadAllResults(load(library(5000)))).toHaveLength(1000);
+  it("has each item once", async () => {
     const twice = [...library(250), { id: "249" }, { id: "250" }];
-    expect(await loadAllResults(load(twice))).toHaveLength(251);
+    expect(await loadAllResults(load(twice), 251)).toHaveLength(251);
+  });
+
+  it.each([
+    [
+      "one was added, and one is there twice",
+      [...library(250), { id: "249" }, { id: "250" }],
+      250,
+    ],
+    ["one was removed, and one was skipped", library(299), 300],
+    ["there are more than the limit now", library(1001), 1000],
+  ])("refuses the items if %s", async (_, items, expected) => {
+    await expect(loadAllResults(load(items), expected)).rejects.toThrow(
+      ResultsChangedError
+    );
   });
 });
 
@@ -102,6 +116,12 @@ describe("the line under the toolbar", () => {
     );
     expect(show({ isAllSelected: true, hasChanged: true })).toContain(
       "Select again"
+    );
+  });
+
+  it("still says that the results changed after one is unticked", () => {
+    expect(show({ hasChanged: true, isPageSelected: false })).toBe(
+      "The results have changed since you selected them. Select again Select None"
     );
   });
 });

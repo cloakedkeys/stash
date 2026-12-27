@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { Button } from "react-bootstrap";
-import { FormattedMessage, IntlShape } from "react-intl";
+import { FormattedMessage, IntlShape, useIntl } from "react-intl";
 import { useToast } from "src/hooks/Toast";
 import { IHasID } from "src/utils/data";
 
@@ -29,17 +29,29 @@ export function resultsKey(variables: Variables | undefined) {
   return JSON.stringify([filter?.q ?? "", others]);
 }
 
-/** Loads every item with the query of the list, a part at a time. */
+/** The list found other items while they were loaded. */
+export class ResultsChangedError extends Error {}
+
+/**
+ * Loads every item with the query of the list, a part at a time. They must be
+ * as many as the list showed: if one is added or removed in the meantime,
+ * another one can move to the next or the last part, and be there twice or
+ * missing.
+ */
 export async function loadAllResults<E extends IHasID>(
   loadPage: (page: number, perPage: number) => Promise<E[]>,
+  expected: number,
   max = MAX_LOADED_RESULTS
 ) {
   const items = new Map<string, E>();
-  for (let page = 1; (page - 1) * REQUEST_SIZE < max; page++) {
+  // one more than the limit, to know that there are more
+  for (let page = 1; (page - 1) * REQUEST_SIZE <= max; page++) {
     const loaded = await loadPage(page, REQUEST_SIZE);
-    // an item can move to the next page if one is added in the meantime
     for (const item of loaded) items.set(item.id, item);
     if (loaded.length < REQUEST_SIZE) break;
+  }
+  if (items.size !== expected || items.size > max) {
+    throw new ResultsChangedError();
   }
   return Array.from(items.values());
 }
@@ -77,6 +89,7 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
   selectNone: () => void;
 }) {
   const Toast = useToast();
+  const intl = useIntl();
   const [loading, setLoading] = useState(false);
   // set while all results are selected
   const [selected, setSelected] = useState<{
@@ -88,6 +101,11 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
   const key = resultsKey(result.variables);
   const currentKey = useRef(key);
   currentKey.current = key;
+  // A selection that's changed while the results load is kept. Each change
+  // makes a new set.
+  const currentSelection = useRef(selectedIds);
+  currentSelection.current = selectedIds;
+  const generation = useRef(0);
 
   const canSelect =
     totalCount > items.length && totalCount <= MAX_LOADED_RESULTS;
@@ -96,6 +114,7 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
     if (loading) return;
     const { client, observable, variables } = result;
 
+    const started = { selection: selectedIds, generation: generation.current };
     setLoading(true);
     try {
       const loaded = await loadAllResults(async (page, perPage) => {
@@ -109,10 +128,16 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
           fetchPolicy: "no-cache",
         });
         return getItems({ data } as T);
-      });
+      }, totalCount);
 
-      // not if the filter was changed in the meantime
-      if (currentKey.current !== resultsKey(variables)) return;
+      // not if the filter or the selection was changed in the meantime
+      if (
+        currentKey.current !== resultsKey(variables) ||
+        currentSelection.current !== started.selection ||
+        generation.current !== started.generation
+      ) {
+        return;
+      }
 
       selectItems(loaded);
       setSelected({
@@ -121,11 +146,24 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
         count: loaded.length,
       });
     } catch (e) {
-      Toast.error(e);
+      if (e instanceof ResultsChangedError) {
+        Toast.error(intl.formatMessage({ id: "list.results_changed_loading" }));
+      } else {
+        Toast.error(e);
+      }
     } finally {
       setLoading(false);
     }
-  }, [loading, result, getItems, selectItems, totalCount, Toast]);
+  }, [
+    loading,
+    result,
+    getItems,
+    selectItems,
+    totalCount,
+    selectedIds,
+    Toast,
+    intl,
+  ]);
 
   // Another filter finds other items, and the selected ones would be out of
   // sight. Sorting and paging keep the selection.
@@ -146,7 +184,10 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
     };
   }, [canSelect, select]);
 
-  const forget = useCallback(() => setSelected(undefined), []);
+  const forget = useCallback(() => {
+    generation.current++;
+    setSelected(undefined);
+  }, []);
 
   const allResults: ISelectAllResults = useMemo(() => {
     const isAllSelected = !!selected && selectedIds.size === selected.count;
@@ -158,7 +199,8 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
       isPageSelected:
         items.length > 0 && items.every((i) => selectedIds.has(i.id)),
       isAllSelected,
-      hasChanged: isAllSelected && selected.total !== totalCount,
+      // also if some were unticked since
+      hasChanged: !!selected && selected.total !== totalCount,
       select,
     };
   }, [selected, selectedIds, totalCount, canSelect, loading, items, select]);
@@ -202,7 +244,7 @@ export const SelectAllResultsBanner: React.FC<{
     );
   }
 
-  if (isAllSelected) {
+  if (hasChanged || isAllSelected) {
     return (
       <div className="select-all-results">
         <FormattedMessage
