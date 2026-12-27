@@ -10,6 +10,7 @@ import {
 import { useHistory } from "react-router-dom";
 import { TruncatedText } from "src/components/Shared/TruncatedText";
 import { DeleteFilesDialog } from "src/components/Shared/DeleteFilesDialog";
+import { DeletePrimaryFileNote } from "./DeletePrimaryFileNote";
 import { RevealInFilesystemButton } from "src/components/Shared/RevealInFilesystemButton";
 import { ReassignFilesDialog } from "src/components/Shared/ReassignFilesDialog";
 import * as GQL from "src/core/generated-graphql";
@@ -36,6 +37,7 @@ interface IFileInfoPanelProps {
   ofMany?: boolean;
   onSetPrimaryFile?: () => void;
   onDeleteFile?: () => void;
+  onDeletePrimaryFile?: () => void;
   onReassign?: () => void;
   loading?: boolean;
 }
@@ -198,6 +200,15 @@ const FileInfoPanel: React.FC<IFileInfoPanelProps> = (
           </Button>
         </div>
       )}
+      {props.onDeletePrimaryFile && canModify && (
+        <Button
+          variant="danger"
+          disabled={props.loading}
+          onClick={props.onDeletePrimaryFile}
+        >
+          <FormattedMessage id="actions.delete_file" />
+        </Button>
+      )}
     </div>
   );
 };
@@ -269,13 +280,32 @@ const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
       return;
     }
 
+    const deleteDialog = deletingFile && (
+      <DeleteFilesDialog
+        onClose={() => setDeletingFile(undefined)}
+        selected={[deletingFile]}
+        allowPrimary={deletingFile.id === props.scene.files[0].id}
+      >
+        {deletingFile.id === props.scene.files[0].id && (
+          <DeletePrimaryFileNote
+            fileID={deletingFile.id}
+            nextFile={props.scene.files[1]}
+          />
+        )}
+      </DeleteFilesDialog>
+    );
+
     if (props.scene.files.length === 1) {
       return (
-        <FileInfoPanel
-          sceneID={props.scene.id}
-          sceneTitle={objectTitle(props.scene)}
-          file={props.scene.files[0]}
-        />
+        <>
+          {deleteDialog}
+          <FileInfoPanel
+            sceneID={props.scene.id}
+            sceneTitle={objectTitle(props.scene)}
+            file={props.scene.files[0]}
+            onDeletePrimaryFile={() => setDeletingFile(props.scene.files[0])}
+          />
+        </>
       );
     }
 
@@ -292,12 +322,7 @@ const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
 
     return (
       <Accordion defaultActiveKey={props.scene.files[0].id}>
-        {deletingFile && (
-          <DeleteFilesDialog
-            onClose={() => setDeletingFile(undefined)}
-            selected={[deletingFile]}
-          />
-        )}
+        {deleteDialog}
         {reassigningFile && (
           <ReassignFilesDialog
             onClose={() => setReassigningFile(undefined)}
@@ -320,6 +345,9 @@ const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
                   ofMany
                   onSetPrimaryFile={() => onSetPrimaryFile(file.id)}
                   onDeleteFile={() => setDeletingFile(file)}
+                  onDeletePrimaryFile={
+                    index === 0 ? () => setDeletingFile(file) : undefined
+                  }
                   onReassign={() => setReassigningFile(file)}
                   loading={loading}
                 />

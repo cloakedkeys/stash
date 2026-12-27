@@ -14,6 +14,10 @@ interface IFile {
 interface IDeleteSceneDialogProps {
   selected: IFile[];
   onClose: (confirmed: boolean) => void;
+  /** Deletes a file even if it's the primary one of a scene */
+  allowPrimary?: boolean;
+  /** Says more about what happens */
+  children?: React.ReactNode;
 }
 
 export const DeleteFilesDialog: React.FC<IDeleteSceneDialogProps> = (
@@ -44,7 +48,10 @@ export const DeleteFilesDialog: React.FC<IDeleteSceneDialogProps> = (
   async function onDelete() {
     setIsDeleting(true);
     try {
-      await mutateDeleteFiles(props.selected.map((f) => f.id));
+      await mutateDeleteFiles(
+        props.selected.map((f) => f.id),
+        props.allowPrimary
+      );
       Toast.success(toastMessage);
       props.onClose(true);
     } catch (e) {
@@ -72,6 +79,7 @@ export const DeleteFilesDialog: React.FC<IDeleteSceneDialogProps> = (
       isRunning={isDeleting}
     >
       <p>{message}</p>
+      {props.children}
       <DeleteFilesWarning selected={props.selected} />
     </ModalComponent>
   );
