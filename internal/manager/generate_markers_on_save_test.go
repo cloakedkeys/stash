@@ -20,15 +20,16 @@ func TestMarkerQueue(t *testing.T) {
 
 	j := q.add(1)
 	require.NotNil(t, j, "starts a job")
+	q.started(ctx, j)
 	assert.Nil(t, q.add(2), "the same job takes it")
 	assert.Nil(t, q.add(2))
-	assert.Equal(t, []string{"1", "2"}, q.take(ctx, j))
+	assert.Equal(t, []string{"1", "2"}, q.take(j))
 
 	// saved while the first ones are generated
 	assert.Nil(t, q.add(3))
-	assert.Equal(t, []string{"3"}, q.take(ctx, j))
+	assert.Equal(t, []string{"3"}, q.take(j))
 
-	assert.Empty(t, q.take(ctx, j), "the job ends")
+	assert.Empty(t, q.take(j), "the job ends")
 	assert.NotNil(t, q.add(4), "so the next one needs a new job")
 }
 
@@ -39,15 +40,33 @@ func TestMarkerQueueCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	old := q.add(1)
-	assert.Equal(t, []string{"1"}, q.take(ctx, old))
+	q.started(ctx, old)
+	assert.Equal(t, []string{"1"}, q.take(old))
 	assert.Nil(t, q.add(2))
 	cancel()
 
 	j := q.add(3)
 	require.NotNil(t, j, "needs a new job")
-	assert.Empty(t, q.take(ctx, old), "2 was cancelled")
+	assert.Empty(t, q.take(old), "2 was cancelled")
 	assert.Nil(t, q.add(4), "the new job still takes markers")
-	assert.Equal(t, []string{"3", "4"}, q.take(context.Background(), j))
+	q.started(context.Background(), j)
+	assert.Equal(t, []string{"3", "4"}, q.take(j))
+}
+
+// A job that waits for a cancelled one to end can be cancelled as well.
+func TestMarkerQueueCancelledWhileWaiting(t *testing.T) {
+	var q markerQueue
+	ctx, cancel := context.WithCancel(context.Background())
+
+	waiting := q.add(1)
+	q.started(ctx, waiting)
+	cancel()
+
+	j := q.add(2)
+	require.NotNil(t, j, "needs a new job")
+	assert.Empty(t, q.take(waiting))
+	q.started(context.Background(), j)
+	assert.Equal(t, []string{"2"}, q.take(j))
 }
 
 func TestMarkerGenerateInput(t *testing.T) {
@@ -86,14 +105,20 @@ func TestMarkersLeaveTemporaryFilesAlone(t *testing.T) {
 func TestDeleteOutdatedMarkerFiles(t *testing.T) {
 	db := mocks.NewDatabase()
 	sc := &models.Scene{ID: 1, OSHash: "0123456789abcdef"}
+	end := func(s float64) *float64 { return &s }
 	generated := []*models.SceneMarker{
 		{ID: 1, SceneID: 1, Seconds: 5},
 		{ID: 2, SceneID: 1, Seconds: 15},
 		{ID: 3, SceneID: 1, Seconds: 25},
 		{ID: 4, SceneID: 1, Seconds: 35},
+		{ID: 5, SceneID: 1, Seconds: 45, EndSeconds: end(65)},
+		{ID: 6, SceneID: 1, Seconds: 55, EndSeconds: end(65)},
 	}
-	// 1 is the same, 2 has the same file, 3 was moved, and 4 was deleted
+	// 1 and 6 are the same, 2 was moved in the same second, 3 was moved, 4 was
+	// deleted, and 5 ends earlier
 	db.SceneMarker.On("Find", mock.Anything, 1).Return(generated[0], nil)
+	db.SceneMarker.On("Find", mock.Anything, 5).Return(&models.SceneMarker{ID: 5, SceneID: 1, Seconds: 45, EndSeconds: end(50)}, nil)
+	db.SceneMarker.On("Find", mock.Anything, 6).Return(&models.SceneMarker{ID: 6, SceneID: 1, Seconds: 55, EndSeconds: end(65)}, nil)
 	db.SceneMarker.On("Find", mock.Anything, 2).Return(&models.SceneMarker{ID: 2, SceneID: 1, Seconds: 15.5}, nil)
 	db.SceneMarker.On("Find", mock.Anything, 3).Return(&models.SceneMarker{ID: 3, SceneID: 1, Seconds: 9}, nil)
 	db.SceneMarker.On("Find", mock.Anything, 4).Return(nil, nil)
@@ -101,7 +126,7 @@ func TestDeleteOutdatedMarkerFiles(t *testing.T) {
 
 	service := &markedMarkers{}
 	require.NoError(t, deleteOutdatedMarkerFiles(context.Background(), db.Repository(), service, &scene.FileDeleter{Deleter: file.NewDeleter()}, generated))
-	assert.Equal(t, []int{25, 35}, service.seconds)
+	assert.Equal(t, []int{15, 25, 35, 45}, service.seconds)
 }
 
 type markedMarkers struct {

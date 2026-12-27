@@ -54,16 +54,23 @@ func (q *markerQueue) add(id int) *markerJob {
 	return nil
 }
 
+// started has to be called before the job waits for another one, so that add
+// knows when it's cancelled.
+func (q *markerQueue) started(ctx context.Context, j *markerJob) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	j.ctx = ctx
+}
+
 // take returns the waiting markers of the job. If there are none, or if it was
 // cancelled, the job has to end.
-func (q *markerQueue) take(ctx context.Context, j *markerJob) []string {
+func (q *markerQueue) take(j *markerJob) []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
-	j.ctx = ctx
 	ret := j.ids
 	j.ids = nil
-	if ctx.Err() != nil {
+	if j.ctx.Err() != nil {
 		ret = nil
 	}
 	if len(ret) == 0 && q.current == j {
@@ -105,11 +112,12 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 	}
 
 	s.JobManager.Start(ctx, "Generating markers...", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
+		s.savedMarkers.started(ctx, queued)
 		s.savedMarkers.run.Lock()
 		defer s.savedMarkers.run.Unlock()
 
 		for {
-			ids := s.savedMarkers.take(ctx, queued)
+			ids := s.savedMarkers.take(queued)
 			if len(ids) == 0 {
 				return nil
 			}
@@ -138,7 +146,11 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 	}))
 }
 
-// deleteOutdatedMarkerFiles deletes the files of markers that were moved or
+func sameEnd(a, b *float64) bool {
+	return a == b || (a != nil && b != nil && *a == *b)
+}
+
+// deleteOutdatedMarkerFiles deletes the files of markers that were changed or
 // deleted while they were generated. There was nothing to delete at that time.
 func deleteOutdatedMarkerFiles(ctx context.Context, r models.Repository, service SceneService, d *scene.FileDeleter, generated []*models.SceneMarker) error {
 	if err := r.WithTxn(ctx, func(ctx context.Context) error {
@@ -147,8 +159,9 @@ func deleteOutdatedMarkerFiles(ctx context.Context, r models.Repository, service
 			if err != nil {
 				return err
 			}
-			// the names only have whole seconds
-			if now != nil && now.SceneID == m.SceneID && int(now.Seconds) == int(m.Seconds) {
+			// The file can have the same name with other times, since the names only
+			// have the whole second of the start.
+			if now != nil && now.SceneID == m.SceneID && now.Seconds == m.Seconds && sameEnd(now.EndSeconds, m.EndSeconds) {
 				continue
 			}
 
