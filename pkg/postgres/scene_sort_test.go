@@ -37,7 +37,7 @@ func TestSceneSortSQL(t *testing.T) {
 		}
 	}
 
-	if os.Getenv("UPDATE_SCENE_SORTS") != "" {
+	if os.Getenv("UPDATE_SCENE_SORTS") == "1" {
 		require.NoError(t, os.MkdirAll("testdata", 0o755))
 		require.NoError(t, os.WriteFile(golden, []byte(got.String()), 0o644))
 	}
