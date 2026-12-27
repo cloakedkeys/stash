@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   components as reactSelectComponents,
   IndicatorsContainerProps,
@@ -7,12 +7,16 @@ import {
   GroupBase,
   OptionsOrGroups,
   Options,
+  InputActionMeta,
+  SelectInstance,
 } from "react-select";
 import AsyncSelect from "react-select/async";
 import AsyncCreatableSelect, {
   AsyncCreatableProps,
 } from "react-select/async-creatable";
 import cx from "classnames";
+import { Button } from "react-bootstrap";
+import { FormattedMessage } from "react-intl";
 
 import { useToast } from "src/hooks/Toast";
 import { useDebounce } from "src/hooks/debounce";
@@ -31,6 +35,7 @@ interface ISelectProps<T, IsMulti extends boolean>
   showDropdown?: boolean;
   groupHeader?: string;
   noOptionsMessageText?: string | null;
+  selectRef?: React.Ref<SelectInstance<Option<T>, IsMulti>>;
 }
 
 interface IFilterSelectProps<T, IsMulti extends boolean>
@@ -79,6 +84,7 @@ const SelectComponent = <T, IsMulti extends boolean>(
     placeholder,
     showDropdown = true,
     noOptionsMessageText: noOptionsMessage = "None",
+    selectRef,
   } = props;
   const isDisabled = disabledProp || locked;
 
@@ -118,9 +124,9 @@ const SelectComponent = <T, IsMulti extends boolean>(
   };
 
   return creatable ? (
-    <AsyncCreatableSelect {...componentProps} />
+    <AsyncCreatableSelect {...componentProps} ref={selectRef} />
   ) : (
-    <AsyncSelect {...componentProps} />
+    <AsyncSelect {...componentProps} ref={selectRef} />
   );
 };
 
@@ -142,11 +148,19 @@ export interface IFilterProps {
 
 export interface IFilterComponentProps<T> extends IFilterProps {
   loadOptions: (inputValue: string) => Promise<Option<T>[]>;
-  onCreate?: (
-    name: string
-  ) => Promise<{ value: string; item: T; message: string }>;
+  onCreate?: (name: string) => Promise<{
+    value: string;
+    item: T;
+    message: string;
+    /** Deletes the new item again. The message has an Undo button if it's set */
+    undo?: () => Promise<void>;
+  }>;
   getNamedObject?: (id: string, name: string) => T;
-  isValidNewOption?: (inputValue: string, options: T[]) => boolean;
+  isValidNewOption?: (
+    inputValue: string,
+    options: T[],
+    selected: T[]
+  ) => boolean;
 }
 
 export const FilterSelectComponent = <
@@ -168,6 +182,32 @@ export const FilterSelectComponent = <
   } = props;
   const [loading, setLoading] = useState(false);
   const Toast = useToast();
+
+  const selectRef = useRef<SelectInstance<Option<T>, IsMulti>>(null);
+  const [inputValue, setInputValue] = useState("");
+  // what the list was last filled with
+  const loadedOptions = useRef<Option<T>[]>([]);
+  // for the Undo button, which is pressed later
+  const latest = useRef({ values, onSelect });
+  latest.current = { values, onSelect };
+
+  // Keep the typed text after choosing an option, so that more can be chosen
+  // from the same list.
+  const closeMenuOnSelect = props.closeMenuOnSelect ?? !isMulti;
+  const keepInput = isMulti && !closeMenuOnSelect;
+
+  function onInputChange(value: string, { action }: InputActionMeta) {
+    const newValue = keepInput && action === "set-value" ? inputValue : value;
+    setInputValue(newValue);
+    return newValue;
+  }
+
+  function clearInput() {
+    selectRef.current?.onInputChange("", {
+      action: "input-change",
+      prevInputValue: inputValue,
+    });
+  }
 
   const selectedOptions = useMemo(() => {
     if (isMulti && values) {
@@ -192,7 +232,41 @@ export const FilterSelectComponent = <
     const selected = getSelectedItems(selectedItems);
 
     onSelect?.(selected.map((item) => item.object));
+
+    if (!keepInput || !inputValue) return;
+
+    const hasMore = loadedOptions.current.some(
+      (o) => !selected.some((s) => s.value === o.value)
+    );
+    if (hasMore) {
+      // typing something else replaces the text
+      requestAnimationFrame(() => selectRef.current?.inputRef?.select());
+    } else {
+      clearInput();
+    }
   };
+
+  function undoButton(item: T, undo: () => Promise<void>) {
+    let pressed = false;
+    async function onUndo() {
+      if (pressed) return;
+      pressed = true;
+      try {
+        await undo();
+        const { values: current, onSelect: select } = latest.current;
+        select?.((current ?? []).filter((v) => v.id !== item.id));
+        Toast.success(<FormattedMessage id="toast.undone" />);
+      } catch (e) {
+        Toast.error(e);
+      }
+    }
+
+    return (
+      <Button variant="link" size="sm" className="toast-undo" onClick={onUndo}>
+        <FormattedMessage id="actions.undo" />
+      </Button>
+    );
+  }
 
   const onCreate =
     creatable && props.onCreate
@@ -203,7 +277,9 @@ export const FilterSelectComponent = <
               value,
               item: newItem,
               message,
+              undo,
             } = await props.onCreate!(name);
+            clearInput();
             const newItemOption = {
               object: newItem,
               value,
@@ -215,14 +291,19 @@ export const FilterSelectComponent = <
               onChange([...o, newItemOption]);
             }
 
-            setLoading(false);
-            Toast.success(
-              <span>
-                {message}: <b>{name}</b>
-              </span>
-            );
+            Toast.toast({
+              content: (
+                <span>
+                  {message}: <b>{name}</b>
+                  {undo && undoButton(newItem, undo)}
+                </span>
+              ),
+              delay: undo ? 5000 : undefined,
+            });
           } catch (e) {
             Toast.error(e);
+          } finally {
+            setLoading(false);
           }
         }
       : undefined;
@@ -240,20 +321,27 @@ export const FilterSelectComponent = <
   const validNewOption =
     creatable && isValidNewOption
       ? (
-          inputValue: string,
-          _value: Options<Option<T>>,
+          input: string,
+          value: Options<Option<T>>,
           options: OptionsOrGroups<Option<T>, GroupBase<Option<T>>>
         ) => {
           return isValidNewOption(
-            inputValue,
-            (options as Options<Option<T>>).map((o) => o.object)
+            input,
+            (options as Options<Option<T>>).map((o) => o.object),
+            value.map((o) => o.object)
           );
         }
       : undefined;
 
   const debounceDelay = 100;
-  const debounceLoadOptions = useDebounce((inputValue, callback) => {
-    loadOptions(inputValue).then(callback);
+  const lastRequest = useRef(0);
+  const debounceLoadOptions = useDebounce((input, callback) => {
+    const request = ++lastRequest.current;
+    loadOptions(input).then((options) => {
+      // an answer to an older text can come later, and isn't shown
+      if (request === lastRequest.current) loadedOptions.current = options;
+      callback(options);
+    });
   }, debounceDelay);
 
   return (
@@ -266,6 +354,12 @@ export const FilterSelectComponent = <
       onCreateOption={onCreate}
       getNewOptionData={getNewOptionData}
       isValidNewOption={validNewOption}
+      selectRef={selectRef}
+      inputValue={inputValue}
+      onInputChange={onInputChange}
+      closeMenuOnSelect={closeMenuOnSelect}
+      // touch screens would leave the field, which clears the text
+      blurInputOnSelect={keepInput ? false : undefined}
     />
   );
 };

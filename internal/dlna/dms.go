@@ -160,6 +160,7 @@ func (me *Server) httpPort() int {
 
 func (me *Server) serveHTTP() error {
 	srv := &http.Server{
+		ReadHeaderTimeout: 10 * time.Second,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if me.LogHeaders {
 				logger.Debugf("%s %s", r.Method, r.RequestURI)

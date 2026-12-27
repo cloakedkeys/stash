@@ -2,6 +2,8 @@
 
 [The dupe checker](/sceneDuplicateChecker) searches your collection for scenes that are perceptually similar. This means that the files don't need to be identical, and will be identified even with different bitrates, resolutions, and intros/outros.
 
+To only see the groups of duplicates with a certain scene, click `Similar scenes` in its File Info tab.
+
 To achieve this stash needs to generate what's called a phash, or perceptual hash. Similar to sprite generation stash will generate a set of 25 images from fixed points in the scene. These images will be stitched together, and then hashed using the phash algorithm. The phash can then be used to find scenes that are the same or similar to others in the database. Phash generation can be run during scan, or as a separate task. 
 
 > **⚠️ Note:** Generation can take a while due to the work involved with extracting screenshots.
@@ -30,3 +32,11 @@ The `Select Options…` dropdown provides shortcuts for bulk-selecting files acr
 - **Preferred codec** keeps the file matching the codec chosen in the `Preferred Video Codec` dropdown, which lists the codecs detected among the current duplicate results. Groups that contain no file with the preferred codec are left untouched, so nothing is selected when there is no matching file to keep.
 
 The `Only select if all codecs match in the duplicate group` checkbox is a safety option for the size, resolution and age selections: when enabled, groups whose files use different codecs are skipped, so you don't accidentally select a file that was encoded with a different codec. It does not apply to the preferred-codec selection, which is codec-aware by design.
+
+## Scenes that aren't duplicates
+
+If scenes look alike but aren't duplicates, press **Not duplicates** in the first row of their group. They're then left out, however you search. If you tick some scenes first, only these are separated from the rest of the group.
+
+This is remembered for each pair of scenes. In a group of three, if one pair is marked, all three are still shown, because the third one may match both.
+
+To take it back, press **Undo** in the message, or use **Show scenes that were marked as not duplicates** and then **Restore**. The edit tab of a scene also lists what it isn't a duplicate of.
