@@ -106,10 +106,6 @@ export const SceneDuplicateChecker: React.FC = () => {
     {}
   );
 
-  // Other groups are shown, also after going back in the browser.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only for the change
-  useEffect(() => setCheckedScenes({}), [onlySceneID]);
-
   const { data, loading, refetch } = GQL.useFindDuplicateScenesQuery({
     fetchPolicy: "no-cache",
     variables: {
@@ -154,6 +150,17 @@ export const SceneDuplicateChecker: React.FC = () => {
 
   const [mergeScenes, setMergeScenes] =
     useState<{ id: string; title: string }[]>();
+
+  // Other groups are shown, also after going back in the browser. What was
+  // selected or opened for the old ones isn't for these.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only for the change
+  useEffect(() => {
+    setCheckedScenes({});
+    setSelectedScenes(null);
+    setDeletingScenes(false);
+    setEditingScenes(false);
+    setMergeScenes(undefined);
+  }, [onlySceneID]);
 
   const pageOptions = useMemo(() => {
     const pageSizes = [
