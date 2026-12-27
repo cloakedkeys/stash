@@ -1332,7 +1332,7 @@ func (qb *ImageStore) FindDuplicates(ctx context.Context, distance int, filter *
 		for _, hash := range hashes {
 			hash.Bucket = -1
 		}
-		ids = utils.FindDuplicates(hashes, distance, -1)
+		ids = utils.FindDuplicates(hashes, distance, -1, nil)
 	}
 	ret := make([][]*models.Image, 0, len(ids))
 	for _, group := range ids {

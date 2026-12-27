@@ -41,6 +41,7 @@ import (
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/plugin"
+	"github.com/stashapp/stash/pkg/session"
 	"github.com/stashapp/stash/pkg/utils"
 	"github.com/stashapp/stash/ui"
 )
@@ -123,9 +124,10 @@ func Initialize() (*Server, error) {
 
 	server := &Server{
 		Server: http.Server{
-			Addr:      address,
-			Handler:   r,
-			TLSConfig: tlsConfig,
+			Addr:              address,
+			Handler:           r,
+			TLSConfig:         tlsConfig,
+			ReadHeaderTimeout: 10 * time.Second,
 			// disable http/2 support by default
 			// when http/2 is enabled, we are unable to hijack and close
 			// the connection/request. This is necessary to stop running
@@ -153,7 +155,7 @@ func Initialize() (*Server, error) {
 		httpLogger := httplog.NewLogger("Stash", httplog.Options{
 			Concise: true,
 		})
-		r.Use(httplog.RequestLogger(httpLogger))
+		useAccessLog(r, httplog.RequestLogger(httpLogger))
 	}
 	r.Use(SecurityHeadersMiddleware)
 	r.Use(middleware.Compress(4))
@@ -165,8 +167,7 @@ func Initialize() (*Server, error) {
 		logger.Error(err)
 		debug.PrintStack()
 
-		message := fmt.Sprintf("Internal system error. Error <%v>", err)
-		return errors.New(message)
+		return errors.New("internal system error")
 	}
 
 	repo := mgr.Repository
@@ -227,6 +228,7 @@ func Initialize() (*Server, error) {
 
 	gqlSrv.SetQueryCache(gqlLru.New[*ast.QueryDocument](1000))
 	gqlSrv.Use(gqlExtension.Introspection{})
+	useGraphQLLimits(gqlSrv, cfg.GetGraphQLMaxAliases(), cfg.GetGraphQLMaxComplexity())
 
 	gqlSrv.SetErrorPresenter(gqlErrorHandler)
 
@@ -647,6 +649,7 @@ func makeTLSConfig(c *config.Config) (*tls.Config, error) {
 	}
 	tlsConfig := &tls.Config{
 		Certificates: certs,
+		MinVersion:   tls.VersionTLS12,
 	}
 
 	return tlsConfig, nil
@@ -734,7 +737,6 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 	imageSrc := "data: *"
 	scriptSrcSlice := []string{
 		"'self'",
-		castReceiverHTTPOrigin,
 		castReceiverHTTPSOrigin,
 		"'unsafe-inline'",
 		"'unsafe-eval'",
@@ -744,6 +746,11 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 		"'unsafe-inline'",
 	}
 	mediaSrc := "blob: 'self'"
+
+	// The cast script loads its second part with the scheme of the page
+	if r.TLS == nil && !session.ForwardedHTTPS(r) {
+		scriptSrcSlice = append(scriptSrcSlice, "http://www.gstatic.com")
+	}
 
 	// Workaround Safari bug https://bugs.webkit.org/show_bug.cgi?id=201591
 	// Allows websocket requests to any origin
@@ -800,7 +807,7 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 	styleSrc := strings.Join(styleSrcSlice, " ")
 
 	cspDirectives := fmt.Sprintf("default-src %s; connect-src %s; img-src %s; script-src %s; style-src %s; media-src %s;", defaultSrc, connectSrc, imageSrc, scriptSrc, styleSrc, mediaSrc)
-	cspDirectives += " worker-src blob:; child-src 'none'; object-src 'none'; form-action 'self';"
+	cspDirectives += " worker-src blob:; child-src 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self'; base-uri 'self';"
 
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("Content-Security-Policy", cspDirectives)
@@ -809,6 +816,10 @@ func setPageSecurityHeaders(w http.ResponseWriter, r *http.Request, plugins []*p
 func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 	fn := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// It applies to the whole host name, and so to other services too
+		if r.TLS != nil && config.GetInstance().GetStrictTransportSecurity() {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		}
 
 		next.ServeHTTP(w, r)
 	}
@@ -820,8 +831,10 @@ type contextKey struct {
 }
 
 var (
-	BaseURLCtxKey = &contextKey{"BaseURL"}
-	IPCtxKey      = &contextKey{"requestIP"}
+	BaseURLCtxKey    = &contextKey{"BaseURL"}
+	IPCtxKey         = &contextKey{"requestIP"}
+	limitIPCtxKey    = &contextKey{"limitIP"}
+	verifiedIPCtxKey = &contextKey{"verifiedIP"}
 )
 
 func BaseURLMiddleware(next http.Handler) http.Handler {
@@ -829,7 +842,7 @@ func BaseURLMiddleware(next http.Handler) http.Handler {
 		ctx := r.Context()
 
 		scheme := "http"
-		if strings.Compare("https", r.URL.Scheme) == 0 || r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		if strings.Compare("https", r.URL.Scheme) == 0 || r.TLS != nil || session.ForwardedHTTPS(r) {
 			scheme = "https"
 		}
 		prefix := getProxyPrefix(r)
@@ -849,5 +862,21 @@ func BaseURLMiddleware(next http.Handler) http.Handler {
 }
 
 func getProxyPrefix(r *http.Request) string {
-	return strings.TrimRight(r.Header.Get("X-Forwarded-Prefix"), "/")
+	prefix := strings.TrimRight(r.Header.Get("X-Forwarded-Prefix"), "/")
+	if prefix == "" {
+		return ""
+	}
+	if !strings.HasPrefix(prefix, "/") || strings.HasPrefix(prefix, "//") || strings.ContainsAny(prefix, "\\\"'<> \t\r\n") {
+		return ""
+	}
+	for _, ch := range prefix {
+		if ch < 0x20 || ch == 0x7f {
+			return ""
+		}
+	}
+	u, err := url.Parse(prefix)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.RawQuery != "" || u.Fragment != "" {
+		return ""
+	}
+	return prefix
 }

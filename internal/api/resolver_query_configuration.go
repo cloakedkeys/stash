@@ -143,6 +143,9 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 		Stashes:                        config.GetStashPaths(),
 		DatabasePath:                   database.RedactPath(config.GetDatabasePath()),
 		BackupDirectoryPath:            config.GetBackupDirectoryPath(),
+		ScheduledBackupHours:           config.GetScheduledBackupHours(),
+		BackupBeforePlugins:            config.GetBackupBeforePlugins(),
+		AutomaticBackupKeep:            config.GetAutomaticBackupKeep(),
 		DeleteTrashPath:                config.GetDeleteTrashPath(),
 		GeneratedPath:                  config.GetGeneratedPath(),
 		MetadataPath:                   config.GetMetadataPath(),
@@ -210,12 +213,15 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 		LiveTranscodeInputArgs:         config.GetLiveTranscodeInputArgs(),
 		LiveTranscodeOutputArgs:        config.GetLiveTranscodeOutputArgs(),
 		DrawFunscriptHeatmapRange:      config.GetDrawFunscriptHeatmapRange(),
+		GenerateMarkersOnSave:          config.GetGenerateMarkersOnSave(),
+		FlatVRPreviews:                 config.GetFlatVRPreviews(),
 		ScraperPackageSources:          config.GetScraperPackageSources(),
 		PluginPackageSources:           config.GetPluginPackageSources(),
 	}
 }
 
 func makeConfigInterfaceResult() *ConfigInterfaceResult {
+	disableCustomizationsOverridden := config.GetInstance().HasOverride(config.DisableCustomizations)
 	config := config.GetInstance()
 	menuItems := config.GetMenuItems()
 	soundOnPreview := config.GetSoundOnPreview()
@@ -275,6 +281,8 @@ func makeConfigInterfaceResult() *ConfigInterfaceResult {
 		HandyKey:                &handyKey,
 		FunscriptOffset:         &scriptOffset,
 		UseStashHostedFunscript: &useStashHostedFunscript,
+
+		DisableCustomizationsOverridden: disableCustomizationsOverridden,
 	}
 }
 

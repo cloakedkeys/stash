@@ -53,6 +53,7 @@ import { SidebarRatingFilter } from "../List/Filters/RatingFilter";
 import { FavoriteTagCriterionOption } from "src/models/list-filter/criteria/favorite";
 import { RatingCriterionOption } from "src/models/list-filter/criteria/rating";
 import { TagListTable } from "./TagListTable";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 // list table columns whose sort field has a different name
 const tagColumnSortMap: Record<string, string> = {
@@ -328,6 +329,7 @@ export const FilteredTagList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditTagsDialog selected={selectedItems} onClose={onCloseEditDelete} />
       );
@@ -357,6 +359,7 @@ export const FilteredTagList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <TagMergeModal
           tags={selectedItems}
@@ -384,6 +387,7 @@ export const FilteredTagList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -402,6 +406,7 @@ export const FilteredTagList = PatchComponent(
         text: `${intl.formatMessage({ id: "actions.merge" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: () => onMerge(),
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {
@@ -428,6 +433,7 @@ export const FilteredTagList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="tag-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

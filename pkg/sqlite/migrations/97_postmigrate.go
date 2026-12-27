@@ -149,7 +149,7 @@ func (m *schema97Migrator) removeLegacyCredentials() error {
 	}
 
 	logger.Infof("Backing up config to %s", backupPath)
-	if err := os.WriteFile(backupPath, data, 0644); err != nil {
+	if err := os.WriteFile(backupPath, data, 0600); err != nil {
 		return fmt.Errorf("failed to write backup config: %w", err)
 	}
 
