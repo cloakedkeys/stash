@@ -1,4 +1,11 @@
 {
+  "list": {
+    "all_results_selected": "All {count, number} results are selected.",
+    "page_selected": "All items on this page are selected.",
+    "results_changed": "The results have changed since you selected them.",
+    "select_again": "Select again",
+    "too_many_results": "There are {count, number} results. Up to {max, number} can be selected at once."
+  },
   "scene_upload": {
     "title": "Upload videos",
     "library": "Video library",
@@ -163,7 +170,8 @@
     "scrape_scene_fragment": "Scrape by fragment",
     "scrape_with": "Scrape with…",
     "search": "Search",
-    "select_all": "Select All",
+    "select_all": "Select all on page",
+    "select_all_results": "Select all {count, number} results",
     "select_directory": "Select directory",
     "select_entity": "Select {entityType}",
     "select_folders": "Select folders",

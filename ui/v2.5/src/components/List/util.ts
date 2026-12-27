@@ -14,6 +14,7 @@ import * as GQL from "src/core/generated-graphql";
 import { DisplayMode } from "src/models/list-filter/types";
 import { Criterion } from "src/models/list-filter/criteria/criterion";
 import { useInterfaceLocalForage } from "src/hooks/LocalForage";
+import type { ISelectAllResults } from "./selectAllResults";
 
 function locationEquals(
   loc1: ReturnType<typeof useLocation> | undefined,
@@ -526,10 +527,10 @@ export function useListSelect<T extends IHasID = IHasID>(items: T[]) {
     setLastClickedId(undefined);
   }
 
-  function onSelectNone() {
+  const onSelectNone = useCallback(() => {
     setItemsSelected([]);
     setLastClickedId(undefined);
-  }
+  }, []);
 
   function onInvertSelection() {
     setItemsSelected((prevSelected) => {
@@ -538,6 +539,11 @@ export function useListSelect<T extends IHasID = IHasID>(items: T[]) {
     });
     setLastClickedId(undefined);
   }
+
+  const onSelectItems = useCallback((newItems: T[]) => {
+    setItemsSelected(newItems);
+    setLastClickedId(undefined);
+  }, []);
 
   // TODO - this is for backwards compatibility
   const getSelected = useCallback(() => itemsSelected, [itemsSelected]);
@@ -553,14 +559,19 @@ export function useListSelect<T extends IHasID = IHasID>(items: T[]) {
     onSelectAll,
     onSelectNone,
     onInvertSelection,
+    onSelectItems,
     hasSelection,
   };
 }
 
 /** Inferred return type of {@link useListSelect}. */
-export type IListSelect<T extends IHasID = IHasID> = ReturnType<
-  typeof useListSelect<T>
->;
+export type IListSelect<T extends IHasID = IHasID> = Omit<
+  ReturnType<typeof useListSelect<T>>,
+  "onSelectItems"
+> & {
+  // only for lists that can select all results
+  allResults?: ISelectAllResults;
+};
 
 // returns true if the filter has changed in a way that impacts the total count
 function totalCountImpacted(
