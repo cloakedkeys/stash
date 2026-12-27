@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { savedFilterFields } from "src/core/StashService";
 import {
   FilterMode,
   SavedFilterDataFragment,
@@ -6,6 +7,8 @@ import {
 } from "src/core/generated-graphql";
 import { SceneQueue } from "../sceneQueue";
 import { ListFilterModel } from "./filter";
+
+vi.mock("src/core/createClient", () => ({ createClient: () => ({}) }));
 
 const { Asc, Desc } = SortDirectionEnum;
 
@@ -50,6 +53,39 @@ describe("more sorts of a list", () => {
       find_filter: find,
     } as unknown as SavedFilterDataFragment);
     expect(saved.makeFindFilter().sorts).toEqual(find.sorts);
+  });
+
+  it("takes the first sort from them, as the API does", () => {
+    const saved = new ListFilterModel(FilterMode.Scenes);
+    saved.configureFromSavedFilter({
+      find_filter: {
+        sorts: [
+          { sort: "rating", direction: Asc },
+          { sort: "title", direction: Asc },
+        ],
+      },
+    } as unknown as SavedFilterDataFragment);
+    expect(saved.sortBy).toBe("rating");
+    expect(saved.sortDirection).toBe(Asc);
+    expect(saved.makeFindFilter().sorts).toEqual([
+      { sort: "rating", direction: Asc },
+      { sort: "title", direction: Asc },
+    ]);
+  });
+
+  it("keeps them when a saved filter is renamed or made the default", () => {
+    const sorts = [
+      { sort: "rating", direction: Desc, __typename: "FindSort" },
+      { sort: "random_5", direction: Asc, __typename: "FindSort" },
+    ];
+    const fields = savedFilterFields({
+      mode: FilterMode.Scenes,
+      find_filter: { sort: "rating", direction: Desc, sorts },
+    } as unknown as SavedFilterDataFragment);
+    expect(fields.find_filter?.sorts).toEqual([
+      { sort: "rating", direction: Desc },
+      { sort: "random_5", direction: Asc },
+    ]);
   });
 
   it("doesn't keep them for a saved filter or address without them", () => {

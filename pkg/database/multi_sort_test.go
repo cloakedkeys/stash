@@ -114,6 +114,36 @@ func TestSceneMultiSort(t *testing.T) {
 	})
 }
 
+// names that differ only in capitals are the same name, on both databases, so
+// the next sort orders them
+func TestSceneMultiSortCapitals(t *testing.T) {
+	asc, desc := models.SortDirectionEnumAsc, models.SortDirectionEnumDesc
+	runWithRollbackTxn(t, "capitals", func(t *testing.T, ctx context.Context) {
+		var ids []int
+		for _, s := range []struct{ title, date string }{
+			{"Beach", "2021-01-01"},
+			{"beach", "2020-01-01"},
+			{"BEACH", "2022-01-01"},
+		} {
+			date, err := models.ParseDate(s.date)
+			require.NoError(t, err)
+			scene := models.NewScene()
+			scene.Title = multiSortToken + " " + s.title
+			scene.Date = &date
+			require.NoError(t, db.Scene().Create(ctx, &scene, nil))
+			ids = append(ids, scene.ID)
+		}
+
+		got, err := querySortedScenes(ctx, models.PerPageAll, 1, models.FindSort{Sort: "title"}, models.FindSort{Sort: "date", Direction: &desc})
+		require.NoError(t, err)
+		assert.Equal(t, []int{ids[2], ids[0], ids[1]}, got, "newest")
+
+		got, err = querySortedScenes(ctx, models.PerPageAll, 1, models.FindSort{Sort: "title"}, models.FindSort{Sort: "date", Direction: &asc})
+		require.NoError(t, err)
+		assert.Equal(t, []int{ids[1], ids[0], ids[2]}, got, "oldest")
+	})
+}
+
 // every sort can come before and after every other one
 func TestSceneMultiSortPairs(t *testing.T) {
 	pinned, err := os.ReadFile("../sqlite/testdata/scene_sorts.txt")

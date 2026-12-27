@@ -512,14 +512,17 @@ export class ListFilterModel {
     this.itemsPerPage = limitPageSize(
       findFilter?.per_page ?? this.itemsPerPage
     );
-    this.sortBy = findFilter?.sort ?? this.sortBy;
+    // sorts replaces sort and direction when it's set, as in the API
+    const [firstSort] = findFilter?.sorts ?? [];
+    this.sortBy = firstSort?.sort ?? findFilter?.sort ?? this.sortBy;
     // parse the random seed if provided
     const match = this.sortBy?.match(/^random_(\d+)$/);
     if (match) {
       this.sortBy = "random";
       this.randomSeed = Number.parseInt(match[1], 10);
     }
-    this.sortDirection = findFilter?.direction ?? this.sortDirection;
+    this.sortDirection =
+      firstSort?.direction ?? findFilter?.direction ?? this.sortDirection;
     this.setThenByFromSorts(findFilter?.sorts?.slice(1) ?? []);
     this.searchTerm = findFilter?.q ?? this.searchTerm;
 
