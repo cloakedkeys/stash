@@ -334,12 +334,15 @@ interface IModifierCriterionOptionParams extends ICriterionOptionParams {
   modifierOptions?: CriterionModifier[];
   defaultModifier?: CriterionModifier;
   options?: Option[];
+  // other words that find an option in a long list, in the user's language
+  optionSearchText?: (option: string, locale: string) => string;
 }
 
 export class ModifierCriterionOption extends CriterionOption {
   public readonly modifierOptions: CriterionModifier[];
   public readonly defaultModifier: CriterionModifier;
   public readonly options: Option[] | undefined;
+  public readonly optionSearchText: IModifierCriterionOptionParams["optionSearchText"];
   public readonly inputType: InputType;
 
   constructor(options: IModifierCriterionOptionParams) {
@@ -347,6 +350,7 @@ export class ModifierCriterionOption extends CriterionOption {
     this.modifierOptions = options.modifierOptions ?? [];
     this.defaultModifier = options.defaultModifier ?? CriterionModifier.Equals;
     this.options = options.options;
+    this.optionSearchText = options.optionSearchText;
     this.inputType = options.inputType;
   }
 }

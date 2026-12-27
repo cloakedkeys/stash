@@ -25,6 +25,8 @@ type ScanMetadataOptions struct {
 
 type AutoTagMetadataOptions struct {
 	LongestMatchOnly bool `json:"longest_match_only"`
+	// Also match aliases of performers. Implies LongestMatchOnly.
+	UsePerformerAliases bool `json:"use_performer_aliases"`
 	// IDs of performers to tag files with, or "*" for all
 	Performers []string `json:"performers"`
 	// IDs of studios to tag files with, or "*" for all

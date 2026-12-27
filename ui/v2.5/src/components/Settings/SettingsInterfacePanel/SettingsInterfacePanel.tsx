@@ -48,6 +48,7 @@ import { useFindSavedFilters } from "src/core/StashService";
 import { VRType } from "src/components/ScenePlayer/vr-types";
 import { PatchComponent } from "src/patch";
 import { Icon } from "src/components/Shared/Icon";
+import { genderList } from "src/utils/gender";
 import { faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
 
 const allMenuItems = [
@@ -571,7 +572,7 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
           <BooleanSetting
             id="show-range-markers"
             headingID="config.ui.scene_player.options.show_range_markers"
-            checked={ui.showRangeMarkers ?? undefined}
+            checked={ui.showRangeMarkers ?? true}
             onChange={(v) => saveUI({ showRangeMarkers: v })}
           />
           <BooleanSetting
@@ -704,6 +705,14 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
             headingID="config.ui.scene_player.options.show_ab_loop_controls"
             checked={ui.showAbLoopControls ?? undefined}
             onChange={(v) => saveUI({ showAbLoopControls: v })}
+          />
+          <BooleanSetting
+            id="loop-markers"
+            headingID="config.ui.scene_player.options.loop_markers.heading"
+            subHeadingID="config.ui.scene_player.options.loop_markers.description"
+            disabled={!ui.showAbLoopControls}
+            checked={!!ui.showAbLoopControls && !!ui.loopMarkers}
+            onChange={(v) => saveUI({ loopMarkers: v })}
           />
           <SelectSetting
             id="default-stream-type"
@@ -1096,6 +1105,24 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
               />
             </div>
           )}
+          <SelectSetting
+            id="default-gender"
+            headingID="config.ui.editing.default_gender.heading"
+            subHeadingID="config.ui.editing.default_gender.description"
+            value={ui.defaultGender ?? ""}
+            onChange={(v) => saveUI({ defaultGender: v })}
+          >
+            <option value="">
+              {intl.formatMessage({
+                id: "config.ui.editing.default_gender.none",
+              })}
+            </option>
+            {genderList.map((g) => (
+              <option key={g} value={g}>
+                {intl.formatMessage({ id: `gender_types.${g}` })}
+              </option>
+            ))}
+          </SelectSetting>
           <NumberSetting
             id="max_options_shown"
             headingID="config.ui.editing.max_options_shown.label"
