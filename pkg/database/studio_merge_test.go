@@ -6,8 +6,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -48,12 +50,13 @@ func TestStudioMergeDetails(t *testing.T) {
 			s.URLs = models.NewRelatedStrings([]string{"https://both", "https://first"})
 			s.TagIDs = models.NewRelatedIDs([]int{tagIDs[1], tagIDs[2]})
 			s.StashIDs = models.NewRelatedStashIDs([]models.StashID{{Endpoint: "https://a", StashID: "first"}, {Endpoint: "https://b", StashID: "first"}})
-			s.CustomFields = map[string]interface{}{"field": "first", "other": "first"}
+			s.CustomFields = map[string]interface{}{"Field": "first", "field": "first", "other": "first", "Other": "FIRST"}
 		})
 		second := createMergeStudio(ctx, t, "second", func(s *models.CreateStudioInput) {
 			s.Details = "second details"
 			s.ParentID = &grandparent.ID
 			s.StashIDs = models.NewRelatedStashIDs([]models.StashID{{Endpoint: "https://b", StashID: "second"}})
+			s.CustomFields = map[string]interface{}{"other": "second"}
 		})
 		require.NoError(t, db.Studio().UpdateImage(ctx, second.ID, []byte("picture")))
 		child := createMergeStudio(ctx, t, "child", func(s *models.CreateStudioInput) { s.ParentID = &first.ID })
@@ -107,7 +110,7 @@ func TestStudioMergeDetails(t *testing.T) {
 
 		fields, err := db.Studio().GetCustomFields(ctx, dest.ID)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]interface{}{"Field": "kept", "other": "first"}, fields)
+		assert.Equal(t, map[string]interface{}{"Field": "kept", "field": "first", "other": "first", "Other": "FIRST"}, fields)
 
 		image, err := db.Studio().GetImage(ctx, dest.ID)
 		require.NoError(t, err)
@@ -150,6 +153,42 @@ func TestStudioMergeParents(t *testing.T) {
 	})
 }
 
+// Two merges into the same studio at the same time must both keep their details.
+func TestStudioMergeAtTheSameTime(t *testing.T) {
+	var dest, first, second *models.Studio
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		dest = createMergeStudio(ctx, t, "same time", nil)
+		first = createMergeStudio(ctx, t, "same time first", nil)
+		second = createMergeStudio(ctx, t, "same time second", nil)
+		return nil
+	}))
+	defer func() {
+		require.NoError(t, withTxn(func(ctx context.Context) error { return db.Studio().Destroy(ctx, dest.ID) }))
+	}()
+
+	done := make(chan error)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		if err := studio.Merge(ctx, []int{first.ID}, dest.ID, db.Studio()); err != nil {
+			return err
+		}
+		go func() {
+			done <- withTxn(func(ctx context.Context) error {
+				return studio.Merge(ctx, []int{second.ID}, dest.ID, db.Studio())
+			})
+		}()
+		// time for the other one to read the studio, if it doesn't wait
+		time.Sleep(500 * time.Millisecond)
+		return nil
+	}))
+	require.NoError(t, <-done)
+
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		aliases, err := db.Studio().GetAliases(ctx, dest.ID)
+		assert.ElementsMatch(t, []string{first.Name, second.Name}, aliases)
+		return err
+	}))
+}
+
 // studioReferences returns "table.column" of everything in the database that
 // points to a studio.
 func studioReferences(ctx context.Context, t *testing.T) []string {
@@ -173,14 +212,14 @@ WHERE tc.table_name = 'studios'`
 // add it to studioContentTables of both databases.
 func TestStudioMergeMovesAllTables(t *testing.T) {
 	// the studio's own details, which TestStudioMergeDetails checks
-	own := []string{"studio_", "studios_"}
+	own := []string{"studio_aliases", "studio_custom_fields", "studio_stash_ids", "studio_urls", "studios_image", "studios_tags", "studios_user_data"}
 
 	runWithRollbackTxn(t, "tables", func(t *testing.T, ctx context.Context) {
 		src, dest := createMergeStudio(ctx, t, "src", nil), createMergeStudio(ctx, t, "dest", nil)
 
 		var content []string
 		for _, ref := range studioReferences(ctx, t) {
-			if !strings.HasPrefix(ref, own[0]) && !strings.HasPrefix(ref, own[1]) {
+			if table, _, _ := strings.Cut(ref, "."); !slices.Contains(own, table) {
 				content = append(content, ref)
 			}
 		}

@@ -2904,10 +2904,12 @@ export const useStudioMerge = () =>
         ...studioMutationImpactedTypeFields,
         ...studioContentTypeFields,
         Studio: ["child_studios", "parent_studio"],
+        Tag: ["studio_count"],
       });
       evictQueries(cache, [
         ...studioMutationImpactedQueries,
         GQL.FindAudiosDocument, // filter by studio
+        GQL.FindTagsDocument, // filter by studio count
       ]);
     },
   });

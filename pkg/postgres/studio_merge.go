@@ -10,6 +10,10 @@ import (
 // studios.
 var studioContentTables = []string{sceneTable, imageTable, galleryTable, groupTable, audioTable}
 
+func (qb *StudioStore) LockForMerge(ctx context.Context, ids []int) error {
+	return lockRows(ctx, studioTable, ids)
+}
+
 // Merge moves the content, the child studios and every user's rating and
 // favorite of the source studios to the destination, and deletes the sources.
 // Their other details aren't kept: see studio.Merge.

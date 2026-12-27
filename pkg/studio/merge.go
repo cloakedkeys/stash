@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/sliceutil"
@@ -31,6 +30,10 @@ type MergeReaderWriter interface {
 func Merge(ctx context.Context, sources []int, destination int, qb MergeReaderWriter) error {
 	if len(sources) == 0 {
 		return errors.New("no studios to merge")
+	}
+
+	if err := qb.LockForMerge(ctx, append([]int{destination}, sources...)); err != nil {
+		return err
 	}
 
 	dest, err := qb.Find(ctx, destination)
@@ -117,13 +120,10 @@ func mergedDetails(ctx context.Context, dest *models.Studio, srcs []*models.Stud
 	tagIDs := slices.Clone(dest.TagIDs.List())
 	stashIDs := slices.Clone(dest.StashIDs.List())
 
-	fieldNames := map[string]bool{}
+	// names with other capitals are other fields
 	fields, err := qb.GetCustomFields(ctx, dest.ID)
 	if err != nil {
 		return nil, nil, err
-	}
-	for name := range fields {
-		fieldNames[strings.ToLower(name)] = true
 	}
 	newFields := map[string]interface{}{}
 
@@ -146,13 +146,14 @@ func mergedDetails(ctx context.Context, dest *models.Studio, srcs []*models.Stud
 		tagIDs = sliceutil.AppendUniques(tagIDs, src.TagIDs.List())
 		stashIDs = append(stashIDs, otherEndpoints(stashIDs, src.StashIDs.List())...)
 
-		fields, err := qb.GetCustomFields(ctx, src.ID)
+		srcFields, err := qb.GetCustomFields(ctx, src.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		for name, value := range fields {
-			if key := strings.ToLower(name); !fieldNames[key] {
-				fieldNames[key] = true
+		for name, value := range srcFields {
+			_, inDest := fields[name]
+			_, inOther := newFields[name]
+			if !inDest && !inOther {
 				newFields[name] = value
 			}
 		}

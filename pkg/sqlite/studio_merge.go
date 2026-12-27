@@ -10,6 +10,11 @@ import (
 // studios.
 var studioContentTables = []string{sceneTable, imageTable, galleryTable, groupTable, audioTable}
 
+// LockForMerge does nothing: SQLite writes one transaction at a time.
+func (qb *StudioStore) LockForMerge(ctx context.Context, ids []int) error {
+	return nil
+}
+
 // Merge moves the content, the child studios and every user's rating and
 // favorite of the source studios to the destination, and deletes the sources.
 // Their other details aren't kept: see studio.Merge.
