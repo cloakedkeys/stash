@@ -13,6 +13,7 @@ import {
   DuplicateImage,
   IImageMerge,
   joinSharedGroups,
+  tickedImages,
   mergeIntoBest,
   pickKept,
 } from "./imageMerge";
@@ -42,7 +43,7 @@ const ImageDuplicateChecker: React.FC = () => {
     (currentPage - 1) * pageSize,
     currentPage * pageSize
   );
-  const checkedImages = pageGroups.flat().filter((i) => checked.has(i.id));
+  const checkedImages = tickedImages(pageGroups, checked);
 
   function toggle(id: string) {
     const ret = new Set(checked);

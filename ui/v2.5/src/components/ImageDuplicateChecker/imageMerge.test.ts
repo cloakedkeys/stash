@@ -4,6 +4,7 @@ import {
   mergedValues,
   mergeIntoBest,
   pickKept,
+  tickedImages,
 } from "./imageMerge";
 
 const image = (
@@ -68,6 +69,18 @@ it("joins groups that share an image, so it's not kept and merged away", () => {
     ["B", ["A", "C"]],
     ["D", ["E"]],
   ]);
+});
+
+it("counts an image in two groups once, so that it's deleted once", () => {
+  const [a, b, c] = ["A", "B", "C"].map((id) => image(id));
+  const ticked = tickedImages(
+    [
+      [a, b],
+      [{ ...a }, c],
+    ],
+    new Set(["A", "C"])
+  );
+  expect(ticked.map((i) => i.id)).toEqual(["A", "C"]);
 });
 
 it("keeps the oldest or the youngest", () => {

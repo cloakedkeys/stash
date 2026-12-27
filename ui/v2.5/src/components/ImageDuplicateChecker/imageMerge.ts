@@ -64,6 +64,21 @@ export function joinSharedGroups(
   return joined.map((g) => [...g.values()]);
 }
 
+/** The ticked images, each once, though an image can be in two groups. */
+export function tickedImages(
+  groups: DuplicateImage[][],
+  ticked: Set<string>
+): DuplicateImage[] {
+  return [
+    ...new Map(
+      groups
+        .flat()
+        .filter((i) => ticked.has(i.id))
+        .map((i) => [i.id, i])
+    ).values(),
+  ];
+}
+
 /** Merges each group into its best image. */
 export function mergeIntoBest(groups: DuplicateImage[][]): IImageMerge[] {
   return joinSharedGroups(groups).map((group) => {
