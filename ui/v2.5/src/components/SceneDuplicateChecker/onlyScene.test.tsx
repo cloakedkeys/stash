@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { IntlProvider } from "react-intl";
+import { ToastProvider } from "src/hooks/Toast";
 import { expect, it, vi } from "vitest";
 import NavUtils from "src/utils/navigation";
 import { SceneDuplicateChecker } from "./SceneDuplicateChecker";
@@ -18,6 +19,7 @@ const scene = vi.hoisted(() => (id: string) => ({
   galleries: [],
   scene_markers: [],
   stash_ids: [],
+  not_duplicate_of: [],
 }));
 
 vi.mock("src/core/createClient", () => ({ createClient: () => ({}) }));
@@ -54,7 +56,9 @@ function render(search: string) {
   page.search = search;
   return renderToStaticMarkup(
     <IntlProvider locale="en" onError={() => {}}>
-      <SceneDuplicateChecker />
+      <ToastProvider>
+        <SceneDuplicateChecker />
+      </ToastProvider>
     </IntlProvider>
   );
 }

@@ -1351,6 +1351,27 @@ func (_m *SceneReaderWriter) MergeDuplicateRejections(ctx context.Context, desti
 	return r0
 }
 
+// MarkStashIDSeen provides a mock function with given fields: ctx, sceneID, endpoint, stashID, seenAt
+func (_m *SceneReaderWriter) MarkStashIDSeen(ctx context.Context, sceneID int, endpoint string, stashID string, seenAt time.Time) (bool, error) {
+	ret := _m.Called(ctx, sceneID, endpoint, stashID, seenAt)
+
+	var r0 bool
+	if rf, ok := ret.Get(0).(func(context.Context, int, string, string, time.Time) bool); ok {
+		r0 = rf(ctx, sceneID, endpoint, stashID, seenAt)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int, string, string, time.Time) error); ok {
+		r1 = rf(ctx, sceneID, endpoint, stashID, seenAt)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // MergeUserData provides a mock function with given fields: ctx, destinationID, sourceIDs, includeViewHistory, includeOHistory
 func (_m *SceneReaderWriter) MergeUserData(ctx context.Context, destinationID int, sourceIDs []int, includeViewHistory bool, includeOHistory bool) error {
 	ret := _m.Called(ctx, destinationID, sourceIDs, includeViewHistory, includeOHistory)

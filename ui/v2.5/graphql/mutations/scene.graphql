@@ -10,6 +10,12 @@ mutation SceneUpdate($input: SceneUpdateInput!) {
   }
 }
 
+mutation SceneStashIDSeen($input: SceneStashIDSeenInput!) {
+  sceneStashIDSeen(input: $input) {
+    ...SlimSceneData
+  }
+}
+
 mutation BulkSceneUpdate($input: BulkSceneUpdateInput!) {
   bulkSceneUpdate(input: $input) {
     ...SceneData
@@ -132,4 +138,12 @@ mutation SceneUserDataUpdate($input: UserRatingInput!) {
 
 mutation SceneSetWatchLater($ids: [ID!]!, $value: Boolean!) {
   sceneSetWatchLater(ids: $ids, value: $value)
+}
+
+mutation SceneDuplicatesReject($input: SceneDuplicatePairsInput!) {
+  sceneDuplicatesReject(input: $input)
+}
+
+mutation SceneDuplicatesRestore($input: SceneDuplicatePairsInput!) {
+  sceneDuplicatesRestore(input: $input)
 }

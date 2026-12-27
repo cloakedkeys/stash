@@ -53,6 +53,7 @@ import { SidebarBooleanFilter } from "../List/Filters/BooleanFilter";
 import { FavoriteStudioCriterionOption } from "src/models/list-filter/criteria/favorite";
 import { Button } from "react-bootstrap";
 import cx from "classnames";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 // list table columns whose sort field has a different name
 const studioColumnSortMap: Record<string, string> = {
@@ -347,6 +348,7 @@ export const FilteredStudioList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditStudiosDialog
           selected={selectedItems}
@@ -368,6 +370,7 @@ export const FilteredStudioList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <StudioMergeModal
           studios={selectedItems}
@@ -395,6 +398,7 @@ export const FilteredStudioList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -413,6 +417,7 @@ export const FilteredStudioList = PatchComponent(
         text: `${intl.formatMessage({ id: "actions.merge" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: onMerge,
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {
@@ -439,6 +444,7 @@ export const FilteredStudioList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="studio-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

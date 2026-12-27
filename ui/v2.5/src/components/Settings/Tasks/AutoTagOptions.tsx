@@ -73,6 +73,13 @@ export const AutoTagOptions: React.FC<IAutoTagOptions> = ({
         headingID="tags"
         onChange={(v) => setOptions({ tags: set(v) })}
       />
+      <BooleanSetting
+        id="autotag-dates"
+        checked={!!options.set_date}
+        headingID="config.tasks.auto_tag.set_date.heading"
+        subHeadingID="config.tasks.auto_tag.set_date.description"
+        onChange={(v) => setOptions({ set_date: v })}
+      />
     </>
   );
 };

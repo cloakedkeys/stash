@@ -81,6 +81,7 @@ fragment ConfigGeneralData on ConfigGeneralResult {
   liveTranscodeInputArgs
   liveTranscodeOutputArgs
   drawFunscriptHeatmapRange
+  generateMarkersOnSave
   flatVRPreviews
 
   scraperPackageSources {
@@ -212,6 +213,7 @@ fragment ConfigDefaultSettingsData on ConfigDefaultSettingsResult {
   autoTag {
     longest_match_only
     use_performer_aliases
+    set_date
     performers
     studios
     tags

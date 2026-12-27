@@ -63,8 +63,8 @@ type Query {
   "Groups of images with generated perceptual hashes within the given distance (default 0), comparing all attached files including ZIP entries. MD5 and oshash are not compared."
   findDuplicateImages(distance: Int, image_filter: ImageFilterType): [[Image!]!]!
 
-  "Return valid stream paths"
-  sceneStreams(id: ID): [SceneStreamEndpoint!]!
+  "Return valid stream paths of the primary file of a scene, or of another one of its files"
+  sceneStreams(id: ID, file_id: ID): [SceneStreamEndpoint!]!
 
   parseSceneFilenames(
     filter: FindFilterType
@@ -182,6 +182,11 @@ type Query {
 
   "List installed scrapers with overlapping URL patterns"
   scraperURLConflicts: [ScraperURLConflict!]!
+
+  "Checks whether the stash-box scenes that up to 40 scenes were matched with have changed since. Scenes without a match are left out."
+  stashBoxSceneChanges(input: StashBoxSceneChangeInput!): [StashBoxSceneChangeResult!]! @hasRole(role: MODIFY)
+  "What a job of stashBoxSceneChangesJob found so far. Null if it isn't known anymore, or was started by somebody else."
+  stashBoxSceneChangesJobResult(job_id: ID!): StashBoxSceneChangesJobResult @hasRole(role: MODIFY)
 
   "Scrape for a single scene"
   scrapeSingleScene(
@@ -358,6 +363,8 @@ type Mutation {
 
   sceneCreate(input: SceneCreateInput!): Scene @hasRole(role: MODIFY)
   sceneUpdate(input: SceneUpdateInput!): Scene @hasRole(role: MODIFY)
+  "Marks a scene's match on a stash-box as seen, up to the time of the entry there"
+  sceneStashIDSeen(input: SceneStashIDSeenInput!): Scene @hasRole(role: MODIFY)
   sceneMerge(input: SceneMergeInput!): Scene @hasRole(role: MODIFY)
   "Marks pairs of scenes as not duplicates. Returns how many are new."
   sceneDuplicatesReject(input: SceneDuplicatePairsInput!): Int! @hasRole(role: MODIFY)
@@ -804,6 +811,12 @@ type Mutation {
   stashBoxBatchTagTag(input: StashBoxBatchTagInput!): String!
     @hasRole(role: ADMIN)
 
+  "Checks any number of scenes for changes on the stash-box, as a job. Returns the job ID."
+  stashBoxSceneChangesJob(input: StashBoxSceneChangeInput!): ID!
+    @hasRole(role: MODIFY)
+  "Stops a job of stashBoxSceneChangesJob that this user started."
+  stopStashBoxSceneChangesJob(job_id: ID!): Boolean! @hasRole(role: MODIFY)
+
   "Enables DLNA for an optional duration. Has no effect if DLNA is enabled by default"
   enableDLNA(input: EnableDLNAInput!): Boolean! @hasRole(role: ADMIN)
   "Disables DLNA for an optional duration. Has no effect if DLNA is disabled by default"
@@ -832,6 +845,9 @@ type Subscription {
   jobsSubscribe: JobStatusUpdate!
 
   loggingSubscribe: [LogEntry!]! @hasRole(role: ADMIN)
+
+  "Errors of plugin tasks and hooks. At most one in 10 seconds for each plugin"
+  pluginErrorSubscribe: PluginError! @hasRole(role: ADMIN)
 
   scanCompleteSubscribe: Boolean!
 }

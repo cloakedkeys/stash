@@ -108,6 +108,10 @@ export interface IUIConfig {
   defaultStreamingResolution?: string;
   defaultStreamType?: string;
 
+  // the language of the captions to turn on: a language code or "off". Empty
+  // for the browser's language.
+  captionLanguage?: string;
+
   // if true, deleting a scene from the scene player page loads the next scene
   // in the queue instead of returning to the previous page
   playNextOnDelete?: boolean;
@@ -115,6 +119,8 @@ export interface IUIConfig {
   // maximum number of items to shown in the dropdown list - defaults to 200
   // upper limit of 1000
   maxOptionsShown?: number;
+  // if true, tag pickers list the favourite tags first
+  favoriteTagsFirst?: boolean;
   // the gender of new performers if none is given, one of GenderEnum
   defaultGender?: string;
 
