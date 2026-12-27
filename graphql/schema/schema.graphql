@@ -361,6 +361,10 @@ type Mutation {
   sceneDuplicatesReject(input: SceneDuplicatePairsInput!): Int! @hasRole(role: MODIFY)
   "Takes back sceneDuplicatesReject. Returns how many pairs were marked."
   sceneDuplicatesRestore(input: SceneDuplicatePairsInput!): Int! @hasRole(role: MODIFY)
+  "Marks a stash-box scene as a wrong match for a scene. The Identify task then skips it."
+  sceneStashBoxMatchReject(input: SceneStashBoxRejectInput!): SceneStashBoxRejectResult! @hasRole(role: MODIFY)
+  "Takes back sceneStashBoxMatchReject. Returns whether it was marked."
+  sceneStashBoxMatchRestore(input: SceneStashBoxRestoreInput!): Boolean! @hasRole(role: MODIFY)
   bulkSceneUpdate(input: BulkSceneUpdateInput!): [Scene!] @hasRole(role: MODIFY)
   sceneDestroy(input: SceneDestroyInput!): Boolean! @hasRole(role: MODIFY)
   scenesDestroy(input: ScenesDestroyInput!): Boolean! @hasRole(role: MODIFY)

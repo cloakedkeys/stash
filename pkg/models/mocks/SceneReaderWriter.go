@@ -1111,6 +1111,29 @@ func (_m *SceneReaderWriter) GetManyODates(ctx context.Context, ids []int) ([][]
 	return r0, r1
 }
 
+// GetManyStashBoxRejections provides a mock function with given fields: ctx, ids
+func (_m *SceneReaderWriter) GetManyStashBoxRejections(ctx context.Context, ids []int) ([][]models.StashBoxRejection, error) {
+	ret := _m.Called(ctx, ids)
+
+	var r0 [][]models.StashBoxRejection
+	if rf, ok := ret.Get(0).(func(context.Context, []int) [][]models.StashBoxRejection); ok {
+		r0 = rf(ctx, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([][]models.StashBoxRejection)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, []int) error); ok {
+		r1 = rf(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // GetManyViewCount provides a mock function with given fields: ctx, ids
 func (_m *SceneReaderWriter) GetManyViewCount(ctx context.Context, ids []int) ([]int, error) {
 	ret := _m.Called(ctx, ids)
@@ -1351,6 +1374,20 @@ func (_m *SceneReaderWriter) MergeDuplicateRejections(ctx context.Context, desti
 	return r0
 }
 
+// MergeStashBoxRejections provides a mock function with given fields: ctx, destinationID, sourceIDs
+func (_m *SceneReaderWriter) MergeStashBoxRejections(ctx context.Context, destinationID int, sourceIDs []int) error {
+	ret := _m.Called(ctx, destinationID, sourceIDs)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, int, []int) error); ok {
+		r0 = rf(ctx, destinationID, sourceIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // MergeUserData provides a mock function with given fields: ctx, destinationID, sourceIDs, includeViewHistory, includeOHistory
 func (_m *SceneReaderWriter) MergeUserData(ctx context.Context, destinationID int, sourceIDs []int, includeViewHistory bool, includeOHistory bool) error {
 	ret := _m.Called(ctx, destinationID, sourceIDs, includeViewHistory, includeOHistory)
@@ -1534,6 +1571,20 @@ func (_m *SceneReaderWriter) RejectDuplicates(ctx context.Context, pairs []model
 	return r0, r1
 }
 
+// RejectStashBoxMatch provides a mock function with given fields: ctx, sceneID, endpoint, stashID
+func (_m *SceneReaderWriter) RejectStashBoxMatch(ctx context.Context, sceneID int, endpoint string, stashID string) error {
+	ret := _m.Called(ctx, sceneID, endpoint, stashID)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, int, string, string) error); ok {
+		r0 = rf(ctx, sceneID, endpoint, stashID)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // ResetActivity provides a mock function with given fields: ctx, sceneID, resetResume, resetDuration
 func (_m *SceneReaderWriter) ResetActivity(ctx context.Context, sceneID int, resetResume bool, resetDuration bool) (bool, error) {
 	ret := _m.Called(ctx, sceneID, resetResume, resetDuration)
@@ -1590,6 +1641,27 @@ func (_m *SceneReaderWriter) RestoreDuplicates(ctx context.Context, pairs []mode
 	var r1 error
 	if rf, ok := ret.Get(1).(func(context.Context, []models.ScenePair) error); ok {
 		r1 = rf(ctx, pairs)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// RestoreStashBoxMatch provides a mock function with given fields: ctx, sceneID, endpoint, stashID
+func (_m *SceneReaderWriter) RestoreStashBoxMatch(ctx context.Context, sceneID int, endpoint string, stashID string) (bool, error) {
+	ret := _m.Called(ctx, sceneID, endpoint, stashID)
+
+	var r0 bool
+	if rf, ok := ret.Get(0).(func(context.Context, int, string, string) bool); ok {
+		r0 = rf(ctx, sceneID, endpoint, stashID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int, string, string) error); ok {
+		r1 = rf(ctx, sceneID, endpoint, stashID)
 	} else {
 		r1 = ret.Error(1)
 	}
