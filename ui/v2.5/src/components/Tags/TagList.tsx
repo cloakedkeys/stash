@@ -53,6 +53,7 @@ import { SidebarRatingFilter } from "../List/Filters/RatingFilter";
 import { FavoriteTagCriterionOption } from "src/models/list-filter/criteria/favorite";
 import { RatingCriterionOption } from "src/models/list-filter/criteria/rating";
 import { TagListTable } from "./TagListTable";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 // list table columns whose sort field has a different name
 const tagColumnSortMap: Record<string, string> = {
@@ -384,6 +385,7 @@ export const FilteredTagList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
