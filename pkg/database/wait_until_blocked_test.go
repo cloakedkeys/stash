@@ -21,5 +21,5 @@ func waitUntilBlocked(ctx context.Context, t *testing.T) {
 		_, rows, err := db.QuerySQL(ctx, "SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))", nil)
 		assert.NoError(t, err)
 		return len(rows) > 0
-	}, 30*time.Second, 20*time.Millisecond, "the other transaction has to wait for this one")
+	}, 10*time.Second, 20*time.Millisecond, "the other transaction has to wait for this one")
 }
