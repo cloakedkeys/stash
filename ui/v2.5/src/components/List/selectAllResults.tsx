@@ -147,6 +147,9 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
       });
     } catch (e) {
       if (e instanceof ResultsChangedError) {
+        // the count of the list can be from the cache, so that a second try
+        // would fail the same way
+        result.refetch();
         Toast.error(intl.formatMessage({ id: "list.results_changed_loading" }));
       } else {
         Toast.error(e);
@@ -200,7 +203,8 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
         items.length > 0 && items.every((i) => selectedIds.has(i.id)),
       isAllSelected,
       // also if some were unticked since
-      hasChanged: !!selected && selected.total !== totalCount,
+      hasChanged:
+        !!selected && selectedIds.size > 0 && selected.total !== totalCount,
       select,
     };
   }, [selected, selectedIds, totalCount, canSelect, loading, items, select]);
