@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { PatchFunction } from "./patch";
 import { onPluginError } from "./pluginErrors";
 import { useCanAdminister } from "./hooks/CurrentUser";
@@ -149,17 +149,18 @@ export const PluginErrors: React.FC = () => {
   const Toast = useToast();
   const canAdminister = useCanAdminister();
 
+  // a new message replaces the one before, so it has all of them
+  const broken = useRef<string[]>([]);
+
   useEffect(() => {
     if (!canAdminister) return;
 
-    // a new message replaces the one before, so it has all of them
-    const broken: string[] = [];
     return onPluginError(({ plugin, target }) => {
-      broken.push(`${plugin ?? "?"} (${target})`);
+      broken.current.push(`${plugin ?? "?"} (${target})`);
       Toast.error(
         intl.formatMessage(
           { id: "errors.plugin_patch" },
-          { plugins: broken.join(", ") }
+          { plugins: broken.current.join(", ") }
         )
       );
     });

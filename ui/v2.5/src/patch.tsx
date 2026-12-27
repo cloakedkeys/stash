@@ -197,9 +197,9 @@ class PatchBoundary extends React.Component<
     const plugins = [beforeFns, insteadFns, afterFns]
       .flatMap((patches) => patches[name] ?? [])
       .map((p) => p.plugin);
-    for (const plugin of new Set(plugins)) {
-      reportPluginError({ plugin, target: name, error });
-    }
+    // it can't be told which of them it was
+    const names = [...new Set(plugins)].map((p) => p ?? "?");
+    reportPluginError({ plugin: names.join(" / "), target: name, error });
   }
 
   render() {
@@ -212,12 +212,21 @@ export function PatchComponent<T>(
   component: string,
   fn: React.FC<T>
 ): React.FC<T> {
+  // This is a component of its own inside the boundary. When a patch is skipped,
+  // other hooks run than before, which is an error of React in this component.
   const patched = PatchFunction(component, fn as Function);
+  const Patched = new Proxy(patched, {
+    apply(target, ctx, args) {
+      // After an error, React calls components without anything, to find out
+      // where they come from. Patches would fail then, and be blamed for it.
+      return (args.length ? target : fn).apply(ctx, args);
+    },
+  }) as unknown as React.FC<T>;
   const Original = fn;
 
-  const ret = new Proxy(patched, {
-    apply(target, ctx, args) {
-      const result = target.apply(ctx, args);
+  const ret = new Proxy(fn as Function, {
+    apply(_target, _ctx, args) {
+      const result = <Patched {...args[0]} />;
       if (
         !beforeFns[component] &&
         !insteadFns[component] &&

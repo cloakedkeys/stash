@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { after, before, instead, PatchFunction } from "./patch";
+import { createElement, type FC, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { after, before, instead, PatchComponent, PatchFunction } from "./patch";
 import { onPluginError } from "./pluginErrors";
 
 const errors = vi.fn();
@@ -92,6 +94,34 @@ describe("broken patches", () => {
       throw waiting;
     });
     expect(() => double()(1)).toThrow();
+    expect(errors).not.toHaveBeenCalled();
+  });
+});
+
+describe("patched components", () => {
+  const Card = (props: { name: string }) => props.name;
+  const render = (component: string) =>
+    renderToStaticMarkup(
+      createElement(PatchComponent(component, Card as FC<{ name: string }>), {
+        name: "x",
+      })
+    );
+
+  it("renders with and without patches", () => {
+    expect(render(name)).toBe("x");
+    after(`${name}.b`, (...args: unknown[]) => ["<", args.at(-1), ">"]);
+    expect(render(`${name}.b`)).toBe("&lt;x&gt;");
+  });
+
+  it("doesn't run patches when React only looks where a component is from", () => {
+    const patch = vi.fn();
+    instead(name, patch);
+    const outer = PatchComponent(name, Card as FC<{ name: string }>) as (
+      props: object
+    ) => ReactElement<{ children: ReactElement }>;
+    const Patched = outer({ name: "x" }).props.children.type as () => void;
+    expect(Patched).toThrow();
+    expect(patch).not.toHaveBeenCalled();
     expect(errors).not.toHaveBeenCalled();
   });
 });
