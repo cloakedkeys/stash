@@ -40,7 +40,7 @@ Scenes, images, and galleries that have the Organized flag added to them will no
 
 Auto tag does not change a scene's [locked](/help/LockedFields.md) performers, tags or studio.
 
-Studios also support the Organized flag, however it is purely informational. It serves as a front-end indicator for the user to mark that a studio's collection is complete and does not affect Auto tag behavior. The Ignore Auto tag flag should be used to exclude a studio from Auto tag.
+Studios, performers and tags also support the Organized flag, however it is purely informational. It serves as an indicator for the user, for example that a studio's collection is complete, and does not affect Auto tag behavior. The Ignore Auto tag flag should be used to exclude them from Auto tag.
 
 ### Ignore auto tag flag
 
