@@ -25,6 +25,7 @@ import (
 
 type SceneFinder interface {
 	models.SceneGetter
+	models.VideoFileLoader
 
 	FindByChecksum(ctx context.Context, checksum string) ([]*models.Scene, error)
 	FindByOSHash(ctx context.Context, oshash string) ([]*models.Scene, error)
@@ -61,18 +62,22 @@ func (rs sceneRoutes) Routes() chi.Router {
 		r.Use(rs.SceneCtx)
 
 		// streaming endpoints
-		r.Get("/stream", rs.StreamDirect)
-		r.Head("/stream", rs.StreamDirect)
-		r.Get("/stream.mp4", rs.StreamMp4)
-		r.Get("/stream.webm", rs.StreamWebM)
-		r.Get("/stream.mkv", rs.StreamMKV)
-		r.Get("/stream.m3u8", rs.StreamHLS)
-		r.Get("/stream.m3u8/{segment}.ts", rs.StreamHLSSegment)
-		r.Get("/stream.mpd", rs.StreamDASH)
-		r.Get("/stream.mpd/{segment}_v.webm", rs.StreamDASHVideoSegment)
-		r.Get("/stream.mpd/{segment}_a.webm", rs.StreamDASHAudioSegment)
-		// same as /stream, with the file name at the end for players that need it
-		r.Get("/stream/{filename}", rs.StreamDirectNamed)
+		r.Group(func(r chi.Router) {
+			r.Use(rs.StreamFileCtx)
+
+			r.Get("/stream", rs.StreamDirect)
+			r.Head("/stream", rs.StreamDirect)
+			r.Get("/stream.mp4", rs.StreamMp4)
+			r.Get("/stream.webm", rs.StreamWebM)
+			r.Get("/stream.mkv", rs.StreamMKV)
+			r.Get("/stream.m3u8", rs.StreamHLS)
+			r.Get("/stream.m3u8/{segment}.ts", rs.StreamHLSSegment)
+			r.Get("/stream.mpd", rs.StreamDASH)
+			r.Get("/stream.mpd/{segment}_v.webm", rs.StreamDASHVideoSegment)
+			r.Get("/stream.mpd/{segment}_a.webm", rs.StreamDASHAudioSegment)
+			// same as /stream, with the file name at the end for players that need it
+			r.Get("/stream/{filename}", rs.StreamDirectNamed)
+		})
 
 		r.Get("/screenshot", rs.Screenshot)
 		r.Get("/preview", rs.Preview)
@@ -709,5 +714,42 @@ func (rs sceneRoutes) SceneCtx(next http.Handler) http.Handler {
 
 		ctx := context.WithValue(r.Context(), sceneKey, scene)
 		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// StreamFileCtx replaces the scene with one that has the file from the query as
+// its primary file, so that another file of the scene can be played.
+func (rs sceneRoutes) StreamFileCtx(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		param := r.URL.Query().Get(ffmpeg.FileIDParam)
+		if param == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		fileID, err := strconv.Atoi(param)
+		if err != nil {
+			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+
+		scene := r.Context().Value(sceneKey).(*models.Scene)
+		if err := rs.withReadTxn(r, func(ctx context.Context) error {
+			return scene.LoadFiles(ctx, rs.sceneFinder)
+		}); err != nil {
+			if !errors.Is(err, context.Canceled) {
+				logger.Errorf("error loading files for scene %d: %v", scene.ID, err)
+			}
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+
+		scene = scenePkg.WithFile(scene, models.FileID(fileID))
+		if scene == nil {
+			http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
+			return
+		}
+
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sceneKey, scene)))
 	})
 }

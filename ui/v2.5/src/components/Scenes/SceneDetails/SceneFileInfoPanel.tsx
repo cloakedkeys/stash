@@ -35,6 +35,8 @@ interface IFileInfoPanelProps {
   primary?: boolean;
   ofMany?: boolean;
   onSetPrimaryFile?: () => void;
+  playing?: boolean;
+  onPlay?: () => void;
   onDeleteFile?: () => void;
   onReassign?: () => void;
   loading?: boolean;
@@ -170,6 +172,18 @@ const FileInfoPanel: React.FC<IFileInfoPanelProps> = (
           onClose={() => setCreatingPart(false)}
         />
       )}
+      {props.ofMany && props.onPlay && (
+        <Button
+          className="edit-button"
+          variant="secondary"
+          disabled={props.playing}
+          onClick={props.onPlay}
+        >
+          <FormattedMessage
+            id={props.playing ? "playing_file" : "actions.play_file"}
+          />
+        </Button>
+      )}
       {props.ofMany && props.onSetPrimaryFile && !props.primary && (
         <div>
           <Button
@@ -204,6 +218,8 @@ const FileInfoPanel: React.FC<IFileInfoPanelProps> = (
 
 interface ISceneFileInfoPanelProps {
   scene: GQL.SceneDataFragment;
+  playedFileID?: string;
+  onPlayFile?: (fileID: string) => void;
 }
 
 const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
@@ -264,6 +280,7 @@ const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
     }
   }
 
+  const { playedFileID, onPlayFile } = props;
   const filesPanel = useMemo(() => {
     if (props.scene.files.length === 0) {
       return;
@@ -318,6 +335,8 @@ const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
                   file={file}
                   primary={index === 0}
                   ofMany
+                  playing={file.id === playedFileID}
+                  onPlay={onPlayFile && (() => onPlayFile(file.id))}
                   onSetPrimaryFile={() => onSetPrimaryFile(file.id)}
                   onDeleteFile={() => setDeletingFile(file)}
                   onReassign={() => setReassigningFile(file)}
@@ -329,7 +348,15 @@ const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
         ))}
       </Accordion>
     );
-  }, [props.scene, loading, Toast, deletingFile, reassigningFile]);
+  }, [
+    props.scene,
+    loading,
+    Toast,
+    deletingFile,
+    reassigningFile,
+    playedFileID,
+    onPlayFile,
+  ]);
 
   return (
     <>

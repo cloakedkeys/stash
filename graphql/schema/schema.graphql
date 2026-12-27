@@ -61,8 +61,8 @@ type Query {
   "Groups of images with generated perceptual hashes within the given distance (default 0), comparing all attached files including ZIP entries. MD5 and oshash are not compared."
   findDuplicateImages(distance: Int, image_filter: ImageFilterType): [[Image!]!]!
 
-  "Return valid stream paths"
-  sceneStreams(id: ID): [SceneStreamEndpoint!]!
+  "Return valid stream paths of the primary file of a scene, or of another one of its files"
+  sceneStreams(id: ID, file_id: ID): [SceneStreamEndpoint!]!
 
   parseSceneFilenames(
     filter: FindFilterType

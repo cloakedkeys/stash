@@ -69,6 +69,7 @@ import { goBackOrReplace } from "src/utils/history";
 import { FormattedDate } from "src/components/Shared/Date";
 import { StudioLogo } from "src/components/Shared/StudioLogo";
 import { JobFragment, useMonitorJob } from "src/utils/job";
+import { usePlayedFile } from "./playedFile";
 
 const SubmitStashBoxDraft = lazyComponent(
   () => import("src/components/Dialogs/SubmitDraft")
@@ -172,6 +173,8 @@ interface IProps {
   setLoopScene: (value: boolean) => void;
   initialTimestamp: number;
   onRefreshScene: () => Promise<void>;
+  playedFileID?: string;
+  onPlayFile?: (fileID: string) => void;
 }
 
 interface ISceneParams {
@@ -687,7 +690,11 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
             className="file-info-panel"
             eventKey="scene-file-info-panel"
           >
-            <SceneFileInfoPanel scene={scene} />
+            <SceneFileInfoPanel
+              scene={scene}
+              playedFileID={props.playedFileID}
+              onPlayFile={props.onPlayFile}
+            />
           </Tab.Pane>
           {canModify && (
             <Tab.Pane eventKey="scene-edit-panel" mountOnEnter>
@@ -850,6 +857,12 @@ const SceneLoader: React.FC<RouteComponentProps<ISceneParams>> = ({
   const { data, loading, error, refetch } = useFindScene(id);
 
   const [scene, setScene] = useState<GQL.SceneDataFragment>();
+  const {
+    playerScene,
+    playedFileID,
+    playFile,
+    startTime: fileStartTime,
+  } = usePlayedFile(scene);
 
   const onRefreshScene = useCallback(async () => {
     const result = await refetch();
@@ -1300,16 +1313,18 @@ const SceneLoader: React.FC<RouteComponentProps<ISceneParams>> = ({
         setLoopScene={setLoopScene}
         initialTimestamp={initialTimestamp}
         onRefreshScene={onRefreshScene}
+        playedFileID={playedFileID}
+        onPlayFile={playFile}
       />
       <div className={`scene-player-container ${collapsed ? "expanded" : ""}`}>
         {isPlayable(scene) ? (
           <ScenePlayer
             key="ScenePlayer"
-            scene={scene}
+            scene={playerScene ?? scene}
             hideScrubberOverride={hideScrubber}
-            autoplay={autoplay}
+            autoplay={autoplay || fileStartTime !== undefined}
             permitLoop={!continuePlaylist}
-            initialTimestamp={initialTimestamp}
+            initialTimestamp={fileStartTime ?? initialTimestamp}
             endTime={initialEndstamp}
             sendSetTimestamp={getSetTimestamp}
             onComplete={onComplete}

@@ -122,3 +122,13 @@ query FindScenesForSelect(
     }
   }
 }
+
+query SceneFileStreams($id: ID!, $file_id: ID!) {
+  sceneStreams(id: $id, file_id: $file_id) {
+    url
+    mime_type
+    label
+    stream_type
+    resolution
+  }
+}
