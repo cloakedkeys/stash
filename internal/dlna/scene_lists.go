@@ -51,6 +51,36 @@ func (me *contentDirectoryService) hasUser() bool {
 	return ret
 }
 
+// sceneQuery is what the scenes of a folder are.
+type sceneQuery struct {
+	filter *models.SceneFilterType
+	sort   string
+	// direction depends on sort if it's empty
+	direction models.SortDirectionEnum
+	search    string
+}
+
+func (q sceneQuery) findFilter(page, perPage int) *models.FindFilterType {
+	direction := q.direction
+	if direction == "" {
+		direction = models.SortDirectionEnumDesc
+		if q.sort == "title" {
+			direction = models.SortDirectionEnumAsc
+		}
+	}
+
+	ret := &models.FindFilterType{
+		Page:      &page,
+		PerPage:   &perPage,
+		Sort:      &q.sort,
+		Direction: &direction,
+	}
+	if q.search != "" {
+		ret.Q = &q.search
+	}
+	return ret
+}
+
 // sceneList is a folder of scenes with its own sorting.
 type sceneList struct {
 	id     string
@@ -87,19 +117,19 @@ func getSceneList(id string) (sceneList, bool) {
 }
 
 func (me *contentDirectoryService) getSceneListScenes(l sceneList, paths []string, host string) []interface{} {
+	q := sceneQuery{filter: l.filter, sort: l.sort}
 	page := getPageFromID(paths)
 	if len(paths) > 1 && (page == nil || l.latest) {
 		return nil
 	}
+
 	if l.latest {
-		return me.getSortedPageVideos(l.filter, l.sort, l.id, 1, host)
+		return me.getQueryPageVideos(q, l.id, 1, host)
 	}
-
 	if page != nil {
-		return me.getSortedPageVideos(l.filter, l.sort, strings.Join(paths, "/"), *page, host)
+		return me.getQueryPageVideos(q, strings.Join(paths, "/"), *page, host)
 	}
-
-	return me.getSortedVideos(l.filter, l.sort, l.id, host)
+	return me.getQueryVideos(q, l.id, host)
 }
 
 // ratingFolderCriterion returns the ratings which belong in the folder of a
