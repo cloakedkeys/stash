@@ -261,3 +261,16 @@ func TestConfigPathIsLinkToMissingFile(t *testing.T) {
 	assert.NotZero(t, info.Mode()&os.ModeSymlink, "still a link")
 	assert.Contains(t, read(t, target), "generated: here")
 }
+
+func TestMissingConfigNamesPreviousVersion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yml")
+	cfg, err := initializeWith(t, path)
+	require.NoError(t, err)
+	assert.Empty(t, cfg.GetRecoveryMessage())
+
+	require.NoError(t, os.WriteFile(path+previousConfigSuffix, []byte("database: db\ngenerated: here\n"), 0600))
+	cfg, err = initializeWith(t, path)
+	require.NoError(t, err)
+	assert.True(t, cfg.IsNewSystem())
+	assert.Contains(t, cfg.GetRecoveryMessage(), path+previousConfigSuffix)
+}

@@ -189,7 +189,8 @@ func (i *Config) initConfig() error {
 			i.isNewSystem = true
 			i.SetConfigFile(configFile)
 			if previous := configFile + previousConfigSuffix; isRegularFile(previous) {
-				logger.Warnf("The config file %s is missing. To use its previous version, stop Stash and rename %s.", configFile, previous)
+				// logged later, since the log isn't ready yet
+				i.recoveryMessage = fmt.Sprintf("The config file %s is missing. To use its previous version, stop Stash and rename %s.", configFile, previous)
 			}
 
 			if err := checkNewConfigPath(configFile); err != nil {
