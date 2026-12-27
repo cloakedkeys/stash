@@ -934,6 +934,13 @@ div.dropdown-menu {
   right: calc(2rem + env(safe-area-inset-right));
   top: 4rem;
   transition: right 0.5s;
+
+  .toast-undo {
+    color: $text-color;
+    padding-bottom: 0;
+    padding-top: 0;
+    text-decoration: underline;
+  }
   z-index: 1051;
 
   &.hidden {
