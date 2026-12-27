@@ -154,6 +154,7 @@
     "remove_from_group": "Remove from group",
     "rename": "Rename",
     "rename_gen_files": "Rename generated files",
+    "restore": "Restore",
     "reveal_in_file_manager": "Reveal in File Manager",
     "rescan": "Rescan",
     "reset_play_duration": "Reset play duration",
@@ -1426,6 +1427,8 @@
     "found_sets": "{setCount, plural, one{# set of duplicates found.} other {# sets of duplicates found.}}",
     "match_stash_id": "Match by Stash ID",
     "only_scene": "Only showing the groups with {scene}.",
+    "not_duplicate_of": "Not a duplicate of:",
+    "not_duplicates": "Not duplicates",
     "only_select_matching_codecs": "Only select if all codecs match in the duplicate group",
     "options": {
       "exact": "Exact",
@@ -1446,6 +1449,7 @@
     "select_youngest": "Select the youngest file in the duplicate group",
     "show_all": "Show all duplicates",
     "similar_scenes": "Similar scenes",
+    "show_hidden": "Show scenes that were marked as not duplicates",
     "title": "Duplicate Scenes"
   },
   "duplicated": "Duplicated",
@@ -2120,6 +2124,8 @@
   "time_end": "End Time",
   "title": "Title",
   "toast": {
+    "not_duplicates": "Marked as not duplicates.",
+    "not_duplicates_undone": "They can be duplicates again.",
     "story_not_found": "No story details found at that URL",
     "added_entity": "Added {count, plural, one {{singularEntity}} other {{pluralEntity}}}",
     "added_generation_job_to_queue": "Added generation job to queue",
