@@ -24,6 +24,7 @@ import "./deferred-touch-seek";
 import "./big-buttons";
 import "./ab-loop-toggle";
 import "./ab-loop-range";
+import { getMarkerLoop } from "./marker-loop";
 import "./track-activity";
 import "./vrmode";
 import "./media-session";
@@ -706,6 +707,32 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       });
     }, [getPlayer, scene.id]);
 
+    // Loop a marker when it's opened, if that's turned on. This comes after the
+    // reset above, and also runs when moving to another marker of the scene.
+    const loopMarkers = uiConfig?.loopMarkers;
+    const showAbLoopControls = uiConfig?.showAbLoopControls;
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the scene can change without its marker times changing
+    useEffect(() => {
+      const player = getPlayer();
+      if (!player || !loopMarkers) return;
+
+      const loop = getMarkerLoop(_initialTimestamp, endTime, {
+        loopMarkers,
+        showAbLoopControls,
+      });
+      player.abLoopPlugin.setOptions({
+        ...player.abLoopPlugin.getOptions(),
+        ...(loop ?? { start: 0, end: false, enabled: false }),
+      });
+    }, [
+      getPlayer,
+      scene.id,
+      _initialTimestamp,
+      endTime,
+      loopMarkers,
+      showAbLoopControls,
+    ]);
+
     // Player event handlers
     useEffect(() => {
       const player = getPlayer();
@@ -1076,8 +1103,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       // Wait for colors
       markers.findColors(uniqueTagNames);
 
-      const showRangeTags =
-        !ScreenUtils.isMobile() && (uiConfig?.showRangeMarkers ?? true);
+      const showRangeTags = uiConfig?.showRangeMarkers ?? true;
       const timestampMarkers: IMarker[] = [];
       const rangeMarkers: IMarker[] = [];
 
@@ -1267,6 +1293,9 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       // until playback goes back before the end point
       let completed = false;
       function markerComplete(this: VideoJsPlayer) {
+        // an AB loop goes back to its start instead of moving on
+        if (this.abLoopPlugin.getOptions().enabled) return;
+
         const t = this.currentTime();
         if (t < end) {
           completed = false;

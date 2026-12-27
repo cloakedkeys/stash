@@ -689,6 +689,14 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
             checked={ui.showAbLoopControls ?? undefined}
             onChange={(v) => saveUI({ showAbLoopControls: v })}
           />
+          <BooleanSetting
+            id="loop-markers"
+            headingID="config.ui.scene_player.options.loop_markers.heading"
+            subHeadingID="config.ui.scene_player.options.loop_markers.description"
+            disabled={!ui.showAbLoopControls}
+            checked={!!ui.showAbLoopControls && !!ui.loopMarkers}
+            onChange={(v) => saveUI({ loopMarkers: v })}
+          />
           <SelectSetting
             id="default-stream-type"
             headingID="config.ui.scene_player.options.default_stream_type.heading"

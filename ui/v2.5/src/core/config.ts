@@ -101,6 +101,8 @@ export interface IUIConfig {
   minimumPlayPercent?: number;
 
   showAbLoopControls?: boolean;
+  // if true, opening a marker with an end time loops it. Needs showAbLoopControls
+  loopMarkers?: boolean;
 
   // resolution and stream type automatically selected when streaming a scene.
   defaultStreamingResolution?: string;
