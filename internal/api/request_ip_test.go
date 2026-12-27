@@ -190,9 +190,8 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 // A client that isn't a trusted proxy can send any address. It may make itself
 // external, but not get a new limit for its login attempts with each one.
 func TestMadeUpAddressDoesNotAvoidLimit(t *testing.T) {
-	c := config.GetInstance()
+	c := config.InitializeEmpty()
 	c.SetInterface(config.TrustedProxies, []string{"127.0.0.1"})
-	defer c.SetInterface(config.TrustedProxies, []string{})
 
 	for _, tt := range []struct{ remote, forwarded, access, limit string }{
 		// a device in the local network, directly and through the proxy
