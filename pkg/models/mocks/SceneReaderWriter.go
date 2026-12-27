@@ -858,6 +858,29 @@ func (_m *SceneReaderWriter) GetCustomFieldsBulk(ctx context.Context, ids []int)
 	return r0, r1
 }
 
+// GetDuplicateRejections provides a mock function with given fields: ctx
+func (_m *SceneReaderWriter) GetDuplicateRejections(ctx context.Context) ([]models.ScenePair, error) {
+	ret := _m.Called(ctx)
+
+	var r0 []models.ScenePair
+	if rf, ok := ret.Get(0).(func(context.Context) []models.ScenePair); ok {
+		r0 = rf(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.ScenePair)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = rf(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // GetFiles provides a mock function with given fields: ctx, relatedID
 func (_m *SceneReaderWriter) GetFiles(ctx context.Context, relatedID int) ([]*models.VideoFile, error) {
 	ret := _m.Called(ctx, relatedID)
@@ -1006,6 +1029,29 @@ func (_m *SceneReaderWriter) GetManyLastViewed(ctx context.Context, ids []int) (
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*time.Time)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, []int) error); ok {
+		r1 = rf(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// GetManyNotDuplicateOf provides a mock function with given fields: ctx, ids
+func (_m *SceneReaderWriter) GetManyNotDuplicateOf(ctx context.Context, ids []int) ([][]int, error) {
+	ret := _m.Called(ctx, ids)
+
+	var r0 [][]int
+	if rf, ok := ret.Get(0).(func(context.Context, []int) [][]int); ok {
+		r0 = rf(ctx, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([][]int)
 		}
 	}
 
@@ -1291,6 +1337,20 @@ func (_m *SceneReaderWriter) HasCover(ctx context.Context, sceneID int) (bool, e
 	return r0, r1
 }
 
+// MergeDuplicateRejections provides a mock function with given fields: ctx, destinationID, sourceIDs
+func (_m *SceneReaderWriter) MergeDuplicateRejections(ctx context.Context, destinationID int, sourceIDs []int) error {
+	ret := _m.Called(ctx, destinationID, sourceIDs)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, int, []int) error); ok {
+		r0 = rf(ctx, destinationID, sourceIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // MergeUserData provides a mock function with given fields: ctx, destinationID, sourceIDs, includeViewHistory, includeOHistory
 func (_m *SceneReaderWriter) MergeUserData(ctx context.Context, destinationID int, sourceIDs []int, includeViewHistory bool, includeOHistory bool) error {
 	ret := _m.Called(ctx, destinationID, sourceIDs, includeViewHistory, includeOHistory)
@@ -1453,6 +1513,27 @@ func (_m *SceneReaderWriter) QueueFingerprintSubmissions(ctx context.Context, en
 	return r0
 }
 
+// RejectDuplicates provides a mock function with given fields: ctx, pairs
+func (_m *SceneReaderWriter) RejectDuplicates(ctx context.Context, pairs []models.ScenePair) (int, error) {
+	ret := _m.Called(ctx, pairs)
+
+	var r0 int
+	if rf, ok := ret.Get(0).(func(context.Context, []models.ScenePair) int); ok {
+		r0 = rf(ctx, pairs)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, []models.ScenePair) error); ok {
+		r1 = rf(ctx, pairs)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // ResetActivity provides a mock function with given fields: ctx, sceneID, resetResume, resetDuration
 func (_m *SceneReaderWriter) ResetActivity(ctx context.Context, sceneID int, resetResume bool, resetDuration bool) (bool, error) {
 	ret := _m.Called(ctx, sceneID, resetResume, resetDuration)
@@ -1488,6 +1569,27 @@ func (_m *SceneReaderWriter) ResetO(ctx context.Context, id int) (int, error) {
 	var r1 error
 	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
 		r1 = rf(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// RestoreDuplicates provides a mock function with given fields: ctx, pairs
+func (_m *SceneReaderWriter) RestoreDuplicates(ctx context.Context, pairs []models.ScenePair) (int, error) {
+	ret := _m.Called(ctx, pairs)
+
+	var r0 int
+	if rf, ok := ret.Get(0).(func(context.Context, []models.ScenePair) int); ok {
+		r0 = rf(ctx, pairs)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, []models.ScenePair) error); ok {
+		r1 = rf(ctx, pairs)
 	} else {
 		r1 = ret.Error(1)
 	}

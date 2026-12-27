@@ -1,0 +1,27 @@
+package models
+
+import "context"
+
+// ScenePair is two scenes in no particular order. The lower ID is first, so
+// that two scenes always make the same pair.
+type ScenePair [2]int
+
+func NewScenePair(a, b int) ScenePair {
+	if a > b {
+		a, b = b, a
+	}
+	return ScenePair{a, b}
+}
+
+// SceneDuplicateRejecter stores which scenes aren't duplicates of each other.
+type SceneDuplicateRejecter interface {
+	RejectDuplicates(ctx context.Context, pairs []ScenePair) (int, error)
+	RestoreDuplicates(ctx context.Context, pairs []ScenePair) (int, error)
+	MergeDuplicateRejections(ctx context.Context, destinationID int, sourceIDs []int) error
+}
+
+// SceneDuplicateRejectionReader reads which scenes aren't duplicates.
+type SceneDuplicateRejectionReader interface {
+	GetDuplicateRejections(ctx context.Context) ([]ScenePair, error)
+	GetManyNotDuplicateOf(ctx context.Context, ids []int) ([][]int, error)
+}

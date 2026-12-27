@@ -93,6 +93,7 @@ type ODateReader interface {
 // SceneReader provides all methods to read scenes.
 type SceneReader interface {
 	SceneFinder
+	SceneDuplicateRejectionReader
 	SceneQueryer
 	SceneCounter
 
@@ -138,6 +139,7 @@ type SceneWriter interface {
 	SceneCreator
 	SceneUpdater
 	SceneDestroyer
+	SceneDuplicateRejecter
 
 	AddFileID(ctx context.Context, id int, fileID FileID) error
 	AddGalleryIDs(ctx context.Context, sceneID int, galleryIDs []int) error

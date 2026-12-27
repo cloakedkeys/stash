@@ -15,6 +15,7 @@
 //go:generate go run github.com/vektah/dataloaden FolderRelatedFolderIDsLoader github.com/stashapp/stash/pkg/models.FolderID []github.com/stashapp/stash/pkg/models.FolderID
 //go:generate go run github.com/vektah/dataloaden RelatedFileIDsLoader int []github.com/stashapp/stash/pkg/models.FileID
 //go:generate go run github.com/vektah/dataloaden FileIDsRelatedIDsLoader github.com/stashapp/stash/pkg/models.FileID []int
+//go:generate go run github.com/vektah/dataloaden RelatedIDsLoader int []int
 //go:generate go run github.com/vektah/dataloaden CustomFieldsLoader int github.com/stashapp/stash/pkg/models.CustomFieldMap
 //go:generate go run github.com/vektah/dataloaden RelatedCountLoader int int
 //go:generate go run github.com/vektah/dataloaden RelatedTimeSliceLoader int []time.Time
@@ -42,15 +43,16 @@ const (
 )
 
 type Loaders struct {
-	SceneByID         *SceneLoader
-	SceneIDsByFileID  *FileIDsRelatedIDsLoader
-	SceneFiles        *RelatedFileIDsLoader
-	ScenePlayCount    *RelatedCountLoader
-	SceneOCount       *RelatedCountLoader
-	ScenePlayHistory  *RelatedTimeSliceLoader
-	SceneOHistory     *RelatedTimeSliceLoader
-	SceneLastPlayed   *RelatedTimeLoader
-	SceneCustomFields *CustomFieldsLoader
+	SceneByID           *SceneLoader
+	SceneIDsByFileID    *FileIDsRelatedIDsLoader
+	SceneFiles          *RelatedFileIDsLoader
+	ScenePlayCount      *RelatedCountLoader
+	SceneOCount         *RelatedCountLoader
+	ScenePlayHistory    *RelatedTimeSliceLoader
+	SceneOHistory       *RelatedTimeSliceLoader
+	SceneLastPlayed     *RelatedTimeLoader
+	SceneCustomFields   *CustomFieldsLoader
+	SceneNotDuplicateOf *RelatedIDsLoader
 
 	AudioByID         *AudioLoader
 	AudioIDsByFileID  *FileIDsRelatedIDsLoader
@@ -105,6 +107,11 @@ func (m Middleware) Middleware(next http.Handler) http.Handler {
 				wait:     wait,
 				maxBatch: maxBatch,
 				fetch:    m.fetchScenes(ctx),
+			},
+			SceneNotDuplicateOf: &RelatedIDsLoader{
+				wait:     wait,
+				maxBatch: maxBatch,
+				fetch:    m.fetchSceneNotDuplicateOf(ctx),
 			},
 			SceneIDsByFileID: &FileIDsRelatedIDsLoader{
 				wait:     wait,
@@ -350,6 +357,17 @@ func (m Middleware) fetchSceneIDsByFileID(ctx context.Context) func(keys []model
 		err := m.Repository.WithDB(ctx, func(ctx context.Context) error {
 			var err error
 			ret, err = m.Repository.Scene.GetManyIDsByFileIDs(ctx, keys)
+			return err
+		})
+		return ret, toErrorSlice(err)
+	}
+}
+
+func (m Middleware) fetchSceneNotDuplicateOf(ctx context.Context) func(keys []int) ([][]int, []error) {
+	return func(keys []int) (ret [][]int, errs []error) {
+		err := m.Repository.WithDB(ctx, func(ctx context.Context) error {
+			var err error
+			ret, err = m.Repository.Scene.GetManyNotDuplicateOf(ctx, keys)
 			return err
 		})
 		return ret, toErrorSlice(err)

@@ -230,7 +230,7 @@ func (r *queryResolver) ParseSceneFilenames(ctx context.Context, filter *models.
 	return ret, nil
 }
 
-func (r *queryResolver) FindDuplicateScenes(ctx context.Context, distance *int, durationDiff *float64, sceneFilter *models.SceneFilterType, stashID *bool) (ret [][]*models.Scene, err error) {
+func (r *queryResolver) FindDuplicateScenes(ctx context.Context, distance *int, durationDiff *float64, sceneFilter *models.SceneFilterType, stashID *bool, includeRejected *bool) (ret [][]*models.Scene, err error) {
 	dist := 0
 	durDiff := -1.
 	if distance != nil {
@@ -241,7 +241,16 @@ func (r *queryResolver) FindDuplicateScenes(ctx context.Context, distance *int, 
 	}
 	if err := r.withReadTxn(ctx, func(ctx context.Context) error {
 		ret, err = r.repository.Scene.FindDuplicates(ctx, dist, durDiff, sceneFilter, stashID != nil && *stashID)
-		return err
+		if err != nil || (includeRejected != nil && *includeRejected) {
+			return err
+		}
+
+		rejected, err := r.repository.Scene.GetDuplicateRejections(ctx)
+		if err != nil {
+			return err
+		}
+		ret = scene.WithoutRejected(ret, rejected)
+		return nil
 	}); err != nil {
 		return nil, err
 	}
