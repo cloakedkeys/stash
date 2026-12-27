@@ -89,6 +89,10 @@ type Manager struct {
 	// Shared across all generation jobs started by scans.
 	generateSlots     chan struct{}
 	generateSlotsOnce sync.Once
+
+	// stops the scheduled backups
+	stopBackups    context.CancelFunc
+	backupsStopped bool
 }
 
 var instance *Manager
@@ -460,6 +464,12 @@ func (s *Manager) GetSystemStatus() *SystemStatus {
 // Shutdown gracefully stops the manager
 func (s *Manager) Shutdown() {
 	// TODO: Each part of the manager needs to gracefully stop at some point
+
+	if s.stopBackups != nil {
+		s.stopBackups()
+	}
+	// one that's running needs the database
+	s.stopAutomaticBackups()
 
 	// Closing the database under a running migration would leave it half
 	// upgraded, so wait for the migration to finish. No new one starts after
