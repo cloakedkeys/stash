@@ -46,7 +46,7 @@ const (
 	// httpCookieName is the name for plain HTTP. A browser doesn't let an HTTP
 	// page replace the cookie of an HTTPS page on the same host name, so with
 	// the same name, logging in over HTTP would have no effect.
-	httpCookieName  = "session_http"
+	httpCookieName  = "stash_session_http"
 	usernameFormKey = "username"
 	passwordFormKey = "password"
 )
