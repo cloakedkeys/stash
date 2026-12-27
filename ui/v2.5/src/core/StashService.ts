@@ -3002,10 +3002,10 @@ export const useBulkTagUpdate = (input: GQL.BulkTagUpdateInput) =>
 export const useTagDestroy = (input: GQL.TagDestroyInput) =>
   GQL.useTagDestroyMutation({
     variables: input,
-    update(cache, result) {
+    update(cache, result, { variables }) {
       if (!result.data?.tagDestroy) return;
 
-      const obj = { __typename: "Tag", id: input.id };
+      const obj = { __typename: "Tag", id: variables?.id ?? input.id };
       deleteObject(cache, obj, GQL.FindTagDocument);
 
       // update stats

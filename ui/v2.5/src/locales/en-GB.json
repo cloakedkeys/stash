@@ -215,6 +215,7 @@
     },
     "temp_disable": "Disable temporarily…",
     "temp_enable": "Enable temporarily…",
+    "undo": "Undo",
     "unlock_field": "Unlock {field}",
     "unpin_scraper": "Unpin scraper",
     "unset": "Unset",
@@ -942,6 +943,10 @@
           "heading": "Disable dropdown create"
         },
         "heading": "Editing",
+        "favorite_tags_first": {
+          "description": "List favourite tags at the top when choosing tags.",
+          "heading": "Favourite tags first"
+        },
         "max_options_shown": {
           "label": "Maximum number of items to show in select dropdowns"
         },
@@ -2136,6 +2141,7 @@
     "started_auto_tagging": "Started auto tagging",
     "started_generating": "Started generating",
     "started_importing": "Started importing",
+    "undone": "Undone",
     "updated_entity": "Updated {entity}",
     "video_clip_picture": "Video clips can't be used as a picture"
   },
