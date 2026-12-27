@@ -266,7 +266,8 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     canCreateTag(
       inputValue,
       [...options, ...excludedMatches.current],
-      chosen,
+      // a single chosen tag stays in the list, so it can't be missed
+      props.isMulti ? chosen : [],
       props.reservedName
     );
 
