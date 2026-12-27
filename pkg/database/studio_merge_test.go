@@ -189,6 +189,65 @@ func TestStudioMergeAtTheSameTime(t *testing.T) {
 	}))
 }
 
+// Two merges of different studios must not together make a loop of parents.
+func TestStudioMergeNoLoopAtTheSameTime(t *testing.T) {
+	var ids []int
+	parents := map[int]*int{}
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		child := func(name string, parent *models.Studio) *models.Studio {
+			s := createMergeStudio(ctx, t, "loop "+name, func(s *models.CreateStudioInput) {
+				if parent != nil {
+					s.ParentID = &parent.ID
+				}
+			})
+			ids = append(ids, s.ID)
+			return s
+		}
+		a := child("a", nil)
+		child("x", child("p", a))
+		b := child("b", nil)
+		child("y", child("q", b))
+		return nil
+	}))
+	a, p, x, b, q, y := ids[0], ids[1], ids[2], ids[3], ids[4], ids[5]
+	defer func() {
+		require.NoError(t, withTxn(func(ctx context.Context) error {
+			for _, id := range []int{q, p, b, a} {
+				if err := db.Studio().Destroy(ctx, id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}))
+	}()
+
+	done := make(chan error)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		if err := studio.Merge(ctx, []int{x}, b, db.Studio()); err != nil {
+			return err
+		}
+		go func() {
+			done <- withTxn(func(ctx context.Context) error { return studio.Merge(ctx, []int{y}, a, db.Studio()) })
+		}()
+		time.Sleep(500 * time.Millisecond)
+		return nil
+	}))
+	require.NoError(t, <-done)
+
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		for _, id := range []int{a, p, b, q} {
+			s, err := db.Studio().Find(ctx, id)
+			if err != nil {
+				return err
+			}
+			parents[id] = s.ParentID
+		}
+		return nil
+	}))
+	assert.Equal(t, &p, parents[b], "b is under p now")
+	assert.Nil(t, parents[a], "so a can't be under q, which is under b")
+}
+
 // studioReferences returns "table.column" of everything in the database that
 // points to a studio.
 func studioReferences(ctx context.Context, t *testing.T) []string {

@@ -10,8 +10,28 @@ import (
 // studios.
 var studioContentTables = []string{sceneTable, imageTable, galleryTable, groupTable, audioTable}
 
+// studioMergeLockSpace is the first key of the advisory lock for merges.
+const studioMergeLockSpace = 0x7374756d // "stum"
+
 func (qb *StudioStore) LockForMerge(ctx context.Context, ids []int) error {
-	return lockRows(ctx, studioTable, ids)
+	// One merge at a time: two of other studios could together put studios inside
+	// each other. Taken first, so a merge that waits for it holds nothing else.
+	if _, err := dbWrapper.Exec(ctx, "SELECT pg_advisory_xact_lock(?, ?)", studioMergeLockSpace, 0); err != nil {
+		return fmt.Errorf("locking studio merges: %w", err)
+	}
+	if err := lockRows(ctx, studioTable, ids); err != nil {
+		return err
+	}
+
+	// these are changed without the row of the studio
+	args := make([]interface{}, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	if _, err := dbWrapper.Exec(ctx, "SELECT 1 FROM studios_user_data WHERE studio_id IN "+getInBinding(len(ids))+" ORDER BY studio_id, user_id FOR UPDATE", args...); err != nil {
+		return fmt.Errorf("locking ratings and favorites: %w", err)
+	}
+	return nil
 }
 
 // Merge moves the content, the child studios and every user's rating and
