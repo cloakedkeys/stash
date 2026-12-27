@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   settings: [] as {
     id: string;
     checked: boolean;
+    disabled?: boolean;
     headingID: string;
     subHeadingID?: string;
     onChange: (v: boolean) => void;
@@ -64,5 +65,36 @@ it("passes the toggled option with the other defaults for saving and running", (
   expect(setOptions).toHaveBeenCalledWith({
     ...options,
     longest_match_only: true,
+  });
+});
+
+it("shows that aliases always use the longest match", () => {
+  renderToStaticMarkup(
+    <AutoTagOptions
+      options={{ longest_match_only: false, use_performer_aliases: true }}
+      setOptions={vi.fn()}
+    />
+  );
+  const longest = state.settings.find(
+    (s) => s.id === "autotag-longest-match-only"
+  );
+  expect(longest?.checked).toBe(true);
+  expect(longest?.disabled).toBe(true);
+});
+
+it("keeps the longest match choice when aliases are toggled", () => {
+  const options: AutoTagMetadataInput = { longest_match_only: false };
+  const setOptions = vi.fn();
+  renderToStaticMarkup(
+    <AutoTagOptions options={options} setOptions={setOptions} />
+  );
+  const aliases = state.settings.find(
+    (s) => s.id === "autotag-use-performer-aliases"
+  );
+  expect(aliases?.checked).toBe(false);
+  aliases?.onChange(true);
+  expect(setOptions).toHaveBeenCalledWith({
+    longest_match_only: false,
+    use_performer_aliases: true,
   });
 });

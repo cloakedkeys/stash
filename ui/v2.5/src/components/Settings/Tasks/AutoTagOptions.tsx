@@ -35,10 +35,20 @@ export const AutoTagOptions: React.FC<IAutoTagOptions> = ({
       />
       <BooleanSetting
         id="autotag-longest-match-only"
-        checked={!!options.longest_match_only}
+        checked={
+          !!options.longest_match_only || !!options.use_performer_aliases
+        }
+        disabled={!!options.use_performer_aliases}
         headingID="config.tasks.auto_tag.longest_match_only.heading"
         subHeadingID="config.tasks.auto_tag.longest_match_only.description"
         onChange={(v) => setOptions({ longest_match_only: v })}
+      />
+      <BooleanSetting
+        id="autotag-use-performer-aliases"
+        checked={!!options.use_performer_aliases}
+        headingID="config.tasks.auto_tag.use_performer_aliases.heading"
+        subHeadingID="config.tasks.auto_tag.use_performer_aliases.description"
+        onChange={(v) => setOptions({ use_performer_aliases: v })}
       />
       <BooleanSetting
         id="autotag-studios"

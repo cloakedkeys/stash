@@ -12,6 +12,8 @@ interface IAutoTagConfirmDialog {
   show: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Options for this run */
+  children?: React.ReactNode;
 }
 
 export const AutoTagWarning = () => (
@@ -33,6 +35,7 @@ export const AutoTagConfirmDialog: React.FC<IAutoTagConfirmDialog> = ({
   show,
   onConfirm,
   onCancel,
+  children,
 }) => {
   const intl = useIntl();
   const Toast = useToast();
@@ -74,6 +77,7 @@ export const AutoTagConfirmDialog: React.FC<IAutoTagConfirmDialog> = ({
       }}
     >
       <AutoTagWarning />
+      {children}
       <Form.Check
         id="auto-tag-dont-show-again"
         checked={dontShowAgain}

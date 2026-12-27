@@ -38,23 +38,24 @@ type GalleryQueryPerformerUpdater interface {
 	models.GalleryUpdater
 }
 
-func getPerformerTaggers(p *models.Performer, cache *match.Cache) []tagger {
-	ret := []tagger{{
-		ID:    p.ID,
-		Type:  "performer",
-		Name:  p.Name,
-		cache: cache,
-	}}
+// getPerformerTaggers returns a tagger for each name to search files with. The
+// final decision is made by the performer's ID, so it's the same for all of them.
+// Performer aliases must be loaded if they are used.
+func getPerformerTaggers(p *models.Performer, cache *match.Cache, useAliases bool) []tagger {
+	names := []string{p.Name}
+	if useAliases {
+		names = append(names, p.Aliases.List()...)
+	}
 
-	// TODO - disabled until we can have finer control over alias matching
-	// for _, a := range p.Aliases.List() {
-	// 	ret = append(ret, tagger{
-	// 		ID:    p.ID,
-	// 		Type:  "performer",
-	// 		Name:  a,
-	// 		cache: cache,
-	// 	})
-	// }
+	var ret []tagger
+	for _, name := range names {
+		ret = append(ret, tagger{
+			ID:    p.ID,
+			Type:  "performer",
+			Name:  name,
+			cache: cache,
+		})
+	}
 
 	return ret
 }
@@ -62,10 +63,10 @@ func getPerformerTaggers(p *models.Performer, cache *match.Cache) []tagger {
 // PerformerScenes searches for scenes whose path matches the provided performer name and tags the scene with the performer.
 // Performer aliases must be loaded.
 func (tagger *Tagger) PerformerScenes(ctx context.Context, p *models.Performer, paths []string, rw SceneQueryPerformerUpdater) error {
-	t := getPerformerTaggers(p, tagger.Cache)
+	t := getPerformerTaggers(p, tagger.Cache, tagger.PerformerOptions.UseAliases)
 
 	for _, tt := range t {
-		tt.longestMatchOnly = tagger.LongestMatchOnly
+		tt.performerOptions = tagger.PerformerOptions
 		tt.performerReader = tagger.PerformerReader
 		if err := tt.tagScenes(ctx, paths, rw, models.SceneLockableFieldPerformers, func(o *models.Scene) (bool, error) {
 			if err := o.LoadPerformerIDs(ctx, rw); err != nil {
@@ -94,10 +95,10 @@ func (tagger *Tagger) PerformerScenes(ctx context.Context, p *models.Performer, 
 // PerformerAudios searches for audios whose path matches the provided performer name and tags the audio with the performer.
 // Performer aliases must be loaded.
 func (tagger *Tagger) PerformerAudios(ctx context.Context, p *models.Performer, paths []string, rw AudioQueryPerformerUpdater) error {
-	t := getPerformerTaggers(p, tagger.Cache)
+	t := getPerformerTaggers(p, tagger.Cache, tagger.PerformerOptions.UseAliases)
 
 	for _, tt := range t {
-		tt.longestMatchOnly = tagger.LongestMatchOnly
+		tt.performerOptions = tagger.PerformerOptions
 		tt.performerReader = tagger.PerformerReader
 		if err := tt.tagAudios(ctx, paths, rw, func(o *models.Audio) (bool, error) {
 			if err := o.LoadPerformerIDs(ctx, rw); err != nil {
@@ -125,10 +126,10 @@ func (tagger *Tagger) PerformerAudios(ctx context.Context, p *models.Performer, 
 
 // PerformerImages searches for images whose path matches the provided performer name and tags the image with the performer.
 func (tagger *Tagger) PerformerImages(ctx context.Context, p *models.Performer, paths []string, rw ImageQueryPerformerUpdater) error {
-	t := getPerformerTaggers(p, tagger.Cache)
+	t := getPerformerTaggers(p, tagger.Cache, tagger.PerformerOptions.UseAliases)
 
 	for _, tt := range t {
-		tt.longestMatchOnly = tagger.LongestMatchOnly
+		tt.performerOptions = tagger.PerformerOptions
 		tt.performerReader = tagger.PerformerReader
 		if err := tt.tagImages(ctx, paths, rw, func(o *models.Image) (bool, error) {
 			if err := o.LoadPerformerIDs(ctx, rw); err != nil {
@@ -156,10 +157,10 @@ func (tagger *Tagger) PerformerImages(ctx context.Context, p *models.Performer, 
 
 // PerformerGalleries searches for galleries whose path matches the provided performer name and tags the gallery with the performer.
 func (tagger *Tagger) PerformerGalleries(ctx context.Context, p *models.Performer, paths []string, rw GalleryQueryPerformerUpdater) error {
-	t := getPerformerTaggers(p, tagger.Cache)
+	t := getPerformerTaggers(p, tagger.Cache, tagger.PerformerOptions.UseAliases)
 
 	for _, tt := range t {
-		tt.longestMatchOnly = tagger.LongestMatchOnly
+		tt.performerOptions = tagger.PerformerOptions
 		tt.performerReader = tagger.PerformerReader
 		if err := tt.tagGalleries(ctx, paths, rw, func(o *models.Gallery) (bool, error) {
 			if err := o.LoadPerformerIDs(ctx, rw); err != nil {
