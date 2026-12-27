@@ -42,7 +42,7 @@ it("keeps selection actions clear of navigation and the visible detail header", 
     file,
     ".detail-body .filtered-list-toolbar.has-selection"
   );
-  expect(detail["(width > 576px)"]).toBe(
+  expect(detail["(min-width: 576.02px)"]).toBe(
     "calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top))"
   );
 });
