@@ -155,7 +155,7 @@ func Initialize() (*Server, error) {
 		httpLogger := httplog.NewLogger("Stash", httplog.Options{
 			Concise: true,
 		})
-		r.Use(httplog.RequestLogger(httpLogger))
+		useAccessLog(r, httplog.RequestLogger(httpLogger))
 	}
 	r.Use(SecurityHeadersMiddleware)
 	r.Use(middleware.Compress(4))
@@ -228,8 +228,7 @@ func Initialize() (*Server, error) {
 
 	gqlSrv.SetQueryCache(gqlLru.New[*ast.QueryDocument](1000))
 	gqlSrv.Use(gqlExtension.Introspection{})
-	gqlSrv.Use(gqlExtension.FixedComplexityLimit(defaultGraphQLComplexityLimit))
-	gqlSrv.AroundOperations(graphqlAliasLimitMiddleware(defaultGraphQLMaxAliases))
+	useGraphQLLimits(gqlSrv, cfg.GetGraphQLMaxAliases(), cfg.GetGraphQLMaxComplexity())
 
 	gqlSrv.SetErrorPresenter(gqlErrorHandler)
 
@@ -832,9 +831,10 @@ type contextKey struct {
 }
 
 var (
-	BaseURLCtxKey = &contextKey{"BaseURL"}
-	IPCtxKey      = &contextKey{"requestIP"}
-	limitIPCtxKey = &contextKey{"limitIP"}
+	BaseURLCtxKey    = &contextKey{"BaseURL"}
+	IPCtxKey         = &contextKey{"requestIP"}
+	limitIPCtxKey    = &contextKey{"limitIP"}
+	verifiedIPCtxKey = &contextKey{"verifiedIP"}
 )
 
 func BaseURLMiddleware(next http.Handler) http.Handler {

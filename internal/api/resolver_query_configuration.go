@@ -143,6 +143,9 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 		Stashes:                        config.GetStashPaths(),
 		DatabasePath:                   database.RedactPath(config.GetDatabasePath()),
 		BackupDirectoryPath:            config.GetBackupDirectoryPath(),
+		ScheduledBackupHours:           config.GetScheduledBackupHours(),
+		BackupBeforePlugins:            config.GetBackupBeforePlugins(),
+		AutomaticBackupKeep:            config.GetAutomaticBackupKeep(),
 		DeleteTrashPath:                config.GetDeleteTrashPath(),
 		GeneratedPath:                  config.GetGeneratedPath(),
 		MetadataPath:                   config.GetMetadataPath(),
@@ -210,6 +213,7 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 		LiveTranscodeInputArgs:         config.GetLiveTranscodeInputArgs(),
 		LiveTranscodeOutputArgs:        config.GetLiveTranscodeOutputArgs(),
 		DrawFunscriptHeatmapRange:      config.GetDrawFunscriptHeatmapRange(),
+		FlatVRPreviews:                 config.GetFlatVRPreviews(),
 		ScraperPackageSources:          config.GetScraperPackageSources(),
 		PluginPackageSources:           config.GetPluginPackageSources(),
 	}

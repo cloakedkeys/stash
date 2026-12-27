@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -92,12 +93,16 @@ func Initialize() (*Config, error) {
 			return nil, err
 		}
 
-		err = cfg.Write()
+		// before writing, so that an incomplete file stays as it is
+		err = cfg.Validate()
 		if err != nil {
 			return nil, err
 		}
+		if err := cfg.initialisePublicWhitelist(); err != nil {
+			return nil, fmt.Errorf("error initializing public access whitelist: %w", err)
+		}
 
-		err = cfg.Validate()
+		err = cfg.Write()
 		if err != nil {
 			return nil, err
 		}
@@ -182,17 +187,27 @@ func (i *Config) initConfig() error {
 	}
 
 	if configFile != "" {
+		exists, err := fsutil.FileExists(configFile)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			// it may exist, so this must not become a new system
+			return fmt.Errorf("could not read config file %q: %w", configFile, err)
+		}
+
+		if err == nil && !exists {
+			return fmt.Errorf("the config file %q is a directory", configFile)
+		}
+
 		// if file does not exist, assume it is a new system
-		if exists, _ := fsutil.FileExists(configFile); !exists {
+		if !exists {
 			i.isNewSystem = true
 			i.SetConfigFile(configFile)
+			if previous := configFile + previousConfigSuffix; isRegularFile(previous) {
+				// logged later, since the log isn't ready yet
+				i.recoveryMessage = fmt.Sprintf("The config file %s is missing. To use its previous version, stop Stash and rename %s.", configFile, previous)
+			}
 
-			// ensure we can write to the file
-			if err := fsutil.Touch(configFile); err != nil {
+			if err := checkNewConfigPath(configFile); err != nil {
 				return fmt.Errorf(`could not write to provided config path "%s": %v`, configFile, err)
-			} else {
-				// remove the file
-				os.Remove(configFile)
 			}
 
 			return nil
@@ -217,9 +232,40 @@ func (i *Config) initConfig() error {
 	return nil
 }
 
+// checkNewConfigPath returns an error if a file can't be created at path. It only
+// removes a file that it has created itself.
+func checkNewConfigPath(path string) error {
+	mode := os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	_, err := os.Lstat(path)
+	isLink := err == nil
+	if isLink {
+		// the link exists, but not the file that it points to
+		mode &^= os.O_EXCL
+	}
+
+	f, err := os.OpenFile(path, mode, configFilePerm)
+	if err != nil {
+		return err
+	}
+	f.Close()
+
+	if isLink {
+		// not the link
+		if path, err = filepath.EvalSymlinks(path); err != nil {
+			return err
+		}
+	}
+	return os.Remove(path)
+}
+
 func (i *Config) loadFirstFromFiles(f []string) error {
 	for _, ff := range f {
-		if exists, _ := fsutil.FileExists(ff); exists {
+		exists, err := fsutil.FileExists(ff)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			// it may exist, so this must not become a new system
+			return fmt.Errorf("could not read config file %q: %w", ff, err)
+		}
+		if exists {
 			return i.load(ff)
 		}
 	}
