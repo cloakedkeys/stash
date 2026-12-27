@@ -138,7 +138,9 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 			algo := config.GetInstance().GetVideoFileNamingAlgorithm()
 			shared, err := sharedMarkers(ctx, s.Repository, s.SceneService, algo, ids)
 			if err != nil {
+				// none is replaced if it isn't known
 				logger.Errorf("error finding markers: %v", err)
+				shared = ids
 			}
 			input := markerGenerateInput(ids, config.GetInstance().GetDefaultGenerateSettings())
 			var generated []*models.SceneMarker
@@ -179,7 +181,8 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 	}))
 	s.savedMarkers.queued(queued, func() bool {
 		j := s.JobManager.GetJob(jobID)
-		return j != nil && (j.Status == job.StatusStopping || j.Status == job.StatusCancelled)
+		// also if it has ended some other way, such as a crash
+		return j == nil || j.Status == job.StatusStopping || j.Status == job.StatusCancelled || j.Status == job.StatusFailed || j.Status == job.StatusFinished
 	})
 }
 
@@ -194,12 +197,19 @@ func sharedMarkers(ctx context.Context, r models.Repository, service SceneServic
 				return err
 			}
 			m, err := r.SceneMarker.Find(ctx, markerID)
-			if err != nil || m == nil {
+			if err != nil {
 				return err
 			}
+			// deleted in the meantime, and not generated
+			if m == nil {
+				continue
+			}
 			sc, err := r.Scene.Find(ctx, m.SceneID)
-			if err != nil || sc == nil {
+			if err != nil {
 				return err
+			}
+			if sc == nil {
+				continue
 			}
 			shared, err := service.MarkerFilesShared(ctx, sc, m, algo)
 			if err != nil {

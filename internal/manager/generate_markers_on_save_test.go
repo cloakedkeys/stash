@@ -94,11 +94,12 @@ func TestSharedMarkers(t *testing.T) {
 	sc := &models.Scene{ID: 1}
 	db.SceneMarker.On("Find", mock.Anything, 1).Return(&models.SceneMarker{ID: 1, SceneID: 1, Seconds: 5.9}, nil)
 	db.SceneMarker.On("Find", mock.Anything, 2).Return(&models.SceneMarker{ID: 2, SceneID: 1, Seconds: 9}, nil)
+	db.SceneMarker.On("Find", mock.Anything, 3).Return(nil, nil)
 	db.Scene.On("Find", mock.Anything, 1).Return(sc, nil)
 
-	shared, err := sharedMarkers(context.Background(), db.Repository(), &markedMarkers{shared: 5}, models.HashAlgorithmOshash, []string{"1", "2"})
+	shared, err := sharedMarkers(context.Background(), db.Repository(), &markedMarkers{shared: 5}, models.HashAlgorithmOshash, []string{"3", "1", "2"})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"1"}, shared, "another marker starts at 5.1")
+	assert.Equal(t, []string{"1"}, shared, "another marker starts at 5.1, and 3 was deleted")
 }
 
 func TestMarkerGenerateInput(t *testing.T) {
