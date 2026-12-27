@@ -94,7 +94,7 @@ func TestCountSelectionAliases(t *testing.T) {
 }
 
 func TestGraphQLLimitSettings(t *testing.T) {
-	c := config.GetInstance()
+	c := config.InitializeEmpty()
 	ask := func(aliases int) string {
 		srv := newTestGraphQLServer(newResolver(mocks.NewDatabase()))
 		useGraphQLLimits(srv, c.GetGraphQLMaxAliases(), c.GetGraphQLMaxComplexity())
