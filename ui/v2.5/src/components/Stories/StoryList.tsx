@@ -129,6 +129,7 @@ export const StoryList: React.FC<IStoryList> = ({ view, alterQuery }) => {
   });
 
   function onDelete() {
+    if (listSelect.allResults?.blocks()) return;
     showModal(
       <DeleteStoriesDialog
         selected={selectedItems}
@@ -162,6 +163,7 @@ export const StoryList: React.FC<IStoryList> = ({ view, alterQuery }) => {
       ]}
       onDelete={onDelete}
       operationsMenuClassName="story-list-operations-dropdown"
+      deleteDisabledReason={listSelect.allResults?.blockedReason}
     />
   );
 

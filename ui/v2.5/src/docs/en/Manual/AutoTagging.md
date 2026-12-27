@@ -11,6 +11,7 @@ This task is part of the advanced settings mode.
  - Multi-word names are matched when words appear in order and are separated by any of these characters: `.`, `-`, `_`, or whitespace. These separators are treated as word boundaries.
  - Matching is case-insensitive but requires complete words within word boundaries. Partial words or misspelled words will not match.
  - Performer aliases are only matched if **Use performer aliases** is turned on. This also skips names inside longer matches: with the performers "Jane Doe" and "Mary Major" (alias "Jane"), `Jane Doe.mp4` only gets Jane Doe. If several performers have the same alias, all of them are added.
+ - **Dates** sets the date in the name of a file, folder or zip file, if there's no date yet. It has to start with the year in four digits, followed by the month and the day: `2020-01-05`, `2020.01.05`, `2020_01_05`, `2020 01 05` or `20200105`. If a name has different dates, none is used. A [locked](/help/LockedFields.md) date isn't changed.
  - On the page of a performer with aliases, Auto Tag asks whether to look for them as well.
 
 ### Examples (performer "Jane Doe")

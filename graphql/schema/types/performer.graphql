@@ -16,6 +16,8 @@ type Performer {
   id: ID!
   name: String!
   disambiguation: String
+  "sorts by this instead of the name. It isn't shown in lists or searched."
+  sort_name: String
   url: String @deprecated(reason: "Use urls")
   urls: [String!]
   gender: GenderEnum
@@ -84,6 +86,8 @@ type Performer {
 input PerformerCreateInput {
   name: String!
   disambiguation: String
+  "sorts by this instead of the name. It isn't shown in lists or searched."
+  sort_name: String
   url: String @deprecated(reason: "Use urls")
   urls: [String!]
   gender: GenderEnum
@@ -131,6 +135,8 @@ input PerformerUpdateInput {
   id: ID!
   name: String
   disambiguation: String
+  "sorts by this instead of the name. It isn't shown in lists or searched."
+  sort_name: String
   url: String @deprecated(reason: "Use urls")
   urls: [String!]
   gender: GenderEnum
@@ -183,6 +189,8 @@ input BulkPerformerUpdateInput {
   clientMutationId: String
   ids: [ID!]
   disambiguation: String
+  "sorts by this instead of the name. It isn't shown in lists or searched."
+  sort_name: String
   url: String @deprecated(reason: "Use urls")
   urls: BulkUpdateStrings
   gender: GenderEnum

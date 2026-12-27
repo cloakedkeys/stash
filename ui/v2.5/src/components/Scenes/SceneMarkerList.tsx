@@ -337,13 +337,14 @@ export const FilteredSceneMarkerList = PatchComponent(
     });
 
     const onEdit = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditSceneMarkersDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     const onDelete = useCallback(() => {
       showModal(
@@ -395,7 +396,12 @@ export const FilteredSceneMarkerList = PatchComponent(
       },
       {
         text: intl.formatMessage({ id: "actions.play_selected" }),
-        onClick: playSelected,
+        // so many ids don't fit into an address
+        onClick: () => {
+          if (listSelect.allResults?.blocks()) return;
+          playSelected();
+        },
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
         icon: faPlay,
       },
@@ -429,6 +435,7 @@ export const FilteredSceneMarkerList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="scene-marker-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 
