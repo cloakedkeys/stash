@@ -155,6 +155,7 @@ func Initialize() (*Server, error) {
 			Concise: true,
 		})
 		r.Use(httplog.RequestLogger(httpLogger))
+		r.Use(logClientIP)
 	}
 	r.Use(SecurityHeadersMiddleware)
 	r.Use(middleware.Compress(4))
