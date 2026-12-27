@@ -570,7 +570,7 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
           <BooleanSetting
             id="show-range-markers"
             headingID="config.ui.scene_player.options.show_range_markers"
-            checked={ui.showRangeMarkers ?? undefined}
+            checked={ui.showRangeMarkers ?? true}
             onChange={(v) => saveUI({ showRangeMarkers: v })}
           />
           <BooleanSetting
@@ -689,6 +689,14 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
             headingID="config.ui.scene_player.options.show_ab_loop_controls"
             checked={ui.showAbLoopControls ?? undefined}
             onChange={(v) => saveUI({ showAbLoopControls: v })}
+          />
+          <BooleanSetting
+            id="loop-markers"
+            headingID="config.ui.scene_player.options.loop_markers.heading"
+            subHeadingID="config.ui.scene_player.options.loop_markers.description"
+            disabled={!ui.showAbLoopControls}
+            checked={!!ui.showAbLoopControls && !!ui.loopMarkers}
+            onChange={(v) => saveUI({ loopMarkers: v })}
           />
           <SelectSetting
             id="default-stream-type"
