@@ -13,4 +13,4 @@ If a plugin or custom code breaks the web interface, start Stash in Troubleshoot
 - Add `--disable-customizations` to the command which starts Stash.
 - Set the environment variable `STASH_DISABLE_CUSTOMIZATIONS` to `true`, for example in Docker.
 
-This doesn't change your settings or the log level. Restart Stash without it to exit Troubleshooting mode.
+This doesn't change your settings or the log level. Restart Stash without it to exit Troubleshooting mode. If the mode was also turned on in the settings, click `Exit` afterwards.

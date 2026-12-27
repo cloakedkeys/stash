@@ -92,6 +92,7 @@ func TestDisableCustomizationsAtStart(t *testing.T) {
 		{"flag, off", []string{"--disable-customizations=false"}, "", true, true, false},
 		{"environment", nil, "true", false, true, true},
 		{"environment, as a number", nil, "1", false, true, true},
+		{"flag, with the environment off", []string{"--disable-customizations"}, "false", false, true, true},
 		{"environment, off", nil, "false", false, false, false},
 		{"environment, off, turned on in the settings", nil, "false", true, true, false},
 	}

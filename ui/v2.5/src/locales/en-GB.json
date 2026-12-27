@@ -831,7 +831,7 @@
         "enable": "Enable & Reload",
         "overlay_message": "Troubleshooting mode is active - all customizations are disabled",
         "exit": "Exit",
-        "exit_overridden": "To exit, restart Stash without --disable-customizations and STASH_DISABLE_CUSTOMIZATIONS."
+        "exit_overridden": "It was turned on by --disable-customizations or STASH_DISABLE_CUSTOMIZATIONS. Restart Stash without them, and click Exit if it's still on."
       },
       "custom_javascript": {
         "description": "Page must be reloaded for changes to take effect. There is no guarantee of compatibility between custom JavaScript and future releases of Stash.",
