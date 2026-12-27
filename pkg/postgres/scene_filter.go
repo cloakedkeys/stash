@@ -518,21 +518,22 @@ func (qb *sceneFilterHandler) captionCriterionHandler(captions *models.StringCri
 		},
 	}
 
-	if captions != nil {
-		if codes := models.CaptionLanguageCodes(captions.Value); codes != nil {
-			switch captions.Modifier {
-			case models.CriterionModifierIncludes, models.CriterionModifierExcludes:
-				return qb.captionLanguageHandler(h, captions.Modifier, codes)
-			}
-		}
-	}
-
-	return h.handler(captions)
+	return captionHandler(h, captions, "scenes.id", `SELECT scenes_files.scene_id FROM scenes_files
+		INNER JOIN video_captions ON video_captions.file_id = scenes_files.file_id`)
 }
 
-// captionLanguageHandler finds scenes with captions in a language, which can
-// have any of the codes. Searching for the text would find en in ven.
-func (qb *sceneFilterHandler) captionLanguageHandler(h stringListCriterionHandlerBuilder, modifier models.CriterionModifier, codes []string) criterionHandlerFunc {
+// captionHandler finds captions by their language, which can have several codes.
+// Searching for the text would find en in ven. The query selects the column of
+// everything with captions, to exclude some of it.
+func captionHandler(h stringListCriterionHandlerBuilder, captions *models.StringCriterionInput, column string, query string) criterionHandlerFunc {
+	if captions == nil || (captions.Modifier != models.CriterionModifierIncludes && captions.Modifier != models.CriterionModifierExcludes) {
+		return h.handler(captions)
+	}
+	codes := models.CaptionLanguageCodes(captions.Value)
+	if codes == nil {
+		return h.handler(captions)
+	}
+
 	return func(ctx context.Context, f *filterBuilder) {
 		clause := "LOWER(video_captions.language_code) IN " + getInBinding(len(codes))
 		args := make([]interface{}, len(codes))
@@ -540,12 +541,8 @@ func (qb *sceneFilterHandler) captionLanguageHandler(h stringListCriterionHandle
 			args[i] = c
 		}
 
-		if modifier == models.CriterionModifierExcludes {
-			clause = `scenes.id NOT IN (
-				SELECT scenes_files.scene_id from scenes_files
-				INNER JOIN video_captions on video_captions.file_id = scenes_files.file_id
-				WHERE ` + clause + `
-			)`
+		if captions.Modifier == models.CriterionModifierExcludes {
+			clause = column + " NOT IN (" + query + " WHERE " + clause + ")"
 		} else {
 			h.addJoinTable(f, joinTypeInner)
 		}
