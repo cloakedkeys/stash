@@ -29,7 +29,20 @@ type markerQueue struct {
 type markerJob struct {
 	// nil until the job has started
 	ctx context.Context
-	ids []string
+	// asks the job manager, since the job can be cancelled before it starts
+	cancelled func() bool
+	ids       []string
+}
+
+func (j *markerJob) isCancelled() bool {
+	return (j.ctx != nil && j.ctx.Err() != nil) || (j.cancelled != nil && j.cancelled())
+}
+
+// queued is called once the job is in the job manager.
+func (q *markerQueue) queued(j *markerJob, cancelled func() bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	j.cancelled = cancelled
 }
 
 // add returns the job that the marker is for if that has to be started.
@@ -39,7 +52,7 @@ func (q *markerQueue) add(id int) *markerJob {
 
 	j := q.current
 	// a cancelled job doesn't do any more markers, but can take a while to end
-	start := j == nil || (j.ctx != nil && j.ctx.Err() != nil)
+	start := j == nil || j.isCancelled()
 	if start {
 		j = &markerJob{}
 		q.current = j
@@ -111,7 +124,7 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 		return
 	}
 
-	s.JobManager.Start(ctx, "Generating markers...", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
+	jobID := s.JobManager.Start(ctx, "Generating markers...", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
 		s.savedMarkers.started(ctx, queued)
 		s.savedMarkers.run.Lock()
 		defer s.savedMarkers.run.Unlock()
@@ -122,28 +135,83 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 				return nil
 			}
 
-			j := &GenerateJob{
-				repository: s.Repository,
-				input:      markerGenerateInput(ids, config.GetInstance().GetDefaultGenerateSettings()),
-
-				besideQueue: true,
+			algo := config.GetInstance().GetVideoFileNamingAlgorithm()
+			shared, err := sharedMarkers(ctx, s.Repository, s.SceneService, algo, ids)
+			if err != nil {
+				logger.Errorf("error finding markers: %v", err)
 			}
-			progress.SetProcessed(0)
-			if err := j.Execute(ctx, progress); err != nil {
-				logger.Errorf("error generating markers: %v", err)
+			input := markerGenerateInput(ids, config.GetInstance().GetDefaultGenerateSettings())
+			var generated []*models.SceneMarker
+			for _, part := range []struct {
+				ids       []string
+				overwrite bool
+			}{
+				{slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(shared, id) }), true},
+				// the file of another marker isn't replaced
+				{shared, false},
+			} {
+				if len(part.ids) == 0 {
+					continue
+				}
+				input.MarkerIDs, input.Overwrite = part.ids, part.overwrite
+				j := &GenerateJob{
+					repository:  s.Repository,
+					input:       input,
+					besideQueue: true,
+				}
+				progress.SetProcessed(0)
+				if err := j.Execute(ctx, progress); err != nil {
+					logger.Errorf("error generating markers: %v", err)
+				}
+				generated = append(generated, j.markers...)
 			}
 
 			d := &scene.FileDeleter{
 				Deleter:        file.NewDeleter(),
-				FileNamingAlgo: config.GetInstance().GetVideoFileNamingAlgorithm(),
+				FileNamingAlgo: algo,
 				Paths:          s.Paths,
 			}
 			// also if it was cancelled
-			if err := deleteOutdatedMarkerFiles(context.WithoutCancel(ctx), s.Repository, s.SceneService, d, j.markers); err != nil {
+			if err := deleteOutdatedMarkerFiles(context.WithoutCancel(ctx), s.Repository, s.SceneService, d, generated); err != nil {
 				logger.Errorf("error deleting files of changed markers: %v", err)
 			}
 		}
 	}))
+	s.savedMarkers.queued(queued, func() bool {
+		j := s.JobManager.GetJob(jobID)
+		return j != nil && (j.Status == job.StatusStopping || j.Status == job.StatusCancelled)
+	})
+}
+
+// sharedMarkers returns the markers whose generated files have the same names as
+// those of another marker. The names only have the whole second of the start.
+func sharedMarkers(ctx context.Context, r models.Repository, service SceneService, algo models.HashAlgorithm, ids []string) ([]string, error) {
+	var ret []string
+	err := r.WithReadTxn(ctx, func(ctx context.Context) error {
+		for _, id := range ids {
+			markerID, err := strconv.Atoi(id)
+			if err != nil {
+				return err
+			}
+			m, err := r.SceneMarker.Find(ctx, markerID)
+			if err != nil || m == nil {
+				return err
+			}
+			sc, err := r.Scene.Find(ctx, m.SceneID)
+			if err != nil || sc == nil {
+				return err
+			}
+			shared, err := service.MarkerFilesShared(ctx, sc, m, algo)
+			if err != nil {
+				return err
+			}
+			if shared {
+				ret = append(ret, id)
+			}
+		}
+		return nil
+	})
+	return ret, err
 }
 
 func sameEnd(a, b *float64) bool {

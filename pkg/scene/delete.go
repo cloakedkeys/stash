@@ -201,6 +201,12 @@ func (s *Service) DestroyMarker(ctx context.Context, scene *models.Scene, sceneM
 
 // MarkMarkerFiles marks for deletion the generated files of the marker, at the second
 // it was at on the scene, unless another marker uses them.
+// MarkerFilesShared returns true if another marker has generated files with the
+// same names, since they only have the whole second of the start.
+func (s *Service) MarkerFilesShared(ctx context.Context, scene *models.Scene, sceneMarker *models.SceneMarker, algo models.HashAlgorithm) (bool, error) {
+	return s.markerFilesInUse(ctx, scene, int(sceneMarker.Seconds), sceneMarker.ID, algo)
+}
+
 func (s *Service) MarkMarkerFiles(ctx context.Context, scene *models.Scene, sceneMarker *models.SceneMarker, fileDeleter *FileDeleter) error {
 	seconds := int(sceneMarker.Seconds)
 	inUse, err := s.markerFilesInUse(ctx, scene, seconds, sceneMarker.ID, fileDeleter.FileNamingAlgo)

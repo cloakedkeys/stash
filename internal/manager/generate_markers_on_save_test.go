@@ -69,6 +69,38 @@ func TestMarkerQueueCancelledWhileWaiting(t *testing.T) {
 	assert.Equal(t, []string{"2"}, q.take(j))
 }
 
+// Cancelled in the job manager before the job has even started.
+func TestMarkerQueueCancelledBeforeStart(t *testing.T) {
+	var q markerQueue
+	cancelled := false
+
+	j := q.add(1)
+	q.queued(j, func() bool { return cancelled })
+	assert.Nil(t, q.add(2), "the job takes it")
+	cancelled = true
+
+	next := q.add(3)
+	require.NotNil(t, next, "needs a new job")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	q.started(ctx, j)
+	assert.Empty(t, q.take(j))
+	q.started(context.Background(), next)
+	assert.Equal(t, []string{"3"}, q.take(next))
+}
+
+func TestSharedMarkers(t *testing.T) {
+	db := mocks.NewDatabase()
+	sc := &models.Scene{ID: 1}
+	db.SceneMarker.On("Find", mock.Anything, 1).Return(&models.SceneMarker{ID: 1, SceneID: 1, Seconds: 5.9}, nil)
+	db.SceneMarker.On("Find", mock.Anything, 2).Return(&models.SceneMarker{ID: 2, SceneID: 1, Seconds: 9}, nil)
+	db.Scene.On("Find", mock.Anything, 1).Return(sc, nil)
+
+	shared, err := sharedMarkers(context.Background(), db.Repository(), &markedMarkers{shared: 5}, models.HashAlgorithmOshash, []string{"1", "2"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"1"}, shared, "another marker starts at 5.1")
+}
+
 func TestMarkerGenerateInput(t *testing.T) {
 	ids := []string{"1"}
 	video := GenerateMetadataInput{MarkerIDs: ids, Overwrite: true, Markers: true}
@@ -132,6 +164,12 @@ func TestDeleteOutdatedMarkerFiles(t *testing.T) {
 type markedMarkers struct {
 	SceneService
 	seconds []int
+	// the second of another marker
+	shared int
+}
+
+func (s *markedMarkers) MarkerFilesShared(_ context.Context, _ *models.Scene, m *models.SceneMarker, _ models.HashAlgorithm) (bool, error) {
+	return int(m.Seconds) == s.shared, nil
 }
 
 func (s *markedMarkers) MarkMarkerFiles(_ context.Context, _ *models.Scene, m *models.SceneMarker, _ *scene.FileDeleter) error {
