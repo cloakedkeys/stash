@@ -223,11 +223,16 @@ func (s *Store) Logout(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	// This request can have moved a login from an older version to it, so it
-	// can be in the response even if the browser didn't send it.
-	options := *s.sessionStore.Options
-	options.MaxAge = -1
-	http.SetCookie(w, sessions.NewCookie(httpCookieName, "", &options))
+	// This request can have moved a login from an older version to the other
+	// cookie. Then it's in the response, although the browser didn't send it.
+	for _, c := range w.Header().Values("Set-Cookie") {
+		if strings.HasPrefix(c, httpCookieName+"=") {
+			options := *s.sessionStore.Options
+			options.MaxAge = -1
+			http.SetCookie(w, sessions.NewCookie(httpCookieName, "", &options))
+			break
+		}
+	}
 
 	return nil
 }
@@ -258,8 +263,10 @@ func (s *Store) GetSession(w http.ResponseWriter, r *http.Request) (*Session, er
 		}
 
 		// A login from an older version. HTTPS would take over its cookie, so
-		// that it's gone for HTTP.
-		if name := cookieNameFor(r); session.Name() != name {
+		// that it's gone for HTTP. Not the cookie of a plugin, which the plugin
+		// replaces with that of another user.
+		_, fromPlugin := session.Values[visitedPluginHooksKey]
+		if name := cookieNameFor(r); session.Name() != name && !fromPlugin {
 			moved := sessions.NewSession(s.sessionStore, name)
 			moved.Values = session.Values
 			moved.Options = session.Options

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/sessions"
+	"github.com/stashapp/stash/pkg/models"
 	"github.com/stretchr/testify/require"
 )
 
@@ -238,10 +240,35 @@ func TestSessionCookiesOfOthers(t *testing.T) {
 	logout(j, false)
 	require.Empty(t, userOf(j, false))
 	require.NotNil(t, j[cookieName], "not ours")
+	j = cookieJar{httpCookieName: {Name: httpCookieName, Value: "of another service"}}
+	login(j, true, "bob")
+	logout(j, true)
+	require.Empty(t, userOf(j, true))
+	require.NotNil(t, j[httpCookieName], "not ours")
 
 	// a login that can't be read doesn't keep the other one from ending
 	j = cookieJar{cookieName: {Name: cookieName, Value: "expired", Secure: true}}
 	login(j, false, "bob")
 	logout(j, true)
 	require.Empty(t, userOf(j, false))
+}
+
+// Plugins get a new cookie for each call, which can be of another user. A
+// browser-like client in the plugin must not keep the user of an earlier one.
+func TestPluginCookieIsNotKept(t *testing.T) {
+	store := NewStore(stubSessionConfig{}, nil, nil)
+	j := cookieJar{}
+	for _, user := range []string{"admin", "reader"} {
+		ctx := SetCurrentUser(context.Background(), models.User{Username: user})
+		j[cookieName] = store.MakePluginCookie(ctx)
+		for range 2 {
+			w := httptest.NewRecorder()
+			got, err := store.GetSession(w, j.request(false))
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			require.Equal(t, user, got.UserID)
+			j.store(false, w)
+			require.NotContains(t, j, httpCookieName)
+		}
+	}
 }
