@@ -18,6 +18,7 @@ type Tag struct {
 	Rating          *int      `json:"rating"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
+	Organized       bool      `json:"organized"`
 
 	Aliases   RelatedStrings  `json:"aliases"`
 	ParentIDs RelatedIDs      `json:"parent_ids"`
@@ -82,6 +83,7 @@ type TagPartial struct {
 	Rating          OptionalInt
 	CreatedAt       OptionalTime
 	UpdatedAt       OptionalTime
+	Organized       OptionalBool
 
 	Aliases   *UpdateStrings
 	ParentIDs *UpdateIDs

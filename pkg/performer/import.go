@@ -226,6 +226,7 @@ func performerJSONToPerformer(performerJSON jsonschema.Performer) (models.Perfor
 	newPerformer := models.Performer{
 		Name:           performerJSON.Name,
 		Disambiguation: performerJSON.Disambiguation,
+		SortName:       performerJSON.SortName,
 		Ethnicity:      performerJSON.Ethnicity,
 		Country:        performerJSON.Country,
 		EyeColor:       performerJSON.EyeColor,
@@ -238,6 +239,7 @@ func performerJSONToPerformer(performerJSON jsonschema.Performer) (models.Perfor
 		HairColor:      performerJSON.HairColor,
 		Favorite:       performerJSON.Favorite,
 		IgnoreAutoTag:  performerJSON.IgnoreAutoTag,
+		Organized:      performerJSON.Organized,
 		CreatedAt:      performerJSON.CreatedAt.GetTime(),
 		UpdatedAt:      performerJSON.UpdatedAt.GetTime(),
 

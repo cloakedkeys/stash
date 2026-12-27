@@ -50,6 +50,7 @@ type tagRow struct {
 	Rating          null.Int    `db:"rating"`
 	CreatedAt       Timestamp   `db:"created_at"`
 	UpdatedAt       Timestamp   `db:"updated_at"`
+	Organized       bool        `db:"organized"`
 
 	// not used in resolutions or updates
 	ImageBlob zero.String `db:"image_blob"`
@@ -63,6 +64,7 @@ func (r *tagRow) fromTag(o models.Tag) {
 	r.IgnoreAutoTag = o.IgnoreAutoTag
 	r.Color = zero.StringFrom(o.Color)
 	r.HideFromPickers = o.HideFromPickers
+	r.Organized = o.Organized
 	r.Rating = intFromPtr(o.Rating)
 	r.CreatedAt = Timestamp{Timestamp: o.CreatedAt}
 	r.UpdatedAt = Timestamp{Timestamp: o.UpdatedAt}
@@ -80,6 +82,7 @@ func (r *tagRow) resolve() *models.Tag {
 		Rating:          nullIntPtr(r.Rating),
 		CreatedAt:       r.CreatedAt.Timestamp,
 		UpdatedAt:       r.UpdatedAt.Timestamp,
+		Organized:       r.Organized,
 	}
 
 	return ret
@@ -135,6 +138,7 @@ func (r *tagRowRecord) fromPartial(o models.TagPartial) {
 	r.setBool("ignore_auto_tag", o.IgnoreAutoTag)
 	r.setNullString("color", o.Color)
 	r.setBool("hide_from_pickers", o.HideFromPickers)
+	r.setBool("organized", o.Organized)
 	r.setNullInt("rating", o.Rating)
 	r.setTimestamp("created_at", o.CreatedAt)
 	r.setTimestamp("updated_at", o.UpdatedAt)
@@ -905,6 +909,7 @@ var tagSortOptions = sortOptions{
 	"rating",
 	"studios_count",
 	"name",
+	"organized",
 	"performers_count",
 	"random",
 	"scene_markers_count",

@@ -27,6 +27,7 @@ type Tag struct {
 	CreatedAt       json.JSONTime          `json:"created_at,omitempty"`
 	UpdatedAt       json.JSONTime          `json:"updated_at,omitempty"`
 	CustomFields    map[string]interface{} `json:"custom_fields,omitempty"`
+	Organized       bool                   `json:"organized,omitempty"`
 }
 
 func (s Tag) Filename() string {

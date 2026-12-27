@@ -92,7 +92,8 @@ func (db *Database) Backup(backupPath string) (err error) {
 	}
 
 	tmpPath := backupPath + ".tmp"
-	f, err := os.Create(tmpPath)
+	// never a file that's there already, or what a link points to
+	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0666)
 	if err != nil {
 		return fmt.Errorf("creating backup file: %w", err)
 	}

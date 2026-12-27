@@ -54,3 +54,32 @@ input.Args.fail ? { Error: "could not save" } : { Output: "saved" };
 		})
 	}
 }
+
+// Such as when the program isn't installed. There's no result then.
+func TestPluginTaskCannotStart(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "example.yml"), []byte(`name: Example
+interface: raw
+exec:
+  - no-such-program-for-this-test
+`), 0644))
+
+	cfg := config.InitializeEmpty()
+	cfg.SetString(config.PluginsPath, dir)
+	cfg.SetSessionStoreKey("0123456789abcdef0123456789abcdef")
+	cache := plugin.NewCache(cfg)
+	cache.RegisterSessionStore(session.NewStore(cfg, nil, nil))
+	cache.ReloadPlugins()
+	manager := &Manager{JobManager: job.NewManager(), PluginCache: cache}
+	defer manager.JobManager.Stop()
+
+	errors := cache.SubscribeErrors(t.Context())
+	manager.RunPluginTask(t.Context(), "example", nil, nil, nil)
+	select {
+	case e := <-errors:
+		require.Equal(t, "Example", e.PluginName)
+		require.NotEmpty(t, e.Message)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the error wasn't reported")
+	}
+}

@@ -77,6 +77,7 @@ func (qb *tagFilterHandler) criterionHandler() criterionHandler {
 		boolCriterionHandler(tagFilter.HideFromPickers, tagTable+".hide_from_pickers", nil),
 		stringCriterionHandler(tagFilter.Color, tagTable+".color"),
 		qb.appliesToCriterionHandler(tagFilter.AppliesTo),
+		boolCriterionHandler(tagFilter.Organized, tagTable+".organized", nil),
 
 		qb.isMissingCriterionHandler(tagFilter.IsMissing),
 		qb.sceneCountCriterionHandler(tagFilter.SceneCount),

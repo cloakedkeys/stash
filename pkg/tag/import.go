@@ -62,6 +62,7 @@ func (i *Importer) PreImport(ctx context.Context) error {
 		StashIDs:        models.NewRelatedStashIDs(i.Input.StashIDs),
 		CreatedAt:       i.Input.CreatedAt.GetTime(),
 		UpdatedAt:       i.Input.UpdatedAt.GetTime(),
+		Organized:       i.Input.Organized,
 	}
 
 	if i.Input.Rating != 0 {

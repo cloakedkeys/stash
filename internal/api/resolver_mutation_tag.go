@@ -44,6 +44,7 @@ func (r *mutationResolver) TagCreate(ctx context.Context, input TagCreateInput) 
 	newTag.IgnoreAutoTag = translator.bool(input.IgnoreAutoTag)
 	newTag.HideFromPickers = translator.bool(input.HideFromPickers)
 	newTag.AppliesTo = models.NewRelatedValues(sliceutil.AppendUniques(nil, input.AppliesTo))
+	newTag.Organized = translator.bool(input.Organized)
 	newTag.Rating = input.Rating100
 
 	var stashIDInputs models.StashIDInputs
@@ -123,6 +124,7 @@ func tagPartialFromInput(input TagUpdateInput, translator changesetTranslator) (
 	updatedTag.IgnoreAutoTag = translator.optionalBool(input.IgnoreAutoTag, "ignore_auto_tag")
 	updatedTag.HideFromPickers = translator.optionalBool(input.HideFromPickers, "hide_from_pickers")
 	updatedTag.AppliesTo = translator.updateTagObjectTypes(input.AppliesTo, "applies_to")
+	updatedTag.Organized = translator.optionalBool(input.Organized, "organized")
 	updatedTag.Description = translator.optionalString(input.Description, "description")
 	updatedTag.Rating = translator.optionalInt(input.Rating100, "rating100")
 
@@ -257,6 +259,7 @@ func (r *mutationResolver) BulkTagUpdate(ctx context.Context, input BulkTagUpdat
 	updatedTag.IgnoreAutoTag = translator.optionalBool(input.IgnoreAutoTag, "ignore_auto_tag")
 	updatedTag.HideFromPickers = translator.optionalBool(input.HideFromPickers, "hide_from_pickers")
 	updatedTag.AppliesTo = translator.updateTagObjectTypes(input.AppliesTo, "applies_to")
+	updatedTag.Organized = translator.optionalBool(input.Organized, "organized")
 	updatedTag.Rating = translator.optionalInt(input.Rating100, "rating100")
 
 	updatedTag.Aliases = translator.updateStringsBulk(input.Aliases, "aliases")

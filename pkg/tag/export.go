@@ -33,6 +33,7 @@ func ToJSON(ctx context.Context, reader FinderAliasImageGetter, tag *models.Tag)
 		HideFromPickers: tag.HideFromPickers,
 		CreatedAt:       json.JSONTime{Time: tag.CreatedAt},
 		UpdatedAt:       json.JSONTime{Time: tag.UpdatedAt},
+		Organized:       tag.Organized,
 	}
 
 	if tag.Rating != nil {
