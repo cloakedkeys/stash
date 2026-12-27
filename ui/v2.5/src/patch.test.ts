@@ -114,8 +114,16 @@ describe("patched components", () => {
   });
 
   it("doesn't run patches when React only looks where a component is from", () => {
+    let next: undefined | (() => void);
     const patch = vi.fn();
+    instead(name, (...args: unknown[]) => {
+      next = args.at(-1) as typeof next;
+      return "patched";
+    });
     instead(name, patch);
+    render(`${name}`);
+    // plugins use it as a component as well
+    expect(next).toThrow();
     const outer = PatchComponent(name, Card as FC<{ name: string }>) as (
       props: object
     ) => ReactElement<{ children: ReactElement }>;

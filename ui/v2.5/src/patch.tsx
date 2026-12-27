@@ -104,20 +104,30 @@ function runPatch<T>(
 
 // Returns a function for each patch, which passes the one after it to the
 // patch. The last one is the original function.
-function makeChain(name: string, patches: IPatch[], original: Function) {
+// Plugins use the next function of a component as a component, too. After an
+// error, React calls components without anything, to find out where they come
+// from. Patches would fail then, and be blamed for it.
+function makeChain(
+  name: string,
+  patches: IPatch[],
+  original: Function,
+  isComponent: boolean
+) {
   const chain = [original];
   for (const patch of [...patches].reverse()) {
     const next = chain[0];
     chain.unshift(
       new Proxy(patch.fn, {
         apply: (target, ctx, args) =>
-          runPatch(
-            name,
-            patch,
-            () => target.apply(ctx, args.concat(next)),
-            // skip only this one
-            () => next.apply(ctx, args)
-          ),
+          isComponent && !args.length
+            ? original.apply(ctx, args)
+            : runPatch(
+                name,
+                patch,
+                () => target.apply(ctx, args.concat(next)),
+                // skip only this one
+                () => next.apply(ctx, args)
+              ),
       })
     );
   }
@@ -143,6 +153,14 @@ function runBefore(name: string, patch: IPatch, thisArg: any, args: any[]) {
 // Patches a function to implement the before/instead/after functionality. A
 // patch that fails is skipped, so a broken plugin doesn't break the page.
 export function PatchFunction<T extends Function>(name: string, fn: T) {
+  return patchFunction(name, fn, false);
+}
+
+function patchFunction<T extends Function>(
+  name: string,
+  fn: T,
+  isComponent: boolean
+) {
   // These are only made again if there are more patches. Plugins use them as
   // components, and React would start over with a new component each time.
   const original = markOwnErrors(fn);
@@ -150,9 +168,11 @@ export function PatchFunction<T extends Function>(name: string, fn: T) {
 
   return new Proxy(fn, {
     apply(_target, ctx, args) {
+      if (isComponent && !args.length) return fn.apply(ctx, args);
+
       const insteads = insteadFns[name] || [];
       if (chain.length !== insteads.length + 1) {
-        chain = makeChain(name, insteads, original);
+        chain = makeChain(name, insteads, original, isComponent);
       }
 
       for (const patch of beforeFns[name] || []) {
@@ -214,14 +234,11 @@ export function PatchComponent<T>(
 ): React.FC<T> {
   // This is a component of its own inside the boundary. When a patch is skipped,
   // other hooks run than before, which is an error of React in this component.
-  const patched = PatchFunction(component, fn as Function);
-  const Patched = new Proxy(patched, {
-    apply(target, ctx, args) {
-      // After an error, React calls components without anything, to find out
-      // where they come from. Patches would fail then, and be blamed for it.
-      return (args.length ? target : fn).apply(ctx, args);
-    },
-  }) as unknown as React.FC<T>;
+  const Patched = patchFunction(
+    component,
+    fn as Function,
+    true
+  ) as unknown as React.FC<T>;
   const Original = fn;
 
   const ret = new Proxy(fn as Function, {
