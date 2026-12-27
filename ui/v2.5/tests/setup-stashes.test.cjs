@@ -8,6 +8,10 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 
 function renderPaths(configuredStashes, setupState = {}) {
+  return renderStep("SetPathsStep", configuredStashes, setupState);
+}
+
+function renderStep(step, configuredStashes = [], setupState = {}) {
   let displayedStashes;
   let submitted;
   let next;
@@ -17,7 +21,7 @@ function renderPaths(configuredStashes, setupState = {}) {
   );
   // Expose the step and its context only in this test, without changing the UI API.
   const compiled = ts.transpileModule(
-    `${source}\nexport { SetPathsStep, SetupStateContext };`,
+    `${source}\nexport { SetPathsStep, CredentialsStep, SetupStateContext };`,
     {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
@@ -35,7 +39,10 @@ function renderPaths(configuredStashes, setupState = {}) {
       if (name === "react" || name === "react/jsx-runtime")
         return require(name);
       if (name === "react-intl") {
-        return { FormattedMessage: () => null };
+        return {
+          FormattedMessage: () => null,
+          useIntl: () => ({ formatMessage: ({ id }) => id }),
+        };
       }
       if (name === "react-bootstrap") {
         return {
@@ -59,6 +66,7 @@ function renderPaths(configuredStashes, setupState = {}) {
           },
         };
       }
+      if (name === "../Shared/Icon") return { Icon: () => null };
       if (name === "../Shared/ExternalLink") {
         return { ExternalLink: () => null };
       }
@@ -66,7 +74,7 @@ function renderPaths(configuredStashes, setupState = {}) {
       return {};
     },
   });
-  const { SetPathsStep, SetupStateContext } = module.exports;
+  const { SetupStateContext } = module.exports;
   const html = renderToStaticMarkup(
     React.createElement(
       SetupStateContext.Provider,
@@ -84,7 +92,7 @@ function renderPaths(configuredStashes, setupState = {}) {
           },
         },
       },
-      React.createElement(SetPathsStep, {
+      React.createElement(module.exports[step], {
         goBack() {},
         next: (input) => {
           submitted = input;
@@ -151,4 +159,11 @@ test("returning to the paths step preserves an explicitly emptied folder list", 
 
 test("setup starts empty when configuration has no library folders", () => {
   assert.equal(renderPaths([]).displayedStashes.length, 0);
+});
+
+test("the setup password label targets the input", () => {
+  const { html } = renderStep("CredentialsStep");
+  assert.match(html, /<label[^>]*for="password"/);
+  assert.match(html, /<input[^>]*id="password"/);
+  assert.equal(html.match(/id="password"/g)?.length, 1);
 });

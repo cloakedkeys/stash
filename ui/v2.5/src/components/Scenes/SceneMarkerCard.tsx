@@ -1,3 +1,4 @@
+import { markerPreviewRange } from "src/utils/previewRange";
 import { useMemo } from "react";
 import { Button, ButtonGroup } from "react-bootstrap";
 import * as GQL from "src/core/generated-graphql";
@@ -157,6 +158,7 @@ const SceneMarkerCardImage = PatchComponent(
           video={props.marker.stream ?? undefined}
           soundActive={configuration?.interface?.soundOnPreview ?? false}
           isPortrait={isPortrait()}
+          fallback={markerPreviewRange(props.marker)}
         />
         {maybeRenderSceneSpecsOverlay()}
       </>

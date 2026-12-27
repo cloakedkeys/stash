@@ -150,6 +150,8 @@ models:
     model: github.com/stashapp/stash/internal/identify.MetadataOptions
   ScraperSourceInput:
     model: github.com/stashapp/stash/pkg/scraper.Source
+  SceneStashBoxRejection:
+    model: github.com/stashapp/stash/pkg/models.StashBoxRejection
   SavedFindFilterType:
     model: github.com/stashapp/stash/pkg/models.FindFilterType
   # force resolvers

@@ -90,6 +90,7 @@ func (db *Anonymiser) fetchAll(ctx context.Context) error {
 		goqu.I(performersUserDataTable),
 		goqu.I(scenesCustomFieldsTable.GetTable()),
 		goqu.I("scene_stash_ids"),
+		goqu.I("scene_stash_box_rejections"),
 		goqu.I(scenesUserDataTable),
 		goqu.I("scenes_voice_actors"),
 		goqu.I(studiosCustomFieldsTable.GetTable()),

@@ -89,6 +89,10 @@
     width: 100%;
   }
 
+  .vr-tag-select {
+    width: min(300px, 45vw);
+  }
+
   .setting {
     align-items: center;
     display: flex;
@@ -305,6 +309,20 @@
   overflow-y: auto;
   padding-top: 1rem;
   white-space: pre-wrap;
+
+  // The timestamp starts directly inside the row, without a column gutter.
+  > .row {
+    margin-inline: 0;
+  }
+
+  .col {
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    @include media-breakpoint-down(xs) {
+      flex-basis: 100%;
+    }
+  }
 
   .debug {
     color: lightgreen;
