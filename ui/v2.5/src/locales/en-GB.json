@@ -1406,6 +1406,7 @@
     "invalid_json_string": "Invalid JSON string: {error}",
     "lazy_component_error_help": "If you recently upgraded Stash, please reload the page or clear your browser cache.",
     "loading_type": "Error loading {type}",
+    "plugin": "Plugin {plugin}: {message}{count, plural, one {} other { (# errors)}}",
     "something_went_wrong": "Something went wrong."
   },
   "eta": "ETA",

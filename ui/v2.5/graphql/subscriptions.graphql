@@ -22,3 +22,12 @@ subscription LoggingSubscribe {
 subscription ScanCompleteSubscribe {
   scanCompleteSubscribe
 }
+
+subscription PluginErrorSubscribe {
+  pluginErrorSubscribe {
+    plugin_id
+    plugin_name
+    message
+    count
+  }
+}

@@ -3496,6 +3496,19 @@ export const useJobsSubscribe = () => GQL.useJobsSubscribeSubscription();
 
 export const useLoggingSubscribe = () => GQL.useLoggingSubscribeSubscription();
 
+export const usePluginErrorSubscribe = (
+  skip: boolean,
+  onError: (
+    error: GQL.PluginErrorSubscribeSubscription["pluginErrorSubscribe"]
+  ) => void
+) =>
+  GQL.usePluginErrorSubscribeSubscription({
+    skip,
+    onData: ({ data }) => {
+      if (data.data) onError(data.data.pluginErrorSubscribe);
+    },
+  });
+
 // all scraper-related queries
 export const scraperMutationImpactedQueries = [
   GQL.ListGroupScrapersDocument,
