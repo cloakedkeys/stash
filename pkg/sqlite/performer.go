@@ -67,6 +67,10 @@ type performerRow struct {
 	HairColor            zero.String `db:"hair_color"`
 	Weight               null.Int    `db:"weight"`
 	IgnoreAutoTag        bool        `db:"ignore_auto_tag"`
+	Organized            bool        `db:"organized"`
+
+	// Reserved by DF-6; scanned only until sort-name support is delivered.
+	SortName zero.String `db:"sort_name" goqu:"skipinsert,skipupdate"`
 
 	// not used in resolution or updates
 	ImageBlob zero.String `db:"image_blob"`
@@ -105,6 +109,7 @@ func (r *performerRow) fromPerformer(o models.Performer) {
 	r.HairColor = zero.StringFrom(o.HairColor)
 	r.Weight = intFromPtr(o.Weight)
 	r.IgnoreAutoTag = o.IgnoreAutoTag
+	r.Organized = o.Organized
 }
 
 func (r *performerRow) resolve() *models.Performer {
@@ -131,6 +136,7 @@ func (r *performerRow) resolve() *models.Performer {
 		HairColor:      r.HairColor.String,
 		Weight:         nullIntPtr(r.Weight),
 		IgnoreAutoTag:  r.IgnoreAutoTag,
+		Organized:      r.Organized,
 	}
 
 	if r.Gender.ValueOrZero() != "" {
@@ -204,6 +210,7 @@ func (r *performerRowRecord) fromPartial(o models.PerformerPartial) {
 	r.setNullString("hair_color", o.HairColor)
 	r.setNullInt("weight", o.Weight)
 	r.setBool("ignore_auto_tag", o.IgnoreAutoTag)
+	r.setBool("organized", o.Organized)
 }
 
 type performerRepositoryType struct {
@@ -982,6 +989,7 @@ var performerSortOptions = sortOptions{
 	"latest_audio",
 	"measurements",
 	"name",
+	"organized",
 	"o_counter",
 	"penis_length",
 	"play_count",
@@ -1108,6 +1116,12 @@ func (qb *PerformerStore) destroyImage(ctx context.Context, performerID int) err
 
 func (qb *PerformerStore) GetAliases(ctx context.Context, performerID int) ([]string, error) {
 	return performersAliasesTableMgr.get(ctx, performerID)
+}
+
+// GetAllAliases returns a map of performer id to its aliases. Lets callers that
+// need aliases for many performers avoid N+1 per-id lookups.
+func (qb *PerformerStore) GetAllAliases(ctx context.Context) (map[int][]string, error) {
+	return performersAliasesTableMgr.getAll(ctx)
 }
 
 func (qb *PerformerStore) GetURLs(ctx context.Context, performerID int) ([]string, error) {

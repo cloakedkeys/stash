@@ -43,6 +43,7 @@ import {
   faTimes,
   faUser,
   faVideo,
+  faClockRotateLeft,
 } from "@fortawesome/free-solid-svg-icons";
 import { baseURL } from "src/core/createClient";
 import { PatchComponent } from "src/patch";
@@ -68,6 +69,10 @@ const messages = defineMessages({
   markers: {
     id: "markers",
     defaultMessage: "Markers",
+  },
+  history: {
+    id: "watch_history",
+    defaultMessage: "Watch history",
   },
   performers: {
     id: "performers",
@@ -144,6 +149,12 @@ const allMenuItems: INavbarMenuItem[] = [
     href: "/scenes/markers",
     icon: faMapMarkerAlt,
     hotkey: "g k",
+  },
+  {
+    name: "history",
+    message: messages.history,
+    href: "/scenes/history",
+    icon: faClockRotateLeft,
   },
   {
     name: "galleries",

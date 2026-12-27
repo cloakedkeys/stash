@@ -4,6 +4,8 @@ import { FormattedMessage, useIntl } from "react-intl";
 import { faExclamationTriangle } from "@fortawesome/free-solid-svg-icons";
 import { useConfigureUISetting } from "src/core/StashService";
 import { SettingStateContext } from "src/components/Settings/context";
+import { IUIConfig } from "src/core/config";
+import { useConfigurationContext } from "src/hooks/Config";
 import { useToast } from "src/hooks/Toast";
 import { ModalComponent } from "./Modal";
 import { Icon } from "./Icon";
@@ -12,6 +14,8 @@ interface IAutoTagConfirmDialog {
   show: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Options for this run. With them, it's also shown if the warning is off. */
+  children?: React.ReactNode;
 }
 
 export const AutoTagWarning = () => (
@@ -33,12 +37,17 @@ export const AutoTagConfirmDialog: React.FC<IAutoTagConfirmDialog> = ({
   show,
   onConfirm,
   onCancel,
+  children,
 }) => {
   const intl = useIntl();
   const Toast = useToast();
   const [dontShowAgain, setDontShowAgain] = useState(false);
   const [saveUISetting] = useConfigureUISetting();
   const settingsContext = useContext(SettingStateContext);
+  const { configuration } = useConfigurationContext();
+  const showWarning = !(
+    children && (configuration?.ui as IUIConfig)?.disableAutoTagWarning
+  );
 
   useEffect(() => {
     if (show) {
@@ -73,15 +82,18 @@ export const AutoTagConfirmDialog: React.FC<IAutoTagConfirmDialog> = ({
         onClick: onCancel,
       }}
     >
-      <AutoTagWarning />
-      <Form.Check
-        id="auto-tag-dont-show-again"
-        checked={dontShowAgain}
-        onChange={(e) => setDontShowAgain(e.currentTarget.checked)}
-        label={intl.formatMessage({
-          id: "dialogs.dont_show_again",
-        })}
-      />
+      {showWarning && <AutoTagWarning />}
+      {children}
+      {showWarning && (
+        <Form.Check
+          id="auto-tag-dont-show-again"
+          checked={dontShowAgain}
+          onChange={(e) => setDontShowAgain(e.currentTarget.checked)}
+          label={intl.formatMessage({
+            id: "dialogs.dont_show_again",
+          })}
+        />
+      )}
     </ModalComponent>
   );
 };
