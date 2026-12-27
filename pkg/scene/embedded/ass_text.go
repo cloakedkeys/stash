@@ -18,14 +18,13 @@ func splitCues(vtt string) []string {
 	var ret []string
 	inCue := false
 	for _, block := range strings.Split(vtt, "\n\n") {
-		if strings.Contains(block, " --> ") {
-			inCue = true
-			ret = append(ret, block)
-		} else if inCue {
+		isCue := strings.Contains(block, " --> ")
+		if inCue && !isCue {
 			ret[len(ret)-1] += "\n" + block
-		} else {
-			ret = append(ret, block)
+			continue
 		}
+		inCue = isCue
+		ret = append(ret, block)
 	}
 	return ret
 }
