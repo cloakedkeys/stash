@@ -1,5 +1,5 @@
 input SetupInput {
-  "Empty to indicate $HOME/.stash/config.yml default"
+  "Empty for the default: $XDG_CONFIG_HOME/stash/config.yml if this variable is set, otherwise $HOME/.stash/config.yml"
   configLocation: String!
   stashes: [StashConfigInput!]!
   "True if SFW content mode is enabled"

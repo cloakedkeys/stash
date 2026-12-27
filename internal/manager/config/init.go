@@ -16,6 +16,7 @@ import (
 
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
+	"github.com/stashapp/stash/pkg/models/paths"
 )
 
 type flagStruct struct {
@@ -27,11 +28,6 @@ var (
 	flags flagStruct
 
 	homeDir, _ = os.UserHomeDir()
-
-	defaultConfigLocations = []string{
-		"config.yml",
-		filepath.Join(homeDir, ".stash", "config.yml"),
-	}
 
 	// map of env vars to config keys
 	envBinds = map[string]string{
@@ -219,7 +215,7 @@ func (i *Config) initConfig() error {
 		}
 	} else {
 		// load from default locations
-		if err := i.loadFirstFromFiles(defaultConfigLocations); err != nil {
+		if err := i.loadFirstFromFiles(defaultConfigLocations()); err != nil {
 			if errors.Is(err, errConfigNotFound) {
 				i.isNewSystem = true
 				return nil
@@ -230,6 +226,21 @@ func (i *Config) initConfig() error {
 	}
 
 	return nil
+}
+
+// defaultConfigLocations returns where the config file is looked for. The first
+// one is used, so an existing installation stays where it is.
+func defaultConfigLocations() []string {
+	ret := []string{
+		"config.yml",
+		filepath.Join(homeDir, ".stash", "config.yml"),
+	}
+
+	if dir := paths.GetStashXDGDirectory(); dir != "" {
+		ret = append(ret, filepath.Join(dir, "config.yml"))
+	}
+
+	return ret
 }
 
 // checkNewConfigPath returns an error if a file can't be created at path. It only

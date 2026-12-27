@@ -20,11 +20,13 @@ func (s *Manager) RunPluginTask(
 		pluginProgress := make(chan float64)
 		task, err := s.PluginCache.CreateTask(ctx, pluginID, taskName, args, pluginProgress)
 		if err != nil {
+			s.PluginCache.ReportError(pluginID, err.Error())
 			return fmt.Errorf("error creating plugin task: %w", err)
 		}
 
 		err = task.Start()
 		if err != nil {
+			s.PluginCache.ReportError(pluginID, err.Error())
 			return fmt.Errorf("error running plugin task: %w", err)
 		}
 
@@ -47,6 +49,7 @@ func (s *Manager) RunPluginTask(
 				case output.Error != nil:
 					// Keep plugin output in the log, out of the shared job list.
 					logger.Errorf("Plugin %s returned error: %s", pluginID, *output.Error)
+					s.PluginCache.ReportError(pluginID, *output.Error)
 					return fmt.Errorf("plugin %s failed, see the log for details", pluginID)
 				case output.Output != nil:
 					logger.Debugf("Plugin returned: %v", output.Output)
