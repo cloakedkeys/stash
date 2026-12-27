@@ -91,7 +91,8 @@ type Manager struct {
 	generateSlotsOnce sync.Once
 
 	// stops the scheduled backups
-	stopBackups context.CancelFunc
+	stopBackups    context.CancelFunc
+	backupsStopped bool
 }
 
 var instance *Manager
@@ -466,9 +467,9 @@ func (s *Manager) Shutdown() {
 
 	if s.stopBackups != nil {
 		s.stopBackups()
-		// one that's running needs the database
-		waitForAutomaticBackup()
 	}
+	// one that's running needs the database
+	s.stopAutomaticBackups()
 
 	// Closing the database under a running migration would leave it half
 	// upgraded, so wait for the migration to finish. No new one starts after

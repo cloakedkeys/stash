@@ -40,8 +40,10 @@ type InstallPackagesJob struct {
 }
 
 func (j *InstallPackagesJob) Execute(ctx context.Context, progress *job.Progress) error {
-	if err := j.beforeStart(); err != nil {
-		return err
+	if len(j.Packages) > 0 {
+		if err := j.beforeStart(); err != nil {
+			return err
+		}
 	}
 
 	progress.SetTotal(len(j.Packages))

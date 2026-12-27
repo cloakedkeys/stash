@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -43,8 +44,11 @@ var (
 	backupNameRegexp = regexp.MustCompile(`^(.+)\.\d+\.(\d{8}_\d{6}Z)(\.dump)?$`)
 )
 
-// Several requests can change plugins at the same time.
+// Several requests can change plugins at the same time. It's also held while the
+// database is used for a backup, see stopAutomaticBackups.
 var automaticBackupMutex sync.Mutex
+
+var errBackupsStopped = errors.New("the server is shutting down")
 
 func isRegularFile(path string) bool {
 	info, err := os.Stat(path)
@@ -136,7 +140,14 @@ func (k automaticBackup) deleteUnfinished(dir, example string) {
 }
 
 func (s *Manager) automaticBackupDirectory() (string, error) {
-	dir := s.Config.GetBackupDirectoryPathOrDefault()
+	dir := s.Config.GetBackupDirectoryPath()
+	if dir == "" {
+		dir = s.Config.GetBackupDirectoryPathOrDefault()
+		// another path in the settings is only used after a restart
+		if db := s.Database.DatabasePath(); isRegularFile(db) {
+			dir = filepath.Dir(db)
+		}
+	}
 	if dir == "" {
 		dir = "."
 	}
@@ -146,20 +157,20 @@ func (s *Manager) automaticBackupDirectory() (string, error) {
 	return dir, nil
 }
 
-// waitForAutomaticBackup returns when no automatic backup is running.
-func waitForAutomaticBackup() {
+// stopAutomaticBackups waits for a backup that's running. None starts after it.
+func (s *Manager) stopAutomaticBackups() {
 	automaticBackupMutex.Lock()
 	defer automaticBackupMutex.Unlock()
+	s.backupsStopped = true
 }
 
 // backupAutomatically makes a backup of the database, without the blobs, then
-// deletes older ones of the same kind. It does nothing once ctx is done, since
-// the database is closed then: see Shutdown.
-func (s *Manager) backupAutomatically(ctx context.Context, kind automaticBackup) error {
+// deletes older ones of the same kind.
+func (s *Manager) backupAutomatically(kind automaticBackup) error {
 	automaticBackupMutex.Lock()
 	defer automaticBackupMutex.Unlock()
-	if err := ctx.Err(); err != nil {
-		return err
+	if s.backupsStopped {
+		return errBackupsStopped
 	}
 
 	dir, err := s.automaticBackupDirectory()
@@ -207,12 +218,18 @@ func (s *Manager) BackupBeforePlugins() error {
 	}
 
 	logger.Info("Backing up the database before changing plugins")
-	return s.backupAutomatically(context.Background(), pluginBackup)
+	return s.backupAutomatically(pluginBackup)
 }
 
 // scheduledBackupDue returns true if the last scheduled backup is older than the
 // interval in the settings. The files of the backups are the only record of it.
 func (s *Manager) scheduledBackupDue(now time.Time) (bool, error) {
+	automaticBackupMutex.Lock()
+	defer automaticBackupMutex.Unlock()
+	if s.backupsStopped {
+		return false, nil
+	}
+
 	hours := s.Config.GetScheduledBackupHours()
 	if hours <= 0 || s.Config.IsNewSystem() || s.Database.Ready() != nil {
 		return false, nil
@@ -254,7 +271,7 @@ func (s *Manager) runScheduledBackups(ctx context.Context) {
 					if due, err := s.scheduledBackupDue(time.Now()); err != nil || !due {
 						return err
 					}
-					return s.backupAutomatically(ctx, scheduledBackup)
+					return s.backupAutomatically(scheduledBackup)
 				}))
 			}
 			if err != nil && ctx.Err() == nil {

@@ -139,3 +139,15 @@ func TestDeleteUnfinishedBackups(t *testing.T) {
 	}
 	assert.ElementsMatch(t, keep, got)
 }
+
+// The database is closed after this, but a queued task can still start.
+func TestNoBackupAfterStopping(t *testing.T) {
+	s := &Manager{}
+	s.stopAutomaticBackups()
+
+	// without a database, both would fail otherwise
+	require.ErrorIs(t, s.backupAutomatically(pluginBackup), errBackupsStopped)
+	due, err := s.scheduledBackupDue(time.Now())
+	require.NoError(t, err)
+	assert.False(t, due)
+}
