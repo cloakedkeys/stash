@@ -214,6 +214,7 @@ export const TagEditPanel: React.FC<ITagEditPanel> = ({
         onSelect={onSetParentTags}
         values={parentTags}
         excludeIds={[...(tag?.id ? [tag.id] : []), ...formik.values.child_ids]}
+        reservedName={formik.values.name}
         hoverPlacement="right"
       />
     );
@@ -229,6 +230,7 @@ export const TagEditPanel: React.FC<ITagEditPanel> = ({
         onSelect={onSetChildTags}
         values={childTags}
         excludeIds={[...(tag?.id ? [tag.id] : []), ...formik.values.parent_ids]}
+        reservedName={formik.values.name}
         hoverPlacement="right"
       />
     );

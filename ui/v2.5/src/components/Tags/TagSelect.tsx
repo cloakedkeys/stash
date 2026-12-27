@@ -27,13 +27,13 @@ import {
   toOption,
 } from "../Shared/FilterSelect";
 import { useCompare } from "src/hooks/state";
-import { canCreateTag, favoritesFirst } from "./tagPicker";
+import { canCreateTag, favoritesFirst, mayMissExactTag } from "./tagPicker";
 import { TagPopover } from "./TagPopover";
 import { Placement } from "react-bootstrap/esm/Overlay";
 import { sortByRelevance } from "src/utils/query";
 import { PatchComponent, PatchFunction } from "src/patch";
 import { isUUID } from "src/utils/stashIds";
-import { filterByStashID } from "src/models/list-filter/utils";
+import { filterByName, filterByStashID } from "src/models/list-filter/utils";
 
 export type SelectObject = {
   id: string;
@@ -69,6 +69,8 @@ export type TagSelectProps = IFilterProps &
     hoverPlacement?: Placement;
     hoverPlacementLabel?: Placement;
     excludeIds?: string[];
+    /** A name that can't be created, since the tag being edited will have it */
+    reservedName?: string;
   };
 
 const _TagSelect: React.FC<TagSelectProps> = (props) => {
@@ -85,6 +87,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
   const exclude = useMemo(() => props.excludeIds ?? [], [props.excludeIds]);
   // tags which match the typed text but can't be chosen here
   const excludedMatches = useRef<Tag[]>([]);
+  const lastRequest = useRef(0);
 
   function filterExcluded(tag: Tag) {
     // HACK - we should probably exclude these in the backend query, but
@@ -93,6 +96,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
   }
 
   async function loadTags(input: string): Promise<Option[]> {
+    const request = ++lastRequest.current;
     const filter = new ListFilterModel(GQL.FilterMode.Tags);
     filter.currentPage = 1;
     filter.itemsPerPage = maxOptionsShown;
@@ -121,9 +125,19 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     filter.searchTerm = input;
 
     const query = await queryFindTagsForSelect(filter);
-    const { tags } = query.data.findTags;
+    let { tags } = query.data.findTags;
+    if (mayMissExactTag(input, tags, maxOptionsShown)) {
+      filter.searchTerm = "";
+      filterByName(filter, input);
+      const exact = (await queryFindTagsForSelect(filter)).data.findTags.tags;
+      tags = [...exact, ...tags.slice(0, tags.length - exact.length)];
+    }
+
     const ret = tags.filter(filterExcluded);
-    excludedMatches.current = tags.filter((t) => !filterExcluded(t));
+    // an answer to an older text can come later
+    if (request === lastRequest.current) {
+      excludedMatches.current = tags.filter((t) => !filterExcluded(t));
+    }
 
     const sorted = tagSelectSort(input, ret);
     return (showFavoritesFirst ? favoritesFirst(input, sorted) : sorted).map(
@@ -249,7 +263,12 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     options: Tag[],
     chosen: Tag[]
   ) =>
-    canCreateTag(inputValue, [...options, ...excludedMatches.current], chosen);
+    canCreateTag(
+      inputValue,
+      [...options, ...excludedMatches.current],
+      chosen,
+      props.reservedName
+    );
 
   return (
     <FilterSelectComponent<Tag, boolean>

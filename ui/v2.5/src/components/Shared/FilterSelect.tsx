@@ -193,7 +193,8 @@ export const FilterSelectComponent = <
 
   // Keep the typed text after choosing an option, so that more can be chosen
   // from the same list.
-  const keepInput = isMulti && props.closeMenuOnSelect === false;
+  const closeMenuOnSelect = props.closeMenuOnSelect ?? !isMulti;
+  const keepInput = isMulti && !closeMenuOnSelect;
 
   function onInputChange(value: string, { action }: InputActionMeta) {
     const newValue = keepInput && action === "set-value" ? inputValue : value;
@@ -333,9 +334,12 @@ export const FilterSelectComponent = <
       : undefined;
 
   const debounceDelay = 100;
+  const lastRequest = useRef(0);
   const debounceLoadOptions = useDebounce((input, callback) => {
+    const request = ++lastRequest.current;
     loadOptions(input).then((options) => {
-      loadedOptions.current = options;
+      // an answer to an older text can come later, and isn't shown
+      if (request === lastRequest.current) loadedOptions.current = options;
       callback(options);
     });
   }, debounceDelay);
@@ -353,6 +357,9 @@ export const FilterSelectComponent = <
       selectRef={selectRef}
       inputValue={inputValue}
       onInputChange={onInputChange}
+      closeMenuOnSelect={closeMenuOnSelect}
+      // touch screens would leave the field, which clears the text
+      blurInputOnSelect={keepInput ? false : undefined}
     />
   );
 };
