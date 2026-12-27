@@ -8,6 +8,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/stashapp/stash/internal/manager/config"
+	"github.com/stashapp/stash/pkg/database"
 )
 
 func TestAutomaticBackupFiles(t *testing.T) {
@@ -150,4 +153,71 @@ func TestNoBackupAfterStopping(t *testing.T) {
 	due, err := s.scheduledBackupDue(time.Now())
 	require.NoError(t, err)
 	assert.False(t, due)
+}
+
+type openDatabase struct {
+	database.Database
+	backend database.DatabaseType
+	path    string
+	name    string
+	backup  func(path string) error
+}
+
+func (d openDatabase) DatabaseBackend() database.DatabaseType { return d.backend }
+func (d openDatabase) DatabasePath() string                   { return d.path }
+func (d openDatabase) DatabaseBackupPath(string) string       { return d.name }
+func (d openDatabase) Backup(path string) error               { return d.backup(path) }
+
+// The settings can already have the path for the next start.
+func TestAutomaticBackupDirectory(t *testing.T) {
+	c := config.InitializeEmpty()
+	dir := t.TempDir()
+	c.SetConfigFile(filepath.Join(dir, "config", "config.yml"))
+	c.SetString(config.Database, filepath.Join(dir, "next", "stash.sqlite"))
+
+	s := &Manager{Config: c, Database: openDatabase{backend: database.SqliteBackend, path: filepath.Join(dir, "open", "stash.sqlite")}}
+	got, err := s.automaticBackupDirectory()
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(dir, "open"), got)
+
+	for _, path := range []string{"postgres://user:secret@example.com/stash", "host=example.com password=secret sslrootcert=/etc/ssl/root.crt"} {
+		s.Database = openDatabase{backend: database.PostgresBackend, path: path}
+		got, err = s.automaticBackupDirectory()
+		require.NoError(t, err)
+		assert.Equal(t, filepath.Join(dir, "config"), got)
+	}
+
+	c.SetString(config.BackupDirectoryPath, filepath.Join(dir, "backups"))
+	got, err = s.automaticBackupDirectory()
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(dir, "backups"), got)
+}
+
+// A backup can take so long that one from the future is in the past afterwards.
+func TestNewBackupIsKept(t *testing.T) {
+	c := config.InitializeEmpty()
+	dir := t.TempDir()
+	c.SetString(config.BackupDirectoryPath, dir)
+	c.SetInt(config.AutomaticBackupKeep, 1)
+
+	const name = "stash-go.sqlite.112.20260110_120000"
+	made := ""
+	s := &Manager{Config: c, Database: openDatabase{backend: database.SqliteBackend, path: filepath.Join(dir, "stash-go.sqlite"), name: name, backup: func(path string) error {
+		made = path
+		between, err := pluginBackup.nameAt(name, time.Now().Add(time.Second))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, between), nil, 0600))
+		time.Sleep(1100 * time.Millisecond)
+		return os.WriteFile(path, nil, 0600)
+	}}}
+	require.NoError(t, s.backupAutomatically(pluginBackup))
+	assert.FileExists(t, made)
+}
+
+// Everyone who can see the tasks can see their errors.
+func TestBackupTaskErrorHasNoPath(t *testing.T) {
+	require.NoError(t, backupTaskError(nil))
+	err := backupTaskError(&os.PathError{Op: "mkdir", Path: "/private/backups", Err: os.ErrPermission})
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "private")
 }

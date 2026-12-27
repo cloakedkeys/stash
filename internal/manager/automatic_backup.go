@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stashapp/stash/pkg/database"
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/job"
 	"github.com/stashapp/stash/pkg/logger"
@@ -48,7 +49,10 @@ var (
 // database is used for a backup, see stopAutomaticBackups.
 var automaticBackupMutex sync.Mutex
 
-var errBackupsStopped = errors.New("the server is shutting down")
+var (
+	errBackupsStopped = errors.New("the server is shutting down")
+	errBackupFailed   = errors.New("the reason is in the log")
+)
 
 func isRegularFile(path string) bool {
 	info, err := os.Stat(path)
@@ -142,10 +146,12 @@ func (k automaticBackup) deleteUnfinished(dir, example string) {
 func (s *Manager) automaticBackupDirectory() (string, error) {
 	dir := s.Config.GetBackupDirectoryPath()
 	if dir == "" {
-		dir = s.Config.GetBackupDirectoryPathOrDefault()
-		// another path in the settings is only used after a restart
-		if db := s.Database.DatabasePath(); isRegularFile(db) {
-			dir = filepath.Dir(db)
+		// Of the open database. Another one in the settings is only used after a
+		// restart. PostgreSQL has a connection string instead of a file.
+		if s.Database.DatabaseBackend() == database.PostgresBackend {
+			dir = s.Config.GetConfigPath()
+		} else {
+			dir = filepath.Dir(s.Database.DatabasePath())
 		}
 	}
 	if dir == "" {
@@ -180,12 +186,14 @@ func (s *Manager) backupAutomatically(kind automaticBackup) error {
 
 	name := s.Database.DatabaseBackupPath("")
 	path := ""
+	var started time.Time
 	// the names only have seconds
 	for path == "" || isRegularFile(path) {
 		if path != "" {
 			time.Sleep(100 * time.Millisecond)
 		}
-		file, err := kind.nameAt(name, time.Now())
+		started = time.Now()
+		file, err := kind.nameAt(name, started)
 		if err != nil {
 			return err
 		}
@@ -202,12 +210,24 @@ func (s *Manager) backupAutomatically(kind automaticBackup) error {
 	}
 	logger.Infof("Backed up the database to %s", path)
 
-	files, err := kind.find(dir, name, time.Now())
+	// Not the time now, or one with a time between could count as newer than this
+	// one, if the clock was wrong before.
+	files, err := kind.find(dir, name, started)
 	if err != nil {
 		return err
 	}
 	deleteOldBackups(files, s.Config.GetAutomaticBackupKeep())
 	return nil
+}
+
+// backupTaskError logs why a backup failed, and returns the error for the task.
+// Users who can't see the paths in the settings can see that one.
+func backupTaskError(err error) error {
+	if err == nil {
+		return nil
+	}
+	logger.Errorf("could not back up the database: %v", err)
+	return errBackupFailed
 }
 
 // BackupBeforePlugins makes a backup of the database if the setting for backups
@@ -218,7 +238,7 @@ func (s *Manager) BackupBeforePlugins() error {
 	}
 
 	logger.Info("Backing up the database before changing plugins")
-	return s.backupAutomatically(pluginBackup)
+	return backupTaskError(s.backupAutomatically(pluginBackup))
 }
 
 // scheduledBackupDue returns true if the last scheduled backup is older than the
@@ -269,9 +289,9 @@ func (s *Manager) runScheduledBackups(ctx context.Context) {
 				err = s.JobManager.AddAndWait(ctx, "Backing up database...", job.MakeJobExec(func(context.Context, *job.Progress) error {
 					// it may have been turned off while waiting for other tasks
 					if due, err := s.scheduledBackupDue(time.Now()); err != nil || !due {
-						return err
+						return backupTaskError(err)
 					}
-					return s.backupAutomatically(scheduledBackup)
+					return backupTaskError(s.backupAutomatically(scheduledBackup))
 				}))
 			}
 			if err != nil && ctx.Err() == nil {
