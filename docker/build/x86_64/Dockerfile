@@ -43,4 +43,5 @@ ENV STASH_CONFIG_FILE=/root/.stash/config.yml
 ENV PYTHONUSERBASE=/root/.stash/python
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 EXPOSE 9999
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD wget -qO- http://127.0.0.1:9999/healthz || wget --no-check-certificate -qO- https://127.0.0.1:9999/healthz || exit 1
 ENTRYPOINT ["stash"]
