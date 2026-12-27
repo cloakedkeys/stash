@@ -20,11 +20,13 @@ func (s *Manager) RunPluginTask(
 		pluginProgress := make(chan float64)
 		task, err := s.PluginCache.CreateTask(ctx, pluginID, taskName, args, pluginProgress)
 		if err != nil {
+			s.PluginCache.ReportError(pluginID, err.Error())
 			return fmt.Errorf("error creating plugin task: %w", err)
 		}
 
 		err = task.Start()
 		if err != nil {
+			s.PluginCache.ReportError(pluginID, err.Error())
 			return fmt.Errorf("error running plugin task: %w", err)
 		}
 
