@@ -57,6 +57,7 @@ const allMenuItems = [
   { id: "images", headingID: "images" },
   { id: "groups", headingID: "groups" },
   { id: "markers", headingID: "markers" },
+  { id: "history", headingID: "watch_history" },
   { id: "galleries", headingID: "galleries" },
   { id: "stories", headingID: "stories" },
   { id: "folders", headingID: "folders" },
