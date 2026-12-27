@@ -129,3 +129,11 @@ mutation SceneUserDataUpdate($input: UserRatingInput!) {
     ...SceneData
   }
 }
+
+mutation SceneDuplicatesReject($input: SceneDuplicatePairsInput!) {
+  sceneDuplicatesReject(input: $input)
+}
+
+mutation SceneDuplicatesRestore($input: SceneDuplicatePairsInput!) {
+  sceneDuplicatesRestore(input: $input)
+}

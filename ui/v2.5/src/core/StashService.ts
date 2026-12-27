@@ -2718,6 +2718,22 @@ export const usePerformersDestroy = (
     },
   });
 
+export const mutateSceneDuplicatesReject = (
+  input: GQL.SceneDuplicatePairsInput
+) =>
+  client.mutate<GQL.SceneDuplicatesRejectMutation>({
+    mutation: GQL.SceneDuplicatesRejectDocument,
+    variables: { input },
+  });
+
+export const mutateSceneDuplicatesRestore = (
+  input: GQL.SceneDuplicatePairsInput
+) =>
+  client.mutate<GQL.SceneDuplicatesRestoreMutation>({
+    mutation: GQL.SceneDuplicatesRestoreDocument,
+    variables: { input },
+  });
+
 export const mutatePerformerMerge = (
   destination: string,
   source: string[],
