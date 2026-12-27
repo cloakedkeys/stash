@@ -12,7 +12,16 @@ import (
 
 type PackagesJob struct {
 	PackageManager *pkg.Manager
-	OnComplete     func()
+	// BeforeStart is called before anything is changed. If it fails, nothing is.
+	BeforeStart func() error
+	OnComplete  func()
+}
+
+func (j *PackagesJob) beforeStart() error {
+	if j.BeforeStart == nil {
+		return nil
+	}
+	return j.BeforeStart()
 }
 
 func (j *PackagesJob) installPackage(ctx context.Context, installer *pkg.Installer, p models.PackageSpecInput, progress *job.Progress) error {
@@ -31,6 +40,12 @@ type InstallPackagesJob struct {
 }
 
 func (j *InstallPackagesJob) Execute(ctx context.Context, progress *job.Progress) error {
+	if len(j.Packages) > 0 {
+		if err := j.beforeStart(); err != nil {
+			return err
+		}
+	}
+
 	progress.SetTotal(len(j.Packages))
 	installer := j.PackageManager.NewInstaller()
 
@@ -77,6 +92,12 @@ func (j *UpdatePackagesJob) Execute(ctx context.Context, progress *job.Progress)
 					SourceURL: p.Remote.Repository.Path(),
 				})
 			}
+		}
+	}
+
+	if len(j.Packages) > 0 {
+		if err := j.beforeStart(); err != nil {
+			return err
 		}
 	}
 

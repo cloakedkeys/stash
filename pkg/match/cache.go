@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/stashapp/stash/pkg/models"
 )
@@ -121,8 +123,10 @@ type Cache struct {
 	// and consult the in-memory prefix index instead. Nil means
 	// "not preloaded, fall back to the old SQL-prefilter path".
 	allPerformers []*models.Performer
-	allStudios    []cachedStudio
-	allTags       []cachedTag
+	// whether allPerformers have their aliases, and are indexed by them as well
+	performerAliasesLoaded bool
+	allStudios             []cachedStudio
+	allTags                []cachedTag
 
 	// Prefix indexes built at preload time. Map key is the first two
 	// lowercased runes of name (or alias, for studios/tags). The
@@ -190,6 +194,78 @@ func (c *Cache) PreloadPerformers(ctx context.Context, reader models.PerformerAu
 		}
 	}
 	return nil
+}
+
+// PreloadPerformersWithAliases is like PreloadPerformers, but also loads and
+// indexes the aliases of the performers.
+func (c *Cache) PreloadPerformersWithAliases(ctx context.Context, reader models.PerformerAutoTagQueryer) error {
+	if c.performerAliasesLoaded {
+		return nil
+	}
+	if err := c.PreloadPerformers(ctx, reader); err != nil {
+		return err
+	}
+	ids := make([]int, len(c.allPerformers))
+	for i, p := range c.allPerformers {
+		ids[i] = p.ID
+	}
+	aliasesByID, err := loadAllAliases(ctx, reader, ids)
+	if err != nil {
+		return err
+	}
+
+	c.performerByPrefix = make(map[string][]*models.Performer, len(c.allPerformers))
+	c.performerAlwaysCheck = nil
+	for _, p := range c.allPerformers {
+		// not nil, as this would mean that they aren't loaded
+		p.Aliases = models.NewRelatedStrings(append([]string{}, aliasesByID[p.ID]...))
+
+		aliases := PerformerAliases(p)
+		alwaysCheck := false
+		seen := make(map[string]bool)
+		for _, name := range append([]string{p.Name}, aliases...) {
+			// Usernames often start with a character like @, which isn't part of
+			// the words in a path. So use the first word like it's there.
+			for _, prefix := range []string{firstTwoRunesLower(name), firstWordPrefix(name)} {
+				if prefix != "" && !seen[prefix] {
+					seen[prefix] = true
+					c.performerByPrefix[prefix] = append(c.performerByPrefix[prefix], p)
+				}
+			}
+			// like @x, or @J Fox, which is @JFox in some paths
+			if utf8.RuneCountInString(name) > 1 && !startsWithWord(name) {
+				alwaysCheck = true
+			}
+		}
+		if alwaysCheck {
+			c.performerAlwaysCheck = append(c.performerAlwaysCheck, p)
+		}
+	}
+	c.performerAliasesLoaded = true
+	return nil
+}
+
+// startsWithWord returns true if there are at least two letters or digits at the
+// start of the name, after characters like @. A path with the name then has a
+// word that starts with them.
+func startsWithWord(name string) bool {
+	// the same characters as in getPathWords
+	notInWord := func(r rune) bool { return !unicode.IsLetter(r) && (r < '0' || r > '9') }
+	name = strings.TrimLeftFunc(name, notInWord)
+	end := strings.IndexFunc(name, notInWord)
+	if end == -1 {
+		end = len(name)
+	}
+	return utf8.RuneCountInString(name[:end]) > 1
+}
+
+// firstWordPrefix returns the first entry of getPathWords for the name.
+func firstWordPrefix(name string) string {
+	words := getPathWords(name, false)
+	if len(words) == 0 {
+		return ""
+	}
+	return strings.ToLower(words[0])
 }
 
 // loadAllAliases loads aliases for the given ids. Uses the reader's bulk
