@@ -3,6 +3,7 @@ package manager
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -59,9 +60,10 @@ func TestAutomaticBackupFiles(t *testing.T) {
 
 	files, err = scheduledBackup.find(dir, "stash-go.sqlite.113.20260105_120000", now)
 	require.NoError(t, err)
-	deleteOldBackups(files, 5)
-	deleteOldBackups(files, 0)
-	deleteOldBackups(files, 2)
+	made := filepath.Join(dir, mine[0])
+	deleteOldBackups(slices.Clone(files), made, 5)
+	deleteOldBackups(slices.Clone(files), made, 0)
+	deleteOldBackups(slices.Clone(files), made, 2)
 	assert.NoFileExists(t, filepath.Join(dir, mine[2]))
 	for _, name := range append(mine[:2:2], others...) {
 		assert.FileExists(t, filepath.Join(dir, name))
@@ -83,10 +85,25 @@ func TestBackupsFromTheFuture(t *testing.T) {
 	require.Len(t, files, 2)
 	assert.Equal(t, now.Add(-time.Minute), files[0].time)
 
-	deleteOldBackups(files, 1)
+	deleteOldBackups(slices.Clone(files), filepath.Join(dir, last), 1)
 	assert.FileExists(t, filepath.Join(dir, future))
 	assert.FileExists(t, filepath.Join(dir, last))
 	assert.NoFileExists(t, filepath.Join(dir, older))
+}
+
+// At the end of daylight saving time, 1:10 comes after 1:50.
+func TestJustMadeBackupIsKept(t *testing.T) {
+	dir := t.TempDir()
+	const made, before = "before-plugins.stash-go.sqlite.112.20261101_011000", "before-plugins.stash-go.sqlite.112.20261101_015000"
+	for _, name := range []string{made, before} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0600))
+	}
+
+	files, err := pluginBackup.find(dir, "stash-go.sqlite.112.20261101_011000", time.Date(2026, 11, 2, 0, 0, 0, 0, time.Local))
+	require.NoError(t, err)
+	deleteOldBackups(files, filepath.Join(dir, made), 1)
+	assert.FileExists(t, filepath.Join(dir, made))
+	assert.NoFileExists(t, filepath.Join(dir, before))
 }
 
 func TestDeleteUnfinishedBackups(t *testing.T) {

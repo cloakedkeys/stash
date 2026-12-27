@@ -85,13 +85,16 @@ func (k automaticBackup) find(dir, example string, now time.Time) ([]backupFile,
 	return ret, nil
 }
 
-// deleteOldBackups deletes all but the newest backups.
-func deleteOldBackups(files []backupFile, keep int) {
-	if keep < 1 || len(files) <= keep {
+// deleteOldBackups deletes all but the newest backups. The one at made was just
+// made, so it's always kept: at the end of daylight saving time, its name can
+// look older than the one before it.
+func deleteOldBackups(files []backupFile, made string, keep int) {
+	files = slices.DeleteFunc(files, func(f backupFile) bool { return f.path == made })
+	if keep < 1 || len(files) < keep {
 		return
 	}
 
-	for _, f := range files[keep:] {
+	for _, f := range files[keep-1:] {
 		if err := os.Remove(f.path); err != nil {
 			logger.Warnf("could not delete old backup: %v", err)
 			continue
@@ -164,7 +167,7 @@ func (s *Manager) backupAutomatically(kind automaticBackup) error {
 	if err != nil {
 		return err
 	}
-	deleteOldBackups(files, s.Config.GetAutomaticBackupKeep())
+	deleteOldBackups(files, path, s.Config.GetAutomaticBackupKeep())
 	return nil
 }
 
@@ -182,8 +185,8 @@ func (s *Manager) BackupBeforePlugins() error {
 // scheduledBackupDue returns true if the last scheduled backup is older than the
 // interval in the settings. The files of the backups are the only record of it.
 func (s *Manager) scheduledBackupDue(now time.Time) (bool, error) {
-	interval := time.Duration(s.Config.GetScheduledBackupHours()) * time.Hour
-	if interval <= 0 || s.Config.IsNewSystem() || s.Database.Ready() != nil {
+	hours := s.Config.GetScheduledBackupHours()
+	if hours <= 0 || s.Config.IsNewSystem() || s.Database.Ready() != nil {
 		return false, nil
 	}
 
@@ -196,7 +199,7 @@ func (s *Manager) scheduledBackupDue(now time.Time) (bool, error) {
 		return false, err
 	}
 
-	return len(files) == 0 || now.Sub(files[0].time) >= interval, nil
+	return len(files) == 0 || now.Sub(files[0].time).Hours() >= float64(hours), nil
 }
 
 // runScheduledBackups makes the backups until ctx is done. A backup waits for
