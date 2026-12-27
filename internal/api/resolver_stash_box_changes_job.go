@@ -26,7 +26,7 @@ type stashBoxChangeJobs struct {
 	results map[string]*stashBoxChangeJobResults
 }
 
-var stashBoxSceneChangeJobs = stashBoxChangeJobs{results: map[string]*stashBoxChangeJobResults{}}
+var stashBoxSceneChangeJobs = &stashBoxChangeJobs{results: map[string]*stashBoxChangeJobResults{}}
 
 func (j *stashBoxChangeJobs) start(jobID string, userID, total int) {
 	j.mu.Lock()
@@ -91,6 +91,26 @@ func (r *mutationResolver) StashBoxSceneChangesJob(ctx context.Context, input St
 	stashBoxSceneChangeJobs.start(jobID, userID, len(check.matches))
 	ready <- jobID
 	return jobID, nil
+}
+
+// owns returns whether the user started the job.
+func (j *stashBoxChangeJobs) owns(jobID string, userID int) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	r := j.results[jobID]
+	return r != nil && r.userID == userID
+}
+
+// StopStashBoxSceneChangesJob lets the user who started the job stop it, which
+// stopJob only lets administrators do.
+func (r *mutationResolver) StopStashBoxSceneChangesJob(ctx context.Context, jobID string) (bool, error) {
+	userID, _ := models.UserIDFromContext(ctx)
+	id, err := strconv.Atoi(jobID)
+	if err != nil || !stashBoxSceneChangeJobs.owns(jobID, userID) {
+		return false, fmt.Errorf("no such job of yours: %s", jobID)
+	}
+	manager.GetInstance().JobManager.CancelJob(id)
+	return true, nil
 }
 
 func (r *queryResolver) StashBoxSceneChangesJobResult(ctx context.Context, jobID string) (*StashBoxSceneChangesJobResult, error) {

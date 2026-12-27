@@ -236,3 +236,7 @@ query StashBoxSceneChangesJobResult($job_id: ID!) {
 mutation StashBoxSceneChangesJob($input: StashBoxSceneChangeInput!) {
   stashBoxSceneChangesJob(input: $input)
 }
+
+mutation StopStashBoxSceneChangesJob($job_id: ID!) {
+  stopStashBoxSceneChangesJob(job_id: $job_id)
+}

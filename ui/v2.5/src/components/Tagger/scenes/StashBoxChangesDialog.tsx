@@ -6,7 +6,7 @@ import { faSync } from "@fortawesome/free-solid-svg-icons";
 import * as GQL from "src/core/generated-graphql";
 import {
   mutateStashBoxSceneChangesJob,
-  mutateStopJob,
+  mutateStopStashBoxSceneChangesJob,
   queryStashBoxSceneChangesJobResult,
 } from "src/core/StashService";
 import { ModalComponent } from "src/components/Shared/Modal";
@@ -43,7 +43,16 @@ export const StashBoxChangesDialog: React.FC<IProps> = ({
     if (!jobID) return;
     try {
       const { data } = await queryStashBoxSceneChangesJobResult(jobID);
-      setResult(data.stashBoxSceneChangesJobResult ?? undefined);
+      const found = data.stashBoxSceneChangesJobResult ?? undefined;
+      if (!found) {
+        Toast.toast({
+          content: intl.formatMessage({
+            id: "component_tagger.changes.results_gone",
+          }),
+          variant: "warning",
+        });
+      }
+      setResult(found);
     } catch (e) {
       Toast.error(e);
     } finally {
@@ -77,7 +86,7 @@ export const StashBoxChangesDialog: React.FC<IProps> = ({
         </p>
         <ul className="list-unstyled stash-box-change-list">
           {r.results.map((c) => (
-            <li key={c.scene_id}>
+            <li key={`${c.scene_id}-${c.stash_id}`}>
               <Link to={`/scenes/${c.scene_id}`} target="_blank">
                 {titles.get(c.scene_id) || `#${c.scene_id}`}
               </Link>
@@ -136,8 +145,11 @@ export const StashBoxChangesDialog: React.FC<IProps> = ({
         }),
         variant: running ? "danger" : "primary",
         onClick: () => {
-          if (jobID) mutateStopJob(jobID);
-          else start();
+          if (jobID) {
+            mutateStopStashBoxSceneChangesJob(jobID).catch((e) =>
+              Toast.error(e)
+            );
+          } else start();
         },
       };
 

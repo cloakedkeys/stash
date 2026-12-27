@@ -14,6 +14,10 @@ import (
 const maxStashBoxSceneChanges = 40
 
 func (r *queryResolver) StashBoxSceneChanges(ctx context.Context, input StashBoxSceneChangeInput) ([]*StashBoxSceneChangeResult, error) {
+	// before any is read
+	if len(sliceutil.AppendUniques(nil, input.SceneIds)) > maxStashBoxSceneChanges {
+		return nil, fmt.Errorf("only %d scenes can be checked at once: use stashBoxSceneChangesJob for more", maxStashBoxSceneChanges)
+	}
 	check, err := r.newStashBoxSceneCheck(ctx, input)
 	if err != nil {
 		return nil, err
@@ -58,8 +62,17 @@ func (r *Resolver) newStashBoxSceneCheck(ctx context.Context, input StashBoxScen
 	ret := &stashBoxSceneCheck{client: r.newStashBoxClient(*box)}
 	err = r.withReadTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Scene
-		// leaves out scenes that this user can't see
-		scenes, err := qb.FindMany(ctx, sliceutil.AppendUniques(nil, sceneIDs))
+		// leaves out scenes that were deleted meanwhile, as before
+		found, err := qb.FindByIDs(ctx, sliceutil.AppendUniques(nil, sceneIDs))
+		if err != nil {
+			return err
+		}
+		ids := make([]int, len(found))
+		for i, s := range found {
+			ids[i] = s.ID
+		}
+		// and those that this user can't see
+		scenes, err := qb.FindMany(ctx, ids)
 		if err != nil {
 			return err
 		}

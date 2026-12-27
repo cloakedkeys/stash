@@ -812,6 +812,8 @@ type Mutation {
   "Checks any number of scenes for changes on the stash-box, as a job. Returns the job ID."
   stashBoxSceneChangesJob(input: StashBoxSceneChangeInput!): ID!
     @hasRole(role: MODIFY)
+  "Stops a job of stashBoxSceneChangesJob that this user started."
+  stopStashBoxSceneChangesJob(job_id: ID!): Boolean! @hasRole(role: MODIFY)
 
   "Enables DLNA for an optional duration. Has no effect if DLNA is enabled by default"
   enableDLNA(input: EnableDLNAInput!): Boolean! @hasRole(role: ADMIN)

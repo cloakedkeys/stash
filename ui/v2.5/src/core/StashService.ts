@@ -3716,6 +3716,13 @@ export const useAddTempDLNAIP = () => GQL.useAddTempDlnaipMutation();
 
 export const useRemoveTempDLNAIP = () => GQL.useRemoveTempDlnaipMutation();
 
+// editors can stop their own check, which mutateStopJob only lets admins do
+export const mutateStopStashBoxSceneChangesJob = (jobID: string) =>
+  client.mutate<GQL.StopStashBoxSceneChangesJobMutation>({
+    mutation: GQL.StopStashBoxSceneChangesJobDocument,
+    variables: { job_id: jobID },
+  });
+
 export const mutateStopJob = (jobID: string) =>
   client.mutate<GQL.StopJobMutation>({
     mutation: GQL.StopJobDocument,
