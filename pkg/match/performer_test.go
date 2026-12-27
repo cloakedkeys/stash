@@ -59,3 +59,15 @@ func TestPerformersForPathDoesNotMatchAliases(t *testing.T) {
 		t.Fatalf("matched disabled alias: %v", got)
 	}
 }
+
+// Such a name can come from an import. It matches the empty space between two
+// characters like these.
+func TestBlankPerformerNameWithAliases(t *testing.T) {
+	p := &models.Performer{ID: 1, Name: "  ", Aliases: models.NewRelatedStrings([]string{"  ", "Mary"})}
+	if got := performersForPathWithAliases("dir/(clip).mp4", []*models.Performer{p}, nil); len(got) != 0 {
+		t.Errorf("got %v", got)
+	}
+	if got := performersForPathWithAliases("dir/(Mary).mp4", []*models.Performer{p}, nil); len(got) != 1 {
+		t.Errorf("got %v", got)
+	}
+}

@@ -47,7 +47,12 @@ func RequestIPMiddleware(next http.Handler) http.Handler {
 		}
 
 		ctx := context.WithValue(r.Context(), IPCtxKey, requestIP)
-		r = r.WithContext(context.WithValue(ctx, limitIPCtxKey, limitIP))
+		ctx = context.WithValue(ctx, limitIPCtxKey, limitIP)
+		if len(trustedNets)+len(trustedAddrs) > 0 {
+			// otherwise, any device in the local network could have sent it
+			ctx = context.WithValue(ctx, verifiedIPCtxKey, limitIP)
+		}
+		r = r.WithContext(ctx)
 
 		next.ServeHTTP(w, r)
 	}
