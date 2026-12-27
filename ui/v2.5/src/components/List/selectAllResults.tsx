@@ -149,7 +149,7 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
       if (e instanceof ResultsChangedError) {
         // the count of the list can be from the cache, so that a second try
         // would fail the same way
-        result.refetch();
+        result.refetch().catch(() => {});
         Toast.error(intl.formatMessage({ id: "list.results_changed_loading" }));
       } else {
         Toast.error(e);
@@ -186,6 +186,11 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
       Mousetrap.unbind("s r");
     };
   }, [canSelect, select]);
+
+  // all of them unticked by hand
+  useEffect(() => {
+    if (selected && selectedIds.size === 0) setSelected(undefined);
+  }, [selected, selectedIds]);
 
   const forget = useCallback(() => {
     generation.current++;
