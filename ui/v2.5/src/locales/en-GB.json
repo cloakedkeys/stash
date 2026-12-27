@@ -1303,7 +1303,8 @@
       "destination_help": "Target scene where source will be merged into",
       "empty_results": "Destination field values will be unchanged.",
       "source": "Source",
-      "source_help": "Scene to merge"
+      "source_help": "Scene to merge",
+      "studios_help": "Everything from the source studios moves to the destination, and the sources are deleted. Their names become aliases. Details, picture and parent studio are only taken if the destination has none."
     },
     "overwrite_filter_warning": "Saved filter \"{entityName}\" will be overwritten.",
     "performers_found": "{count} performers found",
@@ -2107,6 +2108,7 @@
     "merged_audios": "Merged audio",
     "merged_performers": "Merged performers",
     "merged_scenes": "Merged scenes",
+    "merged_studios": "Merged studios",
     "merged_tags": "Merged tags",
     "performer_picture_saved": "Picture saved for {performer}",
     "reassign_past_tense": "File reassigned",

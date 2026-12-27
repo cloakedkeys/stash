@@ -56,6 +56,8 @@ type Query {
     scene_filter: SceneFilterType
     "Match scenes by the same endpoint and Stash ID instead of phash. Ignores distance and duration_diff."
     stash_id: Boolean
+    "Also return scenes that were marked as not duplicates. By default, they're left out."
+    include_rejected: Boolean
   ): [[Scene!]!]!
 
   "Groups of images with generated perceptual hashes within the given distance (default 0), comparing all attached files including ZIP entries. MD5 and oshash are not compared."
@@ -355,6 +357,10 @@ type Mutation {
   sceneCreate(input: SceneCreateInput!): Scene @hasRole(role: MODIFY)
   sceneUpdate(input: SceneUpdateInput!): Scene @hasRole(role: MODIFY)
   sceneMerge(input: SceneMergeInput!): Scene @hasRole(role: MODIFY)
+  "Marks pairs of scenes as not duplicates. Returns how many are new."
+  sceneDuplicatesReject(input: SceneDuplicatePairsInput!): Int! @hasRole(role: MODIFY)
+  "Takes back sceneDuplicatesReject. Returns how many pairs were marked."
+  sceneDuplicatesRestore(input: SceneDuplicatePairsInput!): Int! @hasRole(role: MODIFY)
   bulkSceneUpdate(input: BulkSceneUpdateInput!): [Scene!] @hasRole(role: MODIFY)
   sceneDestroy(input: SceneDestroyInput!): Boolean! @hasRole(role: MODIFY)
   scenesDestroy(input: ScenesDestroyInput!): Boolean! @hasRole(role: MODIFY)
@@ -472,6 +478,8 @@ type Mutation {
   bulkImageUpdate(input: BulkImageUpdateInput!): [Image!] @hasRole(role: MODIFY)
   imageDestroy(input: ImageDestroyInput!): Boolean! @hasRole(role: MODIFY)
   imagesDestroy(input: ImagesDestroyInput!): Boolean! @hasRole(role: MODIFY)
+  "Merges images into another one, which gets their files, galleries and every user's rating and favorite"
+  imagesMerge(input: ImagesMergeInput!): Image @hasRole(role: MODIFY)
   imagesUpdate(input: [ImageUpdateInput!]!): [Image] @hasRole(role: MODIFY)
 
   "Increments the o-counter for an image. Returns the new value"
@@ -530,6 +538,8 @@ type Mutation {
   studioUpdate(input: StudioUpdateInput!): Studio @hasRole(role: MODIFY)
   studioDestroy(input: StudioDestroyInput!): Boolean! @hasRole(role: MODIFY)
   studiosDestroy(ids: [ID!]!): Boolean! @hasRole(role: MODIFY)
+  "Merges studios into another one, which gets everything that belongs to them"
+  studioMerge(input: StudioMergeInput!): Studio! @hasRole(role: MODIFY)
   bulkStudioUpdate(input: BulkStudioUpdateInput!): [Studio!]
     @hasRole(role: MODIFY)
 
