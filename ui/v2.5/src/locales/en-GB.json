@@ -667,6 +667,10 @@
           "description": "Skip shorter performer names inside longer matches, such as Jane inside Jane Doe.",
           "heading": "Only match the longest performer names"
         },
+        "set_date": {
+          "description": "Set the date of files with a date in their name, if they have none yet. Only dates starting with the full year are used, such as 2020-01-05, 2020.01.05 or 20200105.",
+          "heading": "Dates"
+        },
         "use_performer_aliases": {
           "description": "Also look for the aliases of performers. Names inside longer matches are always skipped then. If several performers have the same alias, all of them are added.",
           "heading": "Use performer aliases"
