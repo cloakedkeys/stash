@@ -243,6 +243,12 @@ input AutoTagMetadataInput {
   longest_match_only: Boolean
   "Also match the aliases of performers. This always turns on longest_match_only"
   use_performer_aliases: Boolean
+  """
+  Set the date of files with a date in their name, if they have none yet.
+  Only dates like 2020-01-05, 2020.01.05, 2020_01_05, 2020 01 05 and 20200105 are used.
+  Has no effect if performers, studios or tags has IDs.
+  """
+  set_date: Boolean
   "Paths to tag, null for all files"
   paths: [String!]
   """
@@ -264,6 +270,11 @@ type AutoTagMetadataOptions {
   longest_match_only: Boolean
   "Also match the aliases of performers. This always turns on longest_match_only"
   use_performer_aliases: Boolean
+  """
+  Set the date of files with a date in their name, if they have none yet.
+  Only dates like 2020-01-05, 2020.01.05, 2020_01_05, 2020 01 05 and 20200105 are used.
+  """
+  set_date: Boolean
   """
   IDs of performers to tag files with, or "*" for all
   """
@@ -447,6 +458,8 @@ type SystemStatus {
   os: String!
   workingDir: String!
   homeDir: String!
+  "Directory of the config file of a new installation, unless another one is chosen"
+  defaultConfigDir: String!
   ffmpegPath: String
   ffprobePath: String
   "Whether either FFmpeg binary is present in Stash's download directory."

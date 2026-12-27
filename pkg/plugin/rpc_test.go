@@ -37,6 +37,9 @@ func TestMain(m *testing.M) {
 type testRPCRunner struct{}
 
 func (*testRPCRunner) Run(input common.PluginInput, output *common.PluginOutput) error {
+	if input.Args.String("crash") != "" {
+		os.Exit(3)
+	}
 	if input.Args.String("wait") != "" {
 		time.Sleep(time.Minute)
 	}
@@ -112,5 +115,22 @@ func TestRPCPluginKilledAfterTimeout(t *testing.T) {
 	}
 	if took := time.Since(start); took > 3*time.Second {
 		t.Errorf("closing took %v", took)
+	}
+}
+
+// A plugin that crashes can't return an error itself.
+func TestRPCPluginCrash(t *testing.T) {
+	_, client := startTestRPCPlugin(t, "serve")
+	task := &rpcPluginTask{client: client, done: make(chan *rpc.Call, 1)}
+	input := common.PluginInput{Args: common.ArgsMap{"crash": "yes"}}
+
+	var result common.PluginOutput
+	task.waitGroup.Add(1)
+	rpcPluginClient{Client: client}.RunAsync(input, &result, task.done)
+	go task.waitToFinish(&result)
+	task.Wait()
+
+	if got := task.GetResult(); got == nil || got.Error == nil || *got.Error == "" {
+		t.Fatalf("got no error: %+v", got)
 	}
 }

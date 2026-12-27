@@ -2721,6 +2721,22 @@ export const usePerformersDestroy = (
     },
   });
 
+export const mutateSceneDuplicatesReject = (
+  input: GQL.SceneDuplicatePairsInput
+) =>
+  client.mutate<GQL.SceneDuplicatesRejectMutation>({
+    mutation: GQL.SceneDuplicatesRejectDocument,
+    variables: { input },
+  });
+
+export const mutateSceneDuplicatesRestore = (
+  input: GQL.SceneDuplicatePairsInput
+) =>
+  client.mutate<GQL.SceneDuplicatesRestoreMutation>({
+    mutation: GQL.SceneDuplicatesRestoreDocument,
+    variables: { input },
+  });
+
 export const mutatePerformerMerge = (
   destination: string,
   source: string[],
@@ -3002,10 +3018,10 @@ export const useBulkTagUpdate = (input: GQL.BulkTagUpdateInput) =>
 export const useTagDestroy = (input: GQL.TagDestroyInput) =>
   GQL.useTagDestroyMutation({
     variables: input,
-    update(cache, result) {
+    update(cache, result, { variables }) {
       if (!result.data?.tagDestroy) return;
 
-      const obj = { __typename: "Tag", id: input.id };
+      const obj = { __typename: "Tag", id: variables?.id ?? input.id };
       deleteObject(cache, obj, GQL.FindTagDocument);
 
       // update stats
@@ -3548,6 +3564,19 @@ export const refetchSystemStatus = () => {
 export const useJobsSubscribe = () => GQL.useJobsSubscribeSubscription();
 
 export const useLoggingSubscribe = () => GQL.useLoggingSubscribeSubscription();
+
+export const usePluginErrorSubscribe = (
+  skip: boolean,
+  onError: (
+    error: GQL.PluginErrorSubscribeSubscription["pluginErrorSubscribe"]
+  ) => void
+) =>
+  GQL.usePluginErrorSubscribeSubscription({
+    skip,
+    onData: ({ data }) => {
+      if (data.data) onError(data.data.pluginErrorSubscribe);
+    },
+  });
 
 // all scraper-related queries
 export const scraperMutationImpactedQueries = [

@@ -625,22 +625,24 @@ export const FilteredImageList = PatchComponent(
     }
 
     const onEdit = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditImagesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     const onDelete = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteImagesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     useListOperationShortcuts({ hasSelection, onEdit, onDelete });
 
@@ -727,6 +729,8 @@ export const FilteredImageList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="image-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
+        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

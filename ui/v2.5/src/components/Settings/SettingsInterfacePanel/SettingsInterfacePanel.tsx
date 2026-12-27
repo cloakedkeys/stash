@@ -1156,6 +1156,13 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
             value={ui.maxOptionsShown ?? defaultMaxOptionsShown}
             onChange={(v) => saveUI({ maxOptionsShown: v })}
           />
+          <BooleanSetting
+            id="favorite-tags-first"
+            headingID="config.ui.editing.favorite_tags_first.heading"
+            subHeadingID="config.ui.editing.favorite_tags_first.description"
+            checked={ui.favoriteTagsFirst ?? false}
+            onChange={(v) => saveUI({ favoriteTagsFirst: v })}
+          />
           <SelectSetting
             id="rating_system"
             headingID="config.ui.editing.rating_system.type.label"

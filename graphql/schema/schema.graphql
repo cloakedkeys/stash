@@ -836,6 +836,9 @@ type Subscription {
 
   loggingSubscribe: [LogEntry!]! @hasRole(role: ADMIN)
 
+  "Errors of plugin tasks and hooks. At most one in 10 seconds for each plugin"
+  pluginErrorSubscribe: PluginError! @hasRole(role: ADMIN)
+
   scanCompleteSubscribe: Boolean!
 }
 
