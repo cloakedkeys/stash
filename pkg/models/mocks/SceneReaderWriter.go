@@ -1386,6 +1386,8 @@ func (_m *SceneReaderWriter) MergeStashBoxRejections(ctx context.Context, destin
 	}
 
 	return r0
+}
+
 // MarkStashIDSeen provides a mock function with given fields: ctx, sceneID, endpoint, stashID, seenAt
 func (_m *SceneReaderWriter) MarkStashIDSeen(ctx context.Context, sceneID int, endpoint string, stashID string, seenAt time.Time) (bool, error) {
 	ret := _m.Called(ctx, sceneID, endpoint, stashID, seenAt)
