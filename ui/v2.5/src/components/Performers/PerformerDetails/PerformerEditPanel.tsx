@@ -37,6 +37,7 @@ import {
   stringToCircumcised,
 } from "src/utils/circumcised";
 import { useConfigurationContext } from "src/hooks/Config";
+import { useDefaultGender } from "src/hooks/useDefaultGender";
 import { useIsAdmin } from "src/hooks/CurrentUser";
 import { PerformerScrapeDialog } from "./PerformerScrapeDialog";
 import PerformerScrapeModal from "./PerformerScrapeModal";
@@ -109,6 +110,7 @@ export const PerformerEditPanel: React.FC<IPerformerDetails> = ({
   const [scrapedPerformer, setScrapedPerformer] =
     useState<GQL.ScrapedPerformer>();
   const { configuration: stashConfig } = useConfigurationContext();
+  const defaultGender = useDefaultGender();
 
   const intl = useIntl();
   const isAdmin = useIsAdmin();
@@ -149,7 +151,7 @@ export const PerformerEditPanel: React.FC<IPerformerDetails> = ({
     name: performer.name ?? "",
     disambiguation: performer.disambiguation ?? "",
     alias_list: performer.alias_list ?? [],
-    gender: performer.gender ?? null,
+    gender: performer.gender ?? (isNew ? defaultGender : null) ?? null,
     birthdate: performer.birthdate ?? "",
     death_date: performer.death_date ?? "",
     country: performer.country ?? "",

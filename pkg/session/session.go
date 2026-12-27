@@ -42,7 +42,11 @@ const (
 )
 
 const (
-	cookieName      = "session"
+	cookieName = "session"
+	// httpCookieName is the name for plain HTTP. A browser doesn't let an HTTP
+	// page replace the cookie of an HTTPS page on the same host name, so with
+	// the same name, logging in over HTTP would have no effect.
+	httpCookieName  = "stash_session_http"
 	usernameFormKey = "username"
 	passwordFormKey = "password"
 )
@@ -109,7 +113,7 @@ func (s *Store) getAuthenticator() Authenticator {
 
 func (s *Store) Login(w http.ResponseWriter, r *http.Request) error {
 	// ignore error - we want a new session regardless
-	newSession, _ := s.sessionStore.Get(r, cookieName)
+	newSession, _ := s.sessionStore.Get(r, cookieNameFor(r))
 
 	username := r.FormValue(usernameFormKey)
 	password := r.FormValue(passwordFormKey)
@@ -129,6 +133,8 @@ func (s *Store) Login(w http.ResponseWriter, r *http.Request) error {
 	newSession.Values[loginTimeNanosKey] = loginTime.UnixNano()
 	applySecureCookieFlag(newSession, r)
 
+	s.expireLegacyCookie(w, r)
+
 	err := newSession.Save(r, w)
 	if err != nil {
 		return err
@@ -140,7 +146,7 @@ func (s *Store) Login(w http.ResponseWriter, r *http.Request) error {
 // LoginForSetup handles login for the initial setup of a new system. It checks the provided credentials against the expected credentials for a new system setup, which are stored in the config. This is separate from the regular Login function to handle the case where there is no session store or user service available yet.
 func (s *Store) LoginForSetup(w http.ResponseWriter, r *http.Request, expectedUser, expectedPassword string) error {
 	// ignore error - we want a new session regardless
-	newSession, _ := s.sessionStore.Get(r, cookieName)
+	newSession, _ := s.sessionStore.Get(r, cookieNameFor(r))
 
 	username := r.FormValue(usernameFormKey)
 	password := r.FormValue(passwordFormKey)
@@ -158,6 +164,8 @@ func (s *Store) LoginForSetup(w http.ResponseWriter, r *http.Request, expectedUs
 	newSession.Values[loginTimeNanosKey] = loginTime.UnixNano()
 	applySecureCookieFlag(newSession, r)
 
+	s.expireLegacyCookie(w, r)
+
 	err := newSession.Save(r, w)
 	if err != nil {
 		return err
@@ -166,24 +174,65 @@ func (s *Store) LoginForSetup(w http.ResponseWriter, r *http.Request, expectedUs
 	return nil
 }
 
+// expireLegacyCookie removes the login that an older version stored for plain
+// HTTP. It could be of another user, and would be used again without this one.
+func (s *Store) expireLegacyCookie(w http.ResponseWriter, r *http.Request) {
+	if cookieNameFor(r) != cookieName {
+		s.expire(w, r, cookieName)
+	}
+}
+
+// getCookieSession returns the session of the request. A plain HTTP request
+// also accepts the cookie that HTTPS uses, since plugins send that one, and
+// older versions used it for HTTP too.
+func (s *Store) getCookieSession(r *http.Request) (*sessions.Session, error) {
+	name := cookieNameFor(r)
+	ret, err := s.sessionStore.Get(r, name)
+	if name == cookieName || (err == nil && !ret.IsNew) {
+		return ret, err
+	}
+	if other, otherErr := s.sessionStore.Get(r, cookieName); otherErr == nil && !other.IsNew {
+		return other, nil
+	}
+	return ret, err
+}
+
+// expire removes the cookie if it's a session of ours. Other services on the
+// same host name can use a cookie of the same name, which isn't ours to remove.
+// It returns the session, or nil.
+func (s *Store) expire(w http.ResponseWriter, r *http.Request, name string) *sessions.Session {
+	session, err := s.sessionStore.Get(r, name)
+	if err != nil || session.IsNew {
+		return nil
+	}
+
+	options := *s.sessionStore.Options
+	options.MaxAge = -1
+	options.Secure = isSecureRequest(r)
+	http.SetCookie(w, sessions.NewCookie(name, "", &options))
+	return session
+}
+
 func (s *Store) Logout(w http.ResponseWriter, r *http.Request) error {
-	session, err := s.sessionStore.Get(r, cookieName)
-	if err != nil {
-		return err
+	// Both, since the other one would still be a valid login. One that can't be
+	// read, such as an expired one, doesn't keep the other from being removed.
+	for _, name := range []string{cookieName, httpCookieName} {
+		if session := s.expire(w, r, name); session != nil {
+			userID, _ := session.Values[userIDKey].(string)
+			logger.Infof("User %s logged out", userID)
+		}
 	}
 
-	userID, _ := session.Values[userIDKey].(string)
-
-	delete(session.Values, userIDKey)
-	session.Options.MaxAge = -1
-	applySecureCookieFlag(session, r)
-
-	err = session.Save(r, w)
-	if err != nil {
-		return err
+	// This request can have moved a login from an older version to the other
+	// cookie. Then it's in the response, although the browser didn't send it.
+	for _, c := range w.Header().Values("Set-Cookie") {
+		if strings.HasPrefix(c, httpCookieName+"=") {
+			options := *s.sessionStore.Options
+			options.MaxAge = -1
+			http.SetCookie(w, sessions.NewCookie(httpCookieName, "", &options))
+			break
+		}
 	}
-
-	logger.Infof("User %s logged out", userID)
 
 	return nil
 }
@@ -198,7 +247,7 @@ type Session struct {
 }
 
 func (s *Store) GetSession(w http.ResponseWriter, r *http.Request) (*Session, error) {
-	session, err := s.sessionStore.Get(r, cookieName)
+	session, err := s.getCookieSession(r)
 	// ignore errors and treat as an empty user id, so that we handle expired
 	// cookie
 	if err != nil {
@@ -211,6 +260,21 @@ func (s *Store) GetSession(w http.ResponseWriter, r *http.Request) (*Session, er
 		err = session.Save(r, w)
 		if err != nil {
 			return nil, err
+		}
+
+		// A login from an older version. HTTPS would take over its cookie, so
+		// that it's gone for HTTP. Not the cookie of a plugin, which the plugin
+		// replaces with that of another user, and not if there's already a cookie
+		// of that name, which isn't ours then.
+		_, noCookie := r.Cookie(httpCookieName)
+		_, fromPlugin := session.Values[visitedPluginHooksKey]
+		if name := cookieNameFor(r); session.Name() != name && !fromPlugin && noCookie != nil {
+			moved := sessions.NewSession(s.sessionStore, name)
+			moved.Values = session.Values
+			moved.Options = session.Options
+			if err := moved.Save(r, w); err != nil {
+				return nil, err
+			}
 		}
 
 		ret := &Session{}
@@ -297,14 +361,23 @@ func GetRequestApiKey(r *http.Request) string {
 	return apiKey
 }
 
+// cookieNameFor returns the name of the session cookie for the request.
+func cookieNameFor(r *http.Request) string {
+	if isSecureRequest(r) {
+		return cookieName
+	}
+	return httpCookieName
+}
+
 func isSecureRequest(r *http.Request) bool {
-	if r == nil {
-		return false
-	}
-	if r.TLS != nil {
-		return true
-	}
-	return strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
+	return r != nil && (r.TLS != nil || ForwardedHTTPS(r))
+}
+
+// ForwardedHTTPS returns whether a proxy says that the browser used HTTPS. With
+// several proxies, the first value is of the one that's next to the browser.
+func ForwardedHTTPS(r *http.Request) bool {
+	proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
+	return strings.EqualFold(strings.TrimSpace(proto), "https")
 }
 
 func applySecureCookieFlag(sess *sessions.Session, r *http.Request) {
