@@ -96,6 +96,7 @@ const Scene: React.FC<{
           endpoint={currentSource.sourceInput.stash_box_endpoint}
           result={change}
           onReview={(stashID) => doSceneQuery(scene.id, stashID)}
+          disabled={loading}
         />
       )}
       {searchResult?.results?.length ? (
@@ -324,13 +325,14 @@ export const Tagger: React.FC<ITaggerProps> = ({
           <Config show={showConfig} />
         </div>
         <div>
-          {filteredScenes.filter(changes.isShown).map((s, i) => (
+          {filteredScenes.filter(changes.isShown).map((s) => (
             <Scene
               key={s.id}
               scene={s}
               searchResult={searchResults[s.id]}
               change={changes.results?.[s.id]}
-              index={i}
+              // where it is in the queue of the page, whatever is hidden
+              index={scenes.indexOf(s)}
               showLightboxImage={showLightboxImage}
               queue={queue}
               selected={selectedIds.has(s.id)}

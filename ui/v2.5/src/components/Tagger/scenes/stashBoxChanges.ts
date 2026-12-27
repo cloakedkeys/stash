@@ -33,15 +33,15 @@ export function isUntrackedMatch(matchedAt: string) {
   return new Date(matchedAt).getUTCFullYear() <= 1970;
 }
 
-/** The stash IDs with the match of this stash-box marked as seen now. */
-export function refreshedStashIDs(
-  stashIDs: StashIDs,
-  endpoint: string,
-  now: string
+/** Whether the scene was saved after Review was used for it. */
+export function savedSince(
+  reviewing: number | undefined,
+  sceneID: string,
+  lastSaved: { id: string; at: number } | undefined
 ) {
-  return stashIDs.map(({ endpoint: e, stash_id, updated_at }) => ({
-    endpoint: e,
-    stash_id,
-    updated_at: e === endpoint ? now : updated_at,
-  }));
+  return (
+    reviewing !== undefined &&
+    lastSaved?.id === sceneID &&
+    lastSaved.at >= reviewing
+  );
 }

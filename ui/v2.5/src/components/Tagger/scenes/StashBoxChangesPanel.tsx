@@ -1,20 +1,18 @@
-import React, { useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { Button, Form } from "react-bootstrap";
 import { FormattedDate, FormattedMessage } from "react-intl";
 import * as GQL from "src/core/generated-graphql";
 import {
   queryStashBoxSceneChanges,
-  useSceneUpdate,
+  useSceneStashIDSeen,
 } from "src/core/StashService";
 import { ExternalLink } from "src/components/Shared/ExternalLink";
 import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
 import { useToast } from "src/hooks/Toast";
 import { errorToString } from "src/utils";
-import {
-  currentChange,
-  isUntrackedMatch,
-  refreshedStashIDs,
-} from "./stashBoxChanges";
+import { getStashboxBase } from "src/utils/stashbox";
+import { TaggerStateContext } from "../context";
+import { currentChange, isUntrackedMatch, savedSince } from "./stashBoxChanges";
 
 export type ChangeFilter = "" | "CHANGED" | "DELETED";
 
@@ -136,28 +134,47 @@ export const StashBoxChange: React.FC<{
   endpoint: string;
   result: GQL.StashBoxSceneChangeResult;
   onReview: (stashID: string) => void;
-}> = ({ scene, endpoint, result, onReview }) => {
+  disabled?: boolean;
+}> = ({ scene, endpoint, result, onReview, disabled }) => {
   const Toast = useToast();
-  const [updateScene, { loading }] = useSceneUpdate();
+  const { lastSaved } = useContext(TaggerStateContext);
+  const [markSeen, { loading }] = useSceneStashIDSeen();
+  // when Review was used, until the result is saved
+  const [reviewing, setReviewing] = useState<number>();
   const change = currentChange(result, endpoint, scene.stash_ids);
 
-  async function dismiss() {
+  // Only this match, and only up to the change that was found: a later one
+  // still shows at the next check.
+  async function seen() {
+    if (!result.remote_updated_at) return;
     try {
-      await updateScene({
+      await markSeen({
         variables: {
           input: {
-            id: scene.id,
-            stash_ids: refreshedStashIDs(
-              scene.stash_ids,
-              endpoint,
-              new Date().toISOString()
-            ),
+            scene_id: scene.id,
+            endpoint,
+            stash_id: result.stash_id,
+            updated_at: result.remote_updated_at,
           },
         },
       });
     } catch (e) {
       Toast.error(e);
     }
+  }
+
+  // saving a reviewed result is done with the change, whichever fields it took
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when a scene was saved
+  useEffect(() => {
+    if (savedSince(reviewing, scene.id, lastSaved)) {
+      setReviewing(undefined);
+      seen();
+    }
+  }, [lastSaved]);
+
+  function review() {
+    setReviewing(Date.now());
+    onReview(result.stash_id);
   }
 
   if (!change) return null;
@@ -187,13 +204,13 @@ export const StashBoxChange: React.FC<{
             }
             values={{ date: <FormattedDate value={result.matched_at} /> }}
           />{" "}
-          <Button size="sm" onClick={() => onReview(result.stash_id)}>
+          <Button size="sm" onClick={review} disabled={disabled}>
             <FormattedMessage id="component_tagger.changes.review" />
           </Button>{" "}
           <Button
             size="sm"
             variant="secondary"
-            onClick={dismiss}
+            onClick={seen}
             disabled={loading}
           >
             <FormattedMessage id="component_tagger.changes.dismiss" />
@@ -202,7 +219,7 @@ export const StashBoxChange: React.FC<{
       )}
       {change === GQL.StashBoxSceneChange.Deleted && (
         <ExternalLink
-          href={`${endpoint.replace(/graphql\/?$/, "")}scenes/${result.stash_id}`}
+          href={`${getStashboxBase(endpoint) ?? ""}scenes/${result.stash_id}`}
         >
           <FormattedMessage id="component_tagger.changes.open" />
         </ExternalLink>

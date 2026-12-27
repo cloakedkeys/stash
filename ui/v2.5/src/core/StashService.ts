@@ -747,6 +747,9 @@ export const useSceneUpdate = () =>
     },
   });
 
+// the scene in the cache gets the new time of its match
+export const useSceneStashIDSeen = () => GQL.useSceneStashIdSeenMutation();
+
 export const useSceneUserDataUpdate = () =>
   GQL.useSceneUserDataUpdateMutation({
     update(cache, result) {

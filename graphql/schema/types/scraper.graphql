@@ -398,6 +398,14 @@ type StashBoxSceneChangeResult {
   error: String
 }
 
+input SceneStashIDSeenInput {
+  scene_id: ID!
+  endpoint: String!
+  stash_id: String!
+  "when the entry on the stash-box was changed last, as the check found"
+  updated_at: Time!
+}
+
 input StashBoxSceneChangeInput {
   scene_ids: [ID!]!
   stash_box_endpoint: String!

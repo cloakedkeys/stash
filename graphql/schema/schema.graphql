@@ -359,6 +359,8 @@ type Mutation {
 
   sceneCreate(input: SceneCreateInput!): Scene @hasRole(role: MODIFY)
   sceneUpdate(input: SceneUpdateInput!): Scene @hasRole(role: MODIFY)
+  "Marks a scene's match on a stash-box as seen, up to the time of the entry there"
+  sceneStashIDSeen(input: SceneStashIDSeenInput!): Scene @hasRole(role: MODIFY)
   sceneMerge(input: SceneMergeInput!): Scene @hasRole(role: MODIFY)
   "Marks pairs of scenes as not duplicates. Returns how many are new."
   sceneDuplicatesReject(input: SceneDuplicatePairsInput!): Int! @hasRole(role: MODIFY)

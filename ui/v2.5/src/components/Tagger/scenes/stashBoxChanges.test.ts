@@ -1,10 +1,6 @@
 import { expect, it } from "vitest";
 import * as GQL from "src/core/generated-graphql";
-import {
-  currentChange,
-  isUntrackedMatch,
-  refreshedStashIDs,
-} from "./stashBoxChanges";
+import { currentChange, isUntrackedMatch, savedSince } from "./stashBoxChanges";
 
 const { Changed, Deleted, Unchanged } = GQL.StashBoxSceneChange;
 const box = "https://box";
@@ -24,13 +20,21 @@ const result = (change: GQL.StashBoxSceneChange) => ({
   matched_at: "2025-01-01T00:00:00Z",
 });
 
-it("shows a change until the scene is saved or the change dismissed", () => {
-  const before = ids("2025-01-01T00:00:00Z");
-  expect(currentChange(result(Changed), box, before)).toBe(Changed);
-  const after = refreshedStashIDs(before, box, "2025-07-01T00:00:00Z");
-  expect(currentChange(result(Changed), box, after)).toBe(Unchanged);
-  // the match of the other stash-box stays as it is
-  expect(after[0]).toEqual(before[0]);
+it("shows a change until the match is seen up to it", () => {
+  expect(currentChange(result(Changed), box, ids("2025-01-01T00:00:00Z"))).toBe(
+    Changed
+  );
+  // what Dismiss stores: the time of the change on the stash-box
+  expect(currentChange(result(Changed), box, ids("2025-06-01T00:00:00Z"))).toBe(
+    Unchanged
+  );
+});
+
+it("knows when a reviewed scene was saved", () => {
+  expect(savedSince(100, "1", { id: "1", at: 200 })).toBe(true);
+  expect(savedSince(undefined, "1", { id: "1", at: 200 })).toBe(false);
+  expect(savedSince(100, "1", { id: "2", at: 200 })).toBe(false);
+  expect(savedSince(300, "1", { id: "1", at: 200 })).toBe(false);
 });
 
 it("keeps showing a deleted one, and nothing for another match", () => {
