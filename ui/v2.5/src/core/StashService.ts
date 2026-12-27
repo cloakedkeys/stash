@@ -1842,6 +1842,32 @@ export const useImagesDestroy = (input: GQL.ImagesDestroyInput) =>
     },
   });
 
+export const mutateImagesMerge = (input: GQL.ImagesMergeInput) =>
+  client.mutate<GQL.ImagesMergeMutation>({
+    mutation: GQL.ImagesMergeDocument,
+    variables: { input },
+    update(cache, result) {
+      if (!result.data?.imagesMerge) return;
+
+      const source = Array.isArray(input.source)
+        ? input.source
+        : [input.source];
+      for (const id of source) {
+        const obj = { __typename: "Image", id };
+        deleteObject(cache, obj, GQL.FindImageDocument);
+      }
+      cache.evict({
+        id: cache.identify({ __typename: "Image", id: input.destination }),
+      });
+
+      evictTypeFields(cache, imageMutationImpactedTypeFields);
+      evictQueries(cache, [
+        ...imageMutationImpactedQueries,
+        GQL.StatsDocument, // images size, images count
+      ]);
+    },
+  });
+
 function updateImageIncrementO(id: string) {
   return (
     cache: ApolloCache<Record<string, StoreObject>>,
