@@ -75,3 +75,26 @@ func TestLastBackup(t *testing.T) {
 	assert.Equal(t, now.AddDate(0, 0, -1), lastBackup([]backupFile{at(-1), at(-2)}, now))
 	assert.Equal(t, now.AddDate(0, 0, -2), lastBackup([]backupFile{at(300), at(-2)}, now), "the clock was wrong")
 }
+
+func TestDeleteUnfinishedBackups(t *testing.T) {
+	dir := t.TempDir()
+	keep := []string{
+		"before-plugins.stash-go.sqlite.112.20260101_120000.tmp",
+		"mine.tmp",
+		"scheduled.other.sqlite.112.20260101_120000.tmp",
+		"scheduled.stash-go.sqlite.112.20260101_120000",
+		"stash-go.sqlite.112.20260101_120000.tmp",
+	}
+	for _, name := range append([]string{"scheduled.stash-go.sqlite.111.20260102_120000.tmp"}, keep...) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0600))
+	}
+
+	scheduledBackup.deleteUnfinished(dir, "stash-go.sqlite.113.20260105_120000")
+	var got []string
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	assert.Equal(t, keep, got)
+}

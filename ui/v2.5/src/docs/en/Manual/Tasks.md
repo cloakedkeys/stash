@@ -149,7 +149,7 @@ Stash can back up the database by itself. The settings are under `Settings > Sys
 - **Backup before changing plugins** makes one each time plugins are installed or updated.
 - **Number of automatic backups to keep**. Older ones are deleted.
 
-These backups go to the backup directory, without the blobs. Their names start with `scheduled.` or `before-plugins.`, and Stash only ever deletes files with these names. To keep one, rename it.
+These backups go to the backup directory, without the blobs. Their names start with `scheduled.` or `before-plugins.`, and Stash only ever deletes files with these names. To keep one, rename it. If you have several Stash servers, give each its own backup directory, since the databases usually have the same name.
 
 ## Restoring from backup
 

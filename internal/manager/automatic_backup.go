@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/stashapp/stash/pkg/fsutil"
@@ -34,6 +36,14 @@ const (
 // backupNameRegexp matches the end of the names that the databases use: the
 // version of the database, the time, and the ending for PostgreSQL.
 var backupNameRegexp = regexp.MustCompile(`^(.+)\.\d+\.(\d{8}_\d{6})(\.dump)?$`)
+
+// Several requests can change plugins at the same time.
+var automaticBackupMutex sync.Mutex
+
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
 
 type backupFile struct {
 	path string
@@ -98,6 +108,28 @@ func deleteOldBackups(files []backupFile, keep int) {
 	}
 }
 
+// deleteUnfinished deletes parts of backups, which are left if Stash was stopped
+// in the middle of one. No other backup of this kind may be running.
+func (k automaticBackup) deleteUnfinished(dir, example string) {
+	const unfinished = ".tmp"
+	want := backupNameRegexp.FindStringSubmatch(example)
+	entries, err := os.ReadDir(dir)
+	if err != nil || want == nil {
+		return
+	}
+
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), unfinished)
+		m := backupNameRegexp.FindStringSubmatch(name)
+		if !ok || m == nil || !e.Type().IsRegular() || m[1] != string(k)+"."+want[1] {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			logger.Warnf("could not delete unfinished backup: %v", err)
+		}
+	}
+}
+
 func (s *Manager) automaticBackupDirectory() (string, error) {
 	dir := s.Config.GetBackupDirectoryPathOrDefault()
 	if dir == "" {
@@ -112,6 +144,9 @@ func (s *Manager) automaticBackupDirectory() (string, error) {
 // backupAutomatically makes a backup of the database, without the blobs, then
 // deletes older ones of the same kind.
 func (s *Manager) backupAutomatically(kind automaticBackup) error {
+	automaticBackupMutex.Lock()
+	defer automaticBackupMutex.Unlock()
+
 	dir, err := s.automaticBackupDirectory()
 	if err != nil {
 		return err
@@ -119,6 +154,12 @@ func (s *Manager) backupAutomatically(kind automaticBackup) error {
 
 	name := s.Database.DatabaseBackupPath("")
 	path := filepath.Join(dir, string(kind)+"."+name)
+	kind.deleteUnfinished(dir, name)
+	// SQLite makes it beside the database first
+	if db := s.Database.DatabasePath(); isRegularFile(db) {
+		kind.deleteUnfinished(filepath.Dir(db), name)
+	}
+
 	if err := s.Database.Backup(path); err != nil {
 		return err
 	}
