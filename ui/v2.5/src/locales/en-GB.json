@@ -2180,6 +2180,7 @@
     "started_generating": "Started generating",
     "started_importing": "Started importing",
     "tags_created": "Created {count, plural, one {# tag} other {# tags}}",
+    "tag_is_being_edited": "{name} is the tag you're editing, so it can't be added here.",
     "tags_not_found": "These tags don't exist: {names}",
     "undone": "Undone",
     "updated_entity": "Updated {entity}",

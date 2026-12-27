@@ -99,6 +99,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     onSelect: props.onSelect,
     excludeIds: exclude,
     creatable,
+    reservedName: props.reservedName,
   });
 
   function filterExcluded(tag: Tag) {
@@ -140,7 +141,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
 
       if (matches.length > 0) {
         // Matches found, return them immediately.
-        return matches.map(toOption);
+        return grouped ? toGroups(matches, true) : matches.map(toOption);
       }
 
       // If no stash_id matches found, continue with standard name/alias search.

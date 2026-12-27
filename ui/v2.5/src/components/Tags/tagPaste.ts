@@ -13,3 +13,14 @@ export function splitPastedTags(text: string): string[] | undefined {
 
   return names.size > 1 ? [...names.values()] : undefined;
 }
+
+/**
+ * Splits the names that weren't found into those that can be created and the
+ * one that can't: the name of the tag being edited, which would then be taken.
+ */
+export function namesToCreate(missing: string[], reserved?: string) {
+  const own = reserved?.trim().toLowerCase();
+  const create = missing.filter((n) => n.toLowerCase() !== own);
+  const skipped = missing.filter((n) => n.toLowerCase() === own);
+  return { create, skipped };
+}

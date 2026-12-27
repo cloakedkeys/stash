@@ -4,7 +4,7 @@ import { faTags } from "@fortawesome/free-solid-svg-icons";
 import { queryFindTagsByName, useTagCreate } from "src/core/StashService";
 import { ModalComponent } from "src/components/Shared/Modal";
 import { useToast } from "src/hooks/Toast";
-import { splitPastedTags } from "./tagPaste";
+import { namesToCreate, splitPastedTags } from "./tagPaste";
 import type { Tag } from "./TagSelect";
 
 interface IOptions {
@@ -12,6 +12,8 @@ interface IOptions {
   onSelect?: (tags: Tag[]) => void;
   excludeIds: string[];
   creatable: boolean;
+  // the name of the tag being edited, which can't be created here
+  reservedName?: string;
 }
 
 async function findTag(name: string) {
@@ -62,14 +64,28 @@ export function useTagPaste(options: IOptions) {
       const missing = names.filter((_, i) => !found[i]);
       if (!missing.length) return;
 
-      if (latest.current.creatable) {
-        setNewNames(missing);
+      const { creatable, reservedName } = latest.current;
+      const { create, skipped } = namesToCreate(missing, reservedName);
+      if (skipped.length) {
+        Toast.toast({
+          variant: "warning",
+          content: intl.formatMessage(
+            { id: "toast.tag_is_being_edited" },
+            { name: skipped[0] }
+          ),
+          delay: 5000,
+        });
+      }
+      if (!create.length) return;
+
+      if (creatable) {
+        setNewNames(create);
       } else {
         Toast.toast({
           variant: "warning",
           content: intl.formatMessage(
             { id: "toast.tags_not_found" },
-            { names: missing.join(", ") }
+            { names: create.join(", ") }
           ),
           delay: 5000,
         });
