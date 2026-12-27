@@ -197,7 +197,7 @@ func (s *Manager) RefreshPluginSourceManager() {
 
 func setSetupDefaults(input *SetupInput) {
 	if input.ConfigLocation == "" {
-		input.ConfigLocation = filepath.Join(fsutil.GetHomeDirectory(), ".stash", "config.yml")
+		input.ConfigLocation = filepath.Join(paths.GetNewStashDirectory(), "config.yml")
 	}
 
 	configDir := filepath.Dir(input.ConfigLocation)
@@ -445,6 +445,7 @@ func (s *Manager) GetSystemStatus() *SystemStatus {
 		Os:               runtime.GOOS,
 		WorkingDir:       workingDir,
 		HomeDir:          homeDir,
+		DefaultConfigDir: paths.GetNewStashDirectory(),
 		DatabaseSchema:   &dbSchema,
 		DatabasePath:     &dbPath,
 		AppSchema:        appSchema,
