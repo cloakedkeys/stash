@@ -10,6 +10,7 @@ const page = vi.hoisted(() => ({ state: [] as unknown[], next: 0 }));
 
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
+  useEffect: () => {},
   useMemo: (calculate: () => unknown) => calculate(),
   useState: (initial: unknown) => {
     const index = page.next++;

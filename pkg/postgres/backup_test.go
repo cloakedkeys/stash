@@ -43,6 +43,13 @@ func TestBackupToolNotFound(t *testing.T) {
 	assert.NoFileExists(t, backupPath, "no backup file claims to exist")
 	assert.NoFileExists(t, backupPath+".tmp")
 
+	// somebody else's file, which could also be a link
+	require.NoError(t, os.WriteFile(backupPath+".tmp", []byte("other"), 0o600))
+	require.ErrorIs(t, db.Backup(backupPath), os.ErrExist)
+	other, err := os.ReadFile(backupPath + ".tmp")
+	require.NoError(t, err)
+	assert.Equal(t, "other", string(other))
+
 	require.NoError(t, os.WriteFile(backupPath, []byte("backup"), 0o600))
 	require.ErrorIs(t, db.RestoreFromBackup(backupPath), database.ErrBackupToolNotFound)
 }

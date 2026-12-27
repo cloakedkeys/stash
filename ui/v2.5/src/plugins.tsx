@@ -1,12 +1,14 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { PatchFunction } from "./patch";
+import { onPluginError } from "./pluginErrors";
+import { useCanAdminister } from "./hooks/CurrentUser";
 import { usePlugins } from "./core/StashService";
 import { useMemoOnce } from "./hooks/state";
 import { uniq } from "lodash-es";
 import useScript, { useCSS } from "./hooks/useScript";
 import { PluginsQuery } from "./core/generated-graphql";
 import { LoadingIndicator } from "./components/Shared/LoadingIndicator";
-import { FormattedMessage } from "react-intl";
+import { FormattedMessage, useIntl } from "react-intl";
 import { useToast } from "./hooks/Toast";
 
 type PluginList = NonNullable<Required<PluginsQuery["plugins"]>>;
@@ -139,6 +141,32 @@ export const PluginsLoader: React.FC<
     );
 
   return <>{children}</>;
+};
+
+// Tells people who can do something about it that a plugin is broken.
+export const PluginErrors: React.FC = () => {
+  const intl = useIntl();
+  const Toast = useToast();
+  const canAdminister = useCanAdminister();
+
+  // a new message replaces the one before, so it has all of them
+  const broken = useRef<string[]>([]);
+
+  useEffect(() => {
+    if (!canAdminister) return;
+
+    return onPluginError(({ plugin, target }) => {
+      broken.current.push(`${plugin ?? "?"} (${target})`);
+      Toast.error(
+        intl.formatMessage(
+          { id: "errors.plugin_patch" },
+          { plugins: broken.current.join(", ") }
+        )
+      );
+    });
+  }, [intl, Toast, canAdminister]);
+
+  return null;
 };
 
 export const PluginRoutes = PatchFunction(

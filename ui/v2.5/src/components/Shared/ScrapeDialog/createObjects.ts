@@ -1,9 +1,9 @@
 import { Dispatch, SetStateAction } from "react";
 import { useToast } from "src/hooks/Toast";
 import * as GQL from "src/core/generated-graphql";
+import { useCreatePerformer } from "src/hooks/useDefaultGender";
 import {
   useGroupCreate,
-  usePerformerCreate,
   useStudioCreate,
   useTagCreate,
 } from "src/core/StashService";
@@ -112,16 +112,14 @@ interface IUseCreateNewObjectProps<T> {
 export function useCreateScrapedPerformer(
   props: IUseCreateNewObjectProps<GQL.ScrapedPerformer>
 ) {
-  const [createPerformer] = usePerformerCreate();
+  const createPerformer = useCreatePerformer();
 
   const { setScrapeResult, setNewObjects } = props;
 
   async function createNewPerformer(toCreate: GQL.ScrapedPerformer) {
     const input = scrapedPerformerToCreateInput(toCreate, props.endpoint);
 
-    const result = await createPerformer({
-      variables: { input },
-    });
+    const result = await createPerformer(input);
 
     setScrapeResult((current) => {
       const newValue = [...(current.newValue ?? [])];

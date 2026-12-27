@@ -8,6 +8,9 @@ fragment ConfigGeneralData on ConfigGeneralResult {
   }
   databasePath
   backupDirectoryPath
+  scheduledBackupHours
+  backupBeforePlugins
+  automaticBackupKeep
   deleteTrashPath
   generatedPath
   metadataPath
@@ -78,6 +81,8 @@ fragment ConfigGeneralData on ConfigGeneralResult {
   liveTranscodeInputArgs
   liveTranscodeOutputArgs
   drawFunscriptHeatmapRange
+  generateMarkersOnSave
+  flatVRPreviews
 
   scraperPackageSources {
     name
@@ -113,6 +118,7 @@ fragment ConfigInterfaceData on ConfigInterfaceResult {
   customLocales
   customLocalesEnabled
   disableCustomizations
+  disableCustomizationsOverridden
   language
   imageLightbox {
     slideshowDelay
@@ -206,6 +212,8 @@ fragment ConfigDefaultSettingsData on ConfigDefaultSettingsResult {
 
   autoTag {
     longest_match_only
+    use_performer_aliases
+    set_date
     performers
     studios
     tags
