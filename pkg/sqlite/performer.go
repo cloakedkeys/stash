@@ -68,9 +68,7 @@ type performerRow struct {
 	Weight               null.Int    `db:"weight"`
 	IgnoreAutoTag        bool        `db:"ignore_auto_tag"`
 	Organized            bool        `db:"organized"`
-
-	// Reserved by DF-6; scanned only until sort-name support is delivered.
-	SortName zero.String `db:"sort_name" goqu:"skipinsert,skipupdate"`
+	SortName             zero.String `db:"sort_name"`
 
 	// not used in resolution or updates
 	ImageBlob zero.String `db:"image_blob"`
@@ -110,6 +108,7 @@ func (r *performerRow) fromPerformer(o models.Performer) {
 	r.Weight = intFromPtr(o.Weight)
 	r.IgnoreAutoTag = o.IgnoreAutoTag
 	r.Organized = o.Organized
+	r.SortName = zero.StringFrom(o.SortName)
 }
 
 func (r *performerRow) resolve() *models.Performer {
@@ -137,6 +136,7 @@ func (r *performerRow) resolve() *models.Performer {
 		Weight:         nullIntPtr(r.Weight),
 		IgnoreAutoTag:  r.IgnoreAutoTag,
 		Organized:      r.Organized,
+		SortName:       r.SortName.String,
 	}
 
 	if r.Gender.ValueOrZero() != "" {
@@ -211,6 +211,7 @@ func (r *performerRowRecord) fromPartial(o models.PerformerPartial) {
 	r.setNullInt("weight", o.Weight)
 	r.setBool("ignore_auto_tag", o.IgnoreAutoTag)
 	r.setBool("organized", o.Organized)
+	r.setNullString("sort_name", o.SortName)
 }
 
 type performerRepositoryType struct {
@@ -1078,12 +1079,14 @@ func (qb *PerformerStore) getPerformerSort(ctx context.Context, findFilter *mode
 		sortQuery += performerUserData.orderBy(ctx, sort, direction)
 	case "latest_audio":
 		sortQuery += qb.sortByLatestAudio(direction)
+	case "name":
+		sortQuery += " ORDER BY COALESCE(performers.sort_name, performers.name) COLLATE NATURAL_CI " + getSortDirection(direction)
 	default:
 		sortQuery += getSort(sort, direction, "performers")
 	}
 
-	// Whatever the sorting, always use name/id as a final sort
-	sortQuery += ", COALESCE(performers.name, performers.id) COLLATE NATURAL_CI ASC"
+	// Whatever the sorting, always use sort_name/name/id as a final sort
+	sortQuery += ", COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC"
 	return sortQuery, nil
 }
 

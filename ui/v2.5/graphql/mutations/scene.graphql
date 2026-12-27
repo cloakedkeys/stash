@@ -10,6 +10,12 @@ mutation SceneUpdate($input: SceneUpdateInput!) {
   }
 }
 
+mutation SceneStashIDSeen($input: SceneStashIDSeenInput!) {
+  sceneStashIDSeen(input: $input) {
+    ...SlimSceneData
+  }
+}
+
 mutation BulkSceneUpdate($input: BulkSceneUpdateInput!) {
   bulkSceneUpdate(input: $input) {
     ...SceneData
