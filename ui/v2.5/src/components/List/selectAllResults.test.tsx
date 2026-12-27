@@ -6,6 +6,7 @@ import flattenMessages from "src/utils/flattenMessages";
 import {
   ISelectAllResults,
   loadAllResults,
+  loadIDsOnly,
   ResultsChangedError,
   resultsKey,
   SelectAllResultsBanner,
@@ -52,6 +53,31 @@ describe("loading all results", () => {
   });
 });
 
+describe("loading only the ids of more", () => {
+  it("asks for all in one request", async () => {
+    const loadPage = vi.fn(async () => library(5000));
+    expect(await loadIDsOnly(loadPage, 5000)).toHaveLength(5000);
+    expect(loadPage).toHaveBeenCalledExactlyOnceWith(1, -1);
+  });
+
+  it("has each item once", async () => {
+    const loaded = await loadIDsOnly(
+      async () => [...library(1500), { id: "7" }],
+      1500
+    );
+    expect(loaded).toHaveLength(1500);
+  });
+
+  it.each([
+    ["one was added", library(1501), 1500],
+    ["one was removed", library(1499), 1500],
+  ])("refuses the items if %s", async (_, items, expected) => {
+    await expect(loadIDsOnly(async () => items, expected)).rejects.toThrow(
+      ResultsChangedError
+    );
+  });
+});
+
 it("tells apart what a list finds, but not its order and page", () => {
   const base = { filter: { q: "a", page: 1, sort: "title" }, scene_filter: {} };
   const key = resultsKey(base);
@@ -77,7 +103,8 @@ describe("the line under the toolbar", () => {
           allResults={{
             total: 300,
             canSelect: true,
-            tooMany: false,
+            idsOnly: false,
+            blocks: () => false,
             loading: false,
             isPageSelected: false,
             isAllSelected: false,
@@ -97,17 +124,9 @@ describe("the line under the toolbar", () => {
     );
   });
 
-  it("says when there are too many", () => {
-    expect(
-      show({
-        isPageSelected: true,
-        canSelect: false,
-        tooMany: true,
-        total: 12345,
-      })
-    ).toContain(
-      "There are 12,345 results. Up to 1,000 can be selected at once."
-    );
+  it("says that actions on very many take a while", () => {
+    expect(show({ isAllSelected: true, total: 100000 })).not.toContain("while");
+    expect(show({ isAllSelected: true, total: 100001 })).toContain("a while");
   });
 
   it("shows that all are selected, or that the results changed", () => {

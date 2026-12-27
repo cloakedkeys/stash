@@ -384,6 +384,7 @@ export const FilteredGalleryList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditGalleriesDialog
           selected={selectedItems}
@@ -393,6 +394,7 @@ export const FilteredGalleryList = PatchComponent(
     }
 
     function onDelete() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteGalleriesDialog
           selected={selectedItems}
@@ -487,6 +489,8 @@ export const FilteredGalleryList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="gallery-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
+        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 
