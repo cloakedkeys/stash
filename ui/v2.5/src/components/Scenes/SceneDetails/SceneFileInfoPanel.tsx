@@ -7,7 +7,7 @@ import {
   FormattedTime,
   useIntl,
 } from "react-intl";
-import { useHistory } from "react-router-dom";
+import { Link, useHistory } from "react-router-dom";
 import { TruncatedText } from "src/components/Shared/TruncatedText";
 import { DeleteFilesDialog } from "src/components/Shared/DeleteFilesDialog";
 import { DeletePrimaryFileNote } from "./DeletePrimaryFileNote";
@@ -22,7 +22,7 @@ import { TextField, URLField, URLsField } from "src/utils/field";
 import { StashIDPill } from "src/components/Shared/StashID";
 import { PatchComponent } from "../../../patch";
 import { FileSize } from "src/components/Shared/FileSize";
-import { useCanModify } from "src/hooks/CurrentUser";
+import { useCanModify, useLibraryLimited } from "src/hooks/CurrentUser";
 import { objectTitle } from "src/core/files";
 import { SceneCreateFromPartDialog } from "./SceneCreateFromPartDialog";
 import { SceneFileRangeDescription } from "./SceneFileRange";
@@ -30,6 +30,8 @@ import { VRMetadataEditor } from "./VRMetadataEditor";
 
 interface IFileInfoPanelProps {
   sceneID: string;
+  // a scene with only a part of the file isn't compared by phash
+  part: boolean;
   playerStartTime?: number | null;
   sceneTitle: string;
   file: GQL.VideoFileDataFragment;
@@ -48,6 +50,7 @@ const FileInfoPanel: React.FC<IFileInfoPanelProps> = (
   const intl = useIntl();
   const history = useHistory();
   const canModify = useCanModify();
+  const canFindDuplicates = !useLibraryLimited() && canModify;
   const [creatingPart, setCreatingPart] = useState(false);
 
   // TODO - generalise fingerprints
@@ -88,6 +91,13 @@ const FileInfoPanel: React.FC<IFileInfoPanelProps> = (
           truncate
           internal
         />
+        {phash && canFindDuplicates && !props.part && (
+          <TextField id="dupe_check.title">
+            <Link to={NavUtils.makeSimilarScenesUrl(props.sceneID)}>
+              <FormattedMessage id="dupe_check.similar_scenes" />
+            </Link>
+          </TextField>
+        )}
         <TextField id="path">
           <span className="d-flex align-items-center">
             <TruncatedText text={props.file.path} />
@@ -301,6 +311,7 @@ const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
           {deleteDialog}
           <FileInfoPanel
             sceneID={props.scene.id}
+            part={isPartScene(props.scene)}
             sceneTitle={objectTitle(props.scene)}
             file={props.scene.files[0]}
             onDeletePrimaryFile={() => setDeletingFile(props.scene.files[0])}
@@ -338,6 +349,7 @@ const _SceneFileInfoPanel: React.FC<ISceneFileInfoPanelProps> = (
               <Card.Body>
                 <FileInfoPanel
                   sceneID={props.scene.id}
+                  part={isPartScene(props.scene)}
                   playerStartTime={props.scene.start_time}
                   sceneTitle={objectTitle(props.scene)}
                   file={file}

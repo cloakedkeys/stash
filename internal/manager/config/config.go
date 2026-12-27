@@ -35,10 +35,19 @@ const (
 	Stash               = "stash"
 	Cache               = "cache"
 	BackupDirectoryPath = "backup_directory_path"
-	Generated           = "generated"
-	Metadata            = "metadata"
-	BlobsPath           = "blobs_path"
-	Downloads           = "downloads"
+
+	// ScheduledBackupHours is the time between automatic backups of the database,
+	// or 0 for none.
+	ScheduledBackupHours = "scheduled_backup_hours"
+	// BackupBeforePlugins makes a backup before plugins are installed or updated.
+	BackupBeforePlugins = "backup_before_plugins"
+	// AutomaticBackupKeep is how many automatic backups of each kind are kept.
+	AutomaticBackupKeep        = "automatic_backup_keep"
+	automaticBackupKeepDefault = 5
+	Generated                  = "generated"
+	Metadata                   = "metadata"
+	BlobsPath                  = "blobs_path"
+	Downloads                  = "downloads"
 
 	LegacyAPIKey   = "api_key"
 	LegacyUsername = "username"
@@ -946,6 +955,27 @@ func (i *Config) GetDatabasePath() string {
 
 func (i *Config) GetBackupDirectoryPath() string {
 	return i.getString(BackupDirectoryPath)
+}
+
+// GetScheduledBackupHours returns the hours between automatic backups of the
+// database, or 0 if there are none.
+func (i *Config) GetScheduledBackupHours() int {
+	return max(i.getInt(ScheduledBackupHours), 0)
+}
+
+// GetBackupBeforePlugins returns true if the database is backed up before
+// plugins are installed or updated.
+func (i *Config) GetBackupBeforePlugins() bool {
+	return i.getBool(BackupBeforePlugins)
+}
+
+// GetAutomaticBackupKeep returns how many automatic backups of each kind are
+// kept. It's at least one.
+func (i *Config) GetAutomaticBackupKeep() int {
+	if ret := i.getInt(AutomaticBackupKeep); ret > 0 {
+		return ret
+	}
+	return automaticBackupKeepDefault
 }
 
 func (i *Config) GetBackupDirectoryPathOrDefault() string {

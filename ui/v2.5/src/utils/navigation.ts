@@ -398,6 +398,10 @@ const makeScenesPHashMatchUrl = (phash: GQL.Maybe<string> | undefined) => {
   return `/scenes?${filter.makeQueryParameters()}`;
 };
 
+// Also finds scenes that were encoded differently, unlike the same phash
+const makeSimilarScenesUrl = (sceneID: string) =>
+  `/sceneDuplicateChecker?scene=${sceneID}&distance=4`;
+
 const makeImagesPHashMatchUrl = (phash: GQL.Maybe<string> | undefined) => {
   if (!phash) return "#";
   const filter = new ListFilterModel(GQL.FilterMode.Images, undefined);
@@ -580,6 +584,7 @@ const NavUtils = {
   makeTagImagesUrl,
   makeTagGroupsUrl,
   makeScenesPHashMatchUrl,
+  makeSimilarScenesUrl,
   makeSceneMarkerUrl,
   makeImagesPHashMatchUrl,
   makeGroupScenesUrl,
