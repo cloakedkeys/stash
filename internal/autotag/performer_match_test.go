@@ -38,7 +38,7 @@ func TestPerformerCandidatesSkipOneLetterNames(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := mocks.NewDatabase()
-			tt := getPerformerTaggers(&models.Performer{ID: 1, Name: "Q"}, nil)[0]
+			tt := getPerformerTaggers(&models.Performer{ID: 1, Name: "Q"}, nil, false)[0]
 			if err := tc.run(&tt, db, func() { t.Error("one-letter performer matched") }); err != nil {
 				t.Fatal(err)
 			}

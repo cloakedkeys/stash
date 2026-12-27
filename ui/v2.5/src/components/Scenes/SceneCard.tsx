@@ -24,10 +24,11 @@ import { useConfigurationContext } from "src/hooks/Config";
 import { PerformerPopoverButton } from "../Shared/PerformerPopoverButton";
 import { GridCard } from "../Shared/GridCard/GridCard";
 import { RatingBanner } from "../Shared/RatingBanner";
-import { FormattedMessage } from "react-intl";
+import { FormattedMessage, useIntl } from "react-intl";
 import {
   faBox,
   faCopy,
+  faEye,
   faFilm,
   faImages,
   faMapMarkerAlt,
@@ -169,6 +170,8 @@ interface ISceneCardProps {
   zoomIndex?: number;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   fromGroupId?: string;
+  // shows when the scene was last played
+  showLastPlayed?: boolean;
   onMove?: (srcIds: string[], targetId: string, after: boolean) => void;
 }
 
@@ -394,8 +397,17 @@ const SceneCardPopovers = React.memo(
 
 const SceneCardDetails = React.memo(
   PatchComponent("SceneCard.Details", (props: ISceneCardProps) => {
+    const intl = useIntl();
+    const lastPlayed = props.showLastPlayed && props.scene.last_played_at;
+
     return (
       <div className="scene-card__details">
+        {lastPlayed && (
+          <div className="scene-card__last-played">
+            <Icon icon={faEye} />
+            {TextUtils.formatDateTime(intl, lastPlayed)}
+          </div>
+        )}
         <span className="scene-card__date">{props.scene.date}</span>
         <span className="file-path extra-scene-info">
           {objectPath(props.scene)}
