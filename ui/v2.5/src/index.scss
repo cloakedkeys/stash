@@ -936,6 +936,13 @@ div.dropdown-menu {
   transition: right 0.5s;
   z-index: 1051;
 
+  .toast-undo {
+    color: $text-color;
+    padding-bottom: 0;
+    padding-top: 0;
+    text-decoration: underline;
+  }
+
   &.hidden {
     right: -350px;
   }

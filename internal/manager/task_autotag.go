@@ -43,6 +43,24 @@ func (j *autoTagJob) Execute(ctx context.Context, progress *job.Progress) error 
 	return nil
 }
 
+func (j *autoTagJob) performerOptions() match.PerformerOptions {
+	return match.PerformerOptions{
+		LongestMatchOnly: j.input.LongestMatchOnly,
+		UseAliases:       j.input.UsePerformerAliases,
+	}
+}
+
+func (j *autoTagJob) preloadPerformers(ctx context.Context) error {
+	preload := j.cache.PreloadPerformers
+	if j.input.UsePerformerAliases {
+		preload = j.cache.PreloadPerformersWithAliases
+	}
+	if err := preload(ctx, j.repository.Performer); err != nil {
+		return fmt.Errorf("preloading performers: %w", err)
+	}
+	return nil
+}
+
 func (j *autoTagJob) isFileBasedAutoTag(input AutoTagMetadataInput) bool {
 	const wildcard = "*"
 	performerIds := input.Performers
@@ -59,8 +77,8 @@ func (j *autoTagJob) autoTagFiles(ctx context.Context, progress *job.Progress, p
 	preloadBegin := time.Now()
 	if err := r.WithReadTxn(ctx, func(ctx context.Context) error {
 		if performers {
-			if err := j.cache.PreloadPerformers(ctx, r.Performer); err != nil {
-				return fmt.Errorf("preloading performers: %w", err)
+			if err := j.preloadPerformers(ctx); err != nil {
+				return err
 			}
 		}
 		if studios {
@@ -87,10 +105,11 @@ func (j *autoTagJob) autoTagFiles(ctx context.Context, progress *job.Progress, p
 		performers:       performers,
 		studios:          studios,
 		tags:             tags,
+		dates:            j.input.SetDate,
 		progress:         progress,
 		repository:       j.repository,
 		cache:            &j.cache,
-		longestMatchOnly: j.input.LongestMatchOnly,
+		performerOptions: j.performerOptions(),
 	}
 
 	t.process(ctx)
@@ -158,10 +177,19 @@ func (j *autoTagJob) autoTagPerformers(ctx context.Context, progress *job.Progre
 	}
 
 	r := j.repository
+	if j.input.UsePerformerAliases && len(performerIds) > 0 {
+		if err := r.WithReadTxn(ctx, j.preloadPerformers); err != nil {
+			if !job.IsCancelled(ctx) {
+				logger.Errorf("auto-tag preload error: %v", err)
+			}
+			return
+		}
+	}
+
 	tagger := autotag.Tagger{
 		TxnManager:       r.TxnManager,
 		Cache:            &j.cache,
-		LongestMatchOnly: j.input.LongestMatchOnly,
+		PerformerOptions: j.performerOptions(),
 		PerformerReader:  r.Performer,
 	}
 
@@ -182,6 +210,13 @@ func (j *autoTagJob) autoTagPerformers(ctx context.Context, progress *job.Progre
 				})
 				if err != nil {
 					return fmt.Errorf("querying performers: %w", err)
+				}
+				if j.input.UsePerformerAliases {
+					for _, performer := range performers {
+						if err := performer.LoadAliases(ctx, r.Performer); err != nil {
+							return fmt.Errorf("loading aliases for performer %d: %w", performer.ID, err)
+						}
+					}
 				}
 			} else {
 				performerIdInt, err := strconv.Atoi(performerId)
@@ -456,11 +491,12 @@ func (j *autoTagJob) autoTagTags(ctx context.Context, progress *job.Progress, pa
 }
 
 type autoTagFilesTask struct {
-	longestMatchOnly bool
+	performerOptions match.PerformerOptions
 	paths            []string
 	performers       bool
 	studios          bool
 	tags             bool
+	dates            bool
 
 	progress   *job.Progress
 	repository models.Repository
@@ -651,8 +687,9 @@ func (t *autoTagFilesTask) processScenes(ctx context.Context) {
 					performers:       t.performers,
 					studios:          t.studios,
 					tags:             t.tags,
+					dates:            t.dates,
 					cache:            t.cache,
-					longestMatchOnly: t.longestMatchOnly,
+					performerOptions: t.performerOptions,
 				}
 				tt.Start(ctx)
 				t.progress.Increment()
@@ -711,8 +748,9 @@ func (t *autoTagFilesTask) processAudios(ctx context.Context) {
 				performers:       t.performers,
 				studios:          t.studios,
 				tags:             t.tags,
+				dates:            t.dates,
 				cache:            t.cache,
-				longestMatchOnly: t.longestMatchOnly,
+				performerOptions: t.performerOptions,
 			}
 
 			var wg sync.WaitGroup
@@ -790,8 +828,9 @@ func (t *autoTagFilesTask) processImages(ctx context.Context) {
 					performers:       t.performers,
 					studios:          t.studios,
 					tags:             t.tags,
+					dates:            t.dates,
 					cache:            t.cache,
-					longestMatchOnly: t.longestMatchOnly,
+					performerOptions: t.performerOptions,
 				}
 				tt.Start(ctx)
 				t.progress.Increment()
@@ -865,8 +904,9 @@ func (t *autoTagFilesTask) processGalleries(ctx context.Context) {
 					performers:       t.performers,
 					studios:          t.studios,
 					tags:             t.tags,
+					dates:            t.dates,
 					cache:            t.cache,
-					longestMatchOnly: t.longestMatchOnly,
+					performerOptions: t.performerOptions,
 				}
 				tt.Start(ctx)
 				t.progress.Increment()
@@ -910,20 +950,21 @@ func (t *autoTagFilesTask) process(ctx context.Context) {
 }
 
 type autoTagSceneTask struct {
-	longestMatchOnly bool
+	performerOptions match.PerformerOptions
 	repository       models.Repository
 	scene            *models.Scene
 
 	performers bool
 	studios    bool
 	tags       bool
+	dates      bool
 
 	cache *match.Cache
 }
 
 func (t *autoTagSceneTask) Start(ctx context.Context) {
 	r := t.repository
-	tagger := &autotag.Tagger{TxnManager: r.TxnManager, Cache: t.cache, LongestMatchOnly: t.longestMatchOnly}
+	tagger := &autotag.Tagger{TxnManager: r.TxnManager, Cache: t.cache, PerformerOptions: t.performerOptions}
 
 	if err := r.WithDB(ctx, func(ctx context.Context) error {
 		if t.scene.Path == "" {
@@ -946,6 +987,11 @@ func (t *autoTagSceneTask) Start(ctx context.Context) {
 				return fmt.Errorf("tagging scene tags for %s: %v", t.scene.DisplayName(), err)
 			}
 		}
+		if t.dates {
+			if err := tagger.SceneDateAtPath(ctx, t.scene, r.Scene); err != nil {
+				return fmt.Errorf("setting scene date for %s: %v", t.scene.DisplayName(), err)
+			}
+		}
 
 		return nil
 	}); err != nil {
@@ -956,13 +1002,14 @@ func (t *autoTagSceneTask) Start(ctx context.Context) {
 }
 
 type autoTagAudioTask struct {
-	longestMatchOnly bool
+	performerOptions match.PerformerOptions
 	repository       models.Repository
 	audio            *models.Audio
 
 	performers bool
 	studios    bool
 	tags       bool
+	dates      bool
 
 	cache *match.Cache
 }
@@ -977,7 +1024,7 @@ func (t *autoTagAudioTask) Start(ctx context.Context, wg *sync.WaitGroup) {
 		}
 
 		if t.performers {
-			if err := (&autotag.Tagger{Cache: t.cache, LongestMatchOnly: t.longestMatchOnly}).AudioPerformersAtPath(ctx, t.audio, r.Audio, r.Performer); err != nil {
+			if err := (&autotag.Tagger{Cache: t.cache, PerformerOptions: t.performerOptions}).AudioPerformersAtPath(ctx, t.audio, r.Audio, r.Performer); err != nil {
 				return fmt.Errorf("tagging audio performers for %s: %v", t.audio.DisplayName(), err)
 			}
 		}
@@ -991,6 +1038,11 @@ func (t *autoTagAudioTask) Start(ctx context.Context, wg *sync.WaitGroup) {
 				return fmt.Errorf("tagging audio tags for %s: %v", t.audio.DisplayName(), err)
 			}
 		}
+		if t.dates {
+			if err := (&autotag.Tagger{}).AudioDateAtPath(ctx, t.audio, r.Audio); err != nil {
+				return fmt.Errorf("setting audio date for %s: %v", t.audio.DisplayName(), err)
+			}
+		}
 
 		return nil
 	}); err != nil {
@@ -1001,20 +1053,21 @@ func (t *autoTagAudioTask) Start(ctx context.Context, wg *sync.WaitGroup) {
 }
 
 type autoTagImageTask struct {
-	longestMatchOnly bool
+	performerOptions match.PerformerOptions
 	repository       models.Repository
 	image            *models.Image
 
 	performers bool
 	studios    bool
 	tags       bool
+	dates      bool
 
 	cache *match.Cache
 }
 
 func (t *autoTagImageTask) Start(ctx context.Context) {
 	r := t.repository
-	tagger := &autotag.Tagger{TxnManager: r.TxnManager, Cache: t.cache, LongestMatchOnly: t.longestMatchOnly}
+	tagger := &autotag.Tagger{TxnManager: r.TxnManager, Cache: t.cache, PerformerOptions: t.performerOptions}
 
 	if err := r.WithDB(ctx, func(ctx context.Context) error {
 		if t.performers {
@@ -1032,6 +1085,11 @@ func (t *autoTagImageTask) Start(ctx context.Context) {
 				return fmt.Errorf("tagging image tags for %s: %v", t.image.DisplayName(), err)
 			}
 		}
+		if t.dates {
+			if err := tagger.ImageDateAtPath(ctx, t.image, r.Image); err != nil {
+				return fmt.Errorf("setting image date for %s: %v", t.image.DisplayName(), err)
+			}
+		}
 
 		return nil
 	}); err != nil {
@@ -1042,20 +1100,21 @@ func (t *autoTagImageTask) Start(ctx context.Context) {
 }
 
 type autoTagGalleryTask struct {
-	longestMatchOnly bool
+	performerOptions match.PerformerOptions
 	repository       models.Repository
 	gallery          *models.Gallery
 
 	performers bool
 	studios    bool
 	tags       bool
+	dates      bool
 
 	cache *match.Cache
 }
 
 func (t *autoTagGalleryTask) Start(ctx context.Context) {
 	r := t.repository
-	tagger := &autotag.Tagger{TxnManager: r.TxnManager, Cache: t.cache, LongestMatchOnly: t.longestMatchOnly}
+	tagger := &autotag.Tagger{TxnManager: r.TxnManager, Cache: t.cache, PerformerOptions: t.performerOptions}
 
 	if err := r.WithDB(ctx, func(ctx context.Context) error {
 		if t.performers {
@@ -1071,6 +1130,11 @@ func (t *autoTagGalleryTask) Start(ctx context.Context) {
 		if t.tags {
 			if err := tagger.GalleryTagsAtPath(ctx, t.gallery, r.Gallery, r.Tag); err != nil {
 				return fmt.Errorf("tagging gallery tags for %s: %v", t.gallery.DisplayName(), err)
+			}
+		}
+		if t.dates {
+			if err := tagger.GalleryDateAtPath(ctx, t.gallery, r.Gallery); err != nil {
+				return fmt.Errorf("setting gallery date for %s: %v", t.gallery.DisplayName(), err)
 			}
 		}
 

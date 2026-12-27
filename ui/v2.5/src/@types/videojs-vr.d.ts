@@ -32,6 +32,10 @@ declare module "@blaineam/videojs-vr" {
       | "360_LR"
       // Used for top-to-bottom 360 videos
       | "360_TB"
+      // Used for side-by-side fisheye videos, with the field of view of the lens
+      | "FISHEYE_180_LR"
+      | "FISHEYE_200_LR"
+      | "FISHEYE_220_LR"
       // Used for Equi-Angular Cubemap videos
       | "EAC"
       // Used for side-by-side Equi-Angular Cubemap videos
@@ -123,6 +127,11 @@ declare module "@blaineam/videojs-vr" {
       cameraVector: THREE.Vector3;
       videoTexture?: THREE.VideoTexture;
       posterTexture?: THREE.Texture | null;
+
+      // not in the README
+      currentProjection_?: ProjectionType;
+      movieScreenLeft?: THREE.Mesh | null;
+      movieScreenRight?: THREE.Mesh | null;
     }
   }
 
