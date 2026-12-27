@@ -141,16 +141,18 @@ export function useDefaultFilter(emptyFilter: ListFilterModel, view?: View) {
 function useEmptyFilter(props: {
   filterMode: GQL.FilterMode;
   defaultSort?: string;
+  defaultSortDir?: GQL.SortDirectionEnum;
   config?: GQL.ConfigDataFragment;
 }) {
-  const { filterMode, defaultSort, config } = props;
+  const { filterMode, defaultSort, defaultSortDir, config } = props;
 
   const emptyFilter = useMemo(
     () =>
       new ListFilterModel(filterMode, config, {
         defaultSortBy: defaultSort,
+        defaultSortDir,
       }),
-    [config, filterMode, defaultSort]
+    [config, filterMode, defaultSort, defaultSortDir]
   );
 
   return emptyFilter;
@@ -161,6 +163,7 @@ export interface IFilterStateHook {
   filterMode: GQL.FilterMode;
   defaultFilter?: ListFilterModel;
   defaultSort?: string;
+  defaultSortDir?: GQL.SortDirectionEnum;
   view?: View;
   useURL?: boolean;
 }
@@ -170,6 +173,7 @@ export interface IFilterStateHook {
  * and persisted display-mode for a filtered list page.
  * @param props.filterMode - The GraphQL FilterMode enum value.
  * @param props.defaultSort - Default sort field name.
+ * @param props.defaultSortDir - Direction of the default sort. Ascending if not set.
  * @param props.config - Server configuration (injected by the caller).
  * @param props.view - The current view, used for saved defaults and display-mode persistence.
  * @param props.useURL - Whether to sync filter state to/from the URL query string.
@@ -183,6 +187,7 @@ export function useFilterState(
   const {
     filterMode,
     defaultSort,
+    defaultSortDir,
     config,
     view,
     useURL,
@@ -191,10 +196,18 @@ export function useFilterState(
 
   const [filter, setFilterState] = useState<ListFilterModel>(
     () =>
-      new ListFilterModel(filterMode, config, { defaultSortBy: defaultSort })
+      new ListFilterModel(filterMode, config, {
+        defaultSortBy: defaultSort,
+        defaultSortDir,
+      })
   );
 
-  const emptyFilter = useEmptyFilter({ filterMode, defaultSort, config });
+  const emptyFilter = useEmptyFilter({
+    filterMode,
+    defaultSort,
+    defaultSortDir,
+    config,
+  });
 
   const { defaultFilter: defaultFilterFromConfig } = useDefaultFilter(
     emptyFilter,

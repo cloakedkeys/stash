@@ -241,6 +241,7 @@ const SceneList: React.FC<{
           selectedIds={selectedIds}
           onSelectChange={onSelectChange}
           fromGroupId={fromGroupId}
+          showLastPlayed={filter.sortBy === "last_played_at"}
           onMove={canModify ? onMove : undefined}
         />
       );
@@ -402,6 +403,7 @@ interface IFilteredScenes {
   extraOperations?: IItemListOperation<GQL.FindScenesQueryResult>[];
   filterHook?: (filter: ListFilterModel) => ListFilterModel;
   defaultSort?: string;
+  defaultSortDir?: GQL.SortDirectionEnum;
   view?: View;
   alterQuery?: boolean;
   fromGroupId?: string;
@@ -421,6 +423,7 @@ export const FilteredSceneList = PatchComponent(
     const {
       filterHook,
       defaultSort,
+      defaultSortDir,
       view,
       alterQuery,
       fromGroupId,
@@ -443,6 +446,7 @@ export const FilteredSceneList = PatchComponent(
         filterStateProps: {
           filterMode: GQL.FilterMode.Scenes,
           defaultSort,
+          defaultSortDir,
           view,
           useURL: alterQuery,
         },
