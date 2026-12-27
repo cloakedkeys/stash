@@ -1219,6 +1219,11 @@
     "delete_galleries_extra": "…plus any image files not attached to any other gallery.",
     "delete_gallery_files": "Delete gallery folder/zip file and any images not attached to any other gallery.",
     "delete_object_desc": "Are you sure you want to delete {count, plural, one {this {singularEntity}} other {these {pluralEntity}}}?",
+    "delete_primary_file": {
+      "last": "The scene stays, without a file. Its details, markers and history are kept. If it has no title, it gets the name of the file.",
+      "next": "The scene stays. {file} becomes its primary file.",
+      "shared": "{count, plural, one {Another scene is a part of this file and loses it too.} other {# other scenes are parts of this file and lose it too.}}"
+    },
     "delete_object_overflow": "…and {count} other {count, plural, one {{singularEntity}} other {{pluralEntity}}}.",
     "delete_object_title": "Delete {count, plural, one {{singularEntity}} other {{pluralEntity}}}",
     "dont_show_again": "Don't show this warning again",

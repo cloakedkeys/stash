@@ -581,7 +581,12 @@ type Mutation {
   Creates folder hierarchy if needed.
   """
   moveFiles(input: MoveFilesInput!): Boolean! @hasRole(role: MODIFY)
-  deleteFiles(ids: [ID!]!): Boolean! @hasRole(role: MODIFY)
+  """
+  Deletes files from the filesystem and the database.
+  The primary file of a scene is only deleted if allow_primary is true. Its next file becomes the primary one, or the scene is left without a file.
+  The primary file of anything else is never deleted.
+  """
+  deleteFiles(ids: [ID!]!, allow_primary: Boolean): Boolean! @hasRole(role: MODIFY)
   "Deletes file entries from the database without deleting the files from the filesystem"
   destroyFiles(ids: [ID!]!): Boolean! @hasRole(role: MODIFY)
 
