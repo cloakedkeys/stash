@@ -90,12 +90,13 @@ func Initialize() (*Config, error) {
 			return nil, err
 		}
 
-		err = cfg.Write()
+		// before writing, so that an incomplete file stays as it is
+		err = cfg.Validate()
 		if err != nil {
 			return nil, err
 		}
 
-		err = cfg.Validate()
+		err = cfg.Write()
 		if err != nil {
 			return nil, err
 		}
@@ -174,6 +175,10 @@ func (i *Config) initConfig() error {
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			// it may exist, so this must not become a new system
 			return fmt.Errorf("could not read config file %q: %w", configFile, err)
+		}
+
+		if err == nil && !exists {
+			return fmt.Errorf("the config file %q is a directory", configFile)
 		}
 
 		// if file does not exist, assume it is a new system

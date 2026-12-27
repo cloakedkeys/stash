@@ -102,3 +102,29 @@ func TestReplaceFileIsNeverIncomplete(t *testing.T) {
 	assert.NotZero(t, <-done)
 	assert.NotZero(t, replaced)
 }
+
+func TestCopiesReplaceNothingElse(t *testing.T) {
+	dir := t.TempDir()
+	original, path := filepath.Join(dir, "original"), filepath.Join(dir, "copy")
+	require.NoError(t, os.WriteFile(original, []byte("o"), 0600))
+
+	require.NoError(t, WriteNewCopy(original, path, []byte("one"), 0600))
+	assert.ErrorIs(t, WriteNewCopy(original, path, []byte("two"), 0600), os.ErrExist)
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "one", string(got))
+
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "directory"), 0755))
+	assert.Error(t, WriteCopy(original, filepath.Join(dir, "directory"), []byte("two"), 0600))
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Len(t, entries, 3, "no temporary files are left")
+}
+
+func TestReplaceFileWithSeveralNames(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "one")
+	require.NoError(t, os.WriteFile(path, []byte("old"), 0600))
+	require.NoError(t, os.Link(path, filepath.Join(dir, "two")))
+	assert.ErrorIs(t, ReplaceFile(path, []byte("new"), 0600), ErrNotReplaceable)
+}

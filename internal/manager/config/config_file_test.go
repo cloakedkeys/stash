@@ -30,31 +30,32 @@ func TestWriteKeepsPreviousConfig(t *testing.T) {
 	require.NoError(t, os.WriteFile(path+".bak", []byte("mine"), 0600))
 
 	cfg := newTestConfig(path)
+	cfg.SetString(Database, "db")
 	cfg.SetString(Generated, "one")
 	require.NoError(t, cfg.Write())
 	assert.NoFileExists(t, path+previousConfigSuffix, "there was no version before")
 
 	cfg.SetString(Generated, "two")
 	require.NoError(t, cfg.Write())
-	assert.Equal(t, "generated: two\n", read(t, path))
-	assert.Equal(t, "generated: one\n", read(t, path+previousConfigSuffix))
+	assert.Equal(t, "database: db\ngenerated: two\n", read(t, path))
+	assert.Equal(t, "database: db\ngenerated: one\n", read(t, path+previousConfigSuffix))
 
 	// writing the same again doesn't lose the previous version
 	require.NoError(t, cfg.Write())
-	assert.Equal(t, "generated: one\n", read(t, path+previousConfigSuffix))
+	assert.Equal(t, "database: db\ngenerated: one\n", read(t, path+previousConfigSuffix))
 
 	// a damaged file doesn't replace it either
 	require.NoError(t, os.WriteFile(path, nil, 0600))
 	cfg.SetString(Generated, "three")
 	require.NoError(t, cfg.Write())
-	assert.Equal(t, "generated: three\n", read(t, path))
-	assert.Equal(t, "generated: one\n", read(t, path+previousConfigSuffix))
+	assert.Equal(t, "database: db\ngenerated: three\n", read(t, path))
+	assert.Equal(t, "database: db\ngenerated: one\n", read(t, path+previousConfigSuffix))
 
 	assert.Equal(t, "mine", read(t, path+".bak"))
 }
 
 func TestLoadRecoversConfig(t *testing.T) {
-	const good = "generated: here\nstash:\n  - path: /videos\n"
+	const good = "database: db\ngenerated: here\nstash:\n  - path: /videos\n"
 
 	tests := []struct {
 		name     string
@@ -65,10 +66,12 @@ func TestLoadRecoversConfig(t *testing.T) {
 		damaged int
 		wantErr bool
 	}{
-		{"fine", []byte("generated: new\n"), good, "new", 0, false},
+		{"fine", []byte("database: db\ngenerated: new\n"), good, "new", 0, false},
 		{"empty", nil, good, "here", 0, false},
 		{"only zeros", bytes.Repeat([]byte{0}, 4096), good, "here", 1, false},
-		{"cut off", []byte("generated: he\nstash:\n  - path: \"/vid"), good, "here", 1, false},
+		{"cut off", []byte("database: db\ngenerated: he\nstash:\n  - path: \"/vid"), good, "here", 1, false},
+		{"cut off between two settings", []byte("database: db\n"), good, "here", 1, false},
+		{"incomplete, like its previous version", []byte("generated: new\n"), "database: db\n", "new", 0, false},
 		{"empty without a previous version", nil, "", "", 0, false},
 		{"damaged without a previous version", []byte("a: \"b"), "", "", 0, true},
 		{"damaged with a damaged previous version", []byte("a: \"b"), "c: \"d", "", 0, true},
@@ -119,4 +122,73 @@ func TestUnreadableConfigIsNotANewSystem(t *testing.T) {
 	cfg := newTestConfig("")
 	assert.Error(t, cfg.initConfig())
 	assert.False(t, cfg.IsNewSystem())
+}
+
+func initializeWith(t *testing.T, path string) (*Config, error) {
+	t.Helper()
+	original, originalInstance := flags.configFilePath, instance
+	t.Cleanup(func() { flags.configFilePath, instance = original, originalInstance })
+	flags.configFilePath = path
+	return Initialize()
+}
+
+// The file is valid, but too short. Starting must neither fail nor overwrite the
+// good version with it.
+func TestStartWithCutOffConfig(t *testing.T) {
+	const good = "database: db\ngenerated: here\n"
+	const cutOff = "database: db\n"
+	path := filepath.Join(t.TempDir(), "config.yml")
+	require.NoError(t, os.WriteFile(path, []byte(cutOff), 0600))
+	require.NoError(t, os.WriteFile(path+previousConfigSuffix, []byte(good), 0600))
+
+	cfg, err := initializeWith(t, path)
+	require.NoError(t, err)
+	assert.Equal(t, "here", cfg.getString(Generated))
+	assert.NotEmpty(t, cfg.GetRecoveryMessage())
+	assert.Equal(t, good, read(t, path+previousConfigSuffix))
+
+	// with nothing to restore, the file stays as it is
+	require.NoError(t, os.WriteFile(path, []byte(cutOff), 0600))
+	require.NoError(t, os.Remove(path+previousConfigSuffix))
+	_, err = initializeWith(t, path)
+	assert.ErrorAs(t, err, &MissingConfigError{})
+	assert.Equal(t, cutOff, read(t, path))
+}
+
+func TestConfigPathIsDirectory(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "config.yml")
+	require.NoError(t, os.Mkdir(dir, 0755))
+	_, err := initializeWith(t, dir)
+	assert.ErrorContains(t, err, "is a directory")
+	assert.DirExists(t, dir)
+}
+
+func TestWriteDoesNotFollowPreviousConfigLink(t *testing.T) {
+	dir := t.TempDir()
+	path, other := filepath.Join(dir, "config.yml"), filepath.Join(dir, "other")
+	require.NoError(t, os.WriteFile(path, []byte("database: db\ngenerated: one\n"), 0600))
+	require.NoError(t, os.WriteFile(other, []byte("mine"), 0600))
+	if err := os.Symlink(other, path+previousConfigSuffix); err != nil {
+		t.Skipf("links aren't available: %v", err)
+	}
+
+	cfg := newTestConfig(path)
+	cfg.SetString(Generated, "two")
+	require.NoError(t, cfg.Write())
+	assert.Equal(t, "generated: two\n", read(t, path))
+	assert.Equal(t, "mine", read(t, other))
+}
+
+func TestWriteUpdatesAllNames(t *testing.T) {
+	dir := t.TempDir()
+	path, second := filepath.Join(dir, "config.yml"), filepath.Join(dir, "second.yml")
+	require.NoError(t, os.WriteFile(path, []byte("database: db\ngenerated: one\n"), 0600))
+	require.NoError(t, os.Link(path, second))
+
+	cfg := newTestConfig(path)
+	cfg.SetString(Generated, "two")
+	require.NoError(t, cfg.Write())
+	assert.Equal(t, "generated: two\n", read(t, path))
+	assert.Equal(t, "generated: two\n", read(t, second))
+	assert.Equal(t, "database: db\ngenerated: one\n", read(t, path+previousConfigSuffix))
 }

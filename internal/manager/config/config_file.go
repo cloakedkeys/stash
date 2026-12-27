@@ -2,11 +2,13 @@ package config
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"time"
 
 	"github.com/knadh/koanf/parsers/yaml"
+	"github.com/knadh/koanf/v2"
 
 	"github.com/stashapp/stash/pkg/fsutil"
 	"github.com/stashapp/stash/pkg/logger"
@@ -22,15 +24,28 @@ const (
 	configFilePerm = 0600
 )
 
-// isUsableConfig returns true if data has settings. A file that wasn't written
-// completely is often empty, or has only zeros after a power cut.
-func isUsableConfig(data []byte) bool {
-	values, err := yaml.Parser().Unmarshal(data)
-	return err == nil && len(values) > 0
+// rawConfig is the contents of a config file, as a provider for koanf.
+type rawConfig []byte
+
+func (c rawConfig) ReadBytes() ([]byte, error) { return c, nil }
+
+func (c rawConfig) Read() (map[string]interface{}, error) {
+	return nil, errors.New("rawConfig needs a parser")
+}
+
+// isCompleteConfig returns true if data has the settings that are needed to
+// start, together with the ones from the environment. A file that wasn't written
+// completely is often empty, has only zeros, or ends too early.
+func (i *Config) isCompleteConfig(data []byte) bool {
+	c := &Config{main: koanf.New("."), overrides: i.overrides}
+	if err := c.main.Load(rawConfig(data), yaml.Parser()); err != nil {
+		return false
+	}
+	return c.Validate() == nil
 }
 
 // writeConfigFile writes the config file, and keeps its previous version.
-func writeConfigFile(path string, data []byte) error {
+func (i *Config) writeConfigFile(path string, data []byte) error {
 	current, err := os.ReadFile(path)
 	if err == nil && bytes.Equal(current, data) {
 		restrictPermissions(path)
@@ -38,8 +53,8 @@ func writeConfigFile(path string, data []byte) error {
 	}
 
 	// never replace a good previous version with a damaged one
-	if err == nil && isUsableConfig(current) {
-		if err := writeFilePrivate(path+previousConfigSuffix, current); err != nil {
+	if err == nil && i.isCompleteConfig(current) {
+		if err := fsutil.WriteCopy(path, path+previousConfigSuffix, current, configFilePerm); err != nil {
 			logger.Warnf("could not keep the previous version of the config file: %v", err)
 		}
 	}
@@ -49,12 +64,12 @@ func writeConfigFile(path string, data []byte) error {
 
 func writeFilePrivate(path string, data []byte) error {
 	err := fsutil.ReplaceFile(path, data, configFilePerm)
-	if err == nil {
-		return nil
+	if !errors.Is(err, fsutil.ErrNotReplaceable) {
+		// With any other error, such as a full disk, writing it directly would
+		// destroy the file.
+		return err
 	}
 
-	// Some files can't be replaced, such as one that's mounted into a
-	// container on its own.
 	logger.Debugf("writing %s directly: %v", path, err)
 	if err := os.WriteFile(path, data, configFilePerm); err != nil {
 		return err
@@ -75,22 +90,22 @@ func restrictPermissions(path string) {
 // recoverConfigFile restores the previous version of a config file that's empty
 // or damaged. It returns what it did, or an empty string if the file is fine or
 // if there's nothing to restore.
-func recoverConfigFile(path string) (string, error) {
+func (i *Config) recoverConfigFile(path string) (string, error) {
 	current, err := os.ReadFile(path)
-	if err != nil || isUsableConfig(current) {
+	if err != nil || i.isCompleteConfig(current) {
 		// reading it again reports the error
 		return "", nil
 	}
 
 	previous, err := os.ReadFile(path + previousConfigSuffix)
-	if err != nil || !isUsableConfig(previous) {
+	if err != nil || !i.isCompleteConfig(previous) {
 		return "", nil
 	}
 
 	message := fmt.Sprintf("The config file %s was empty.", path)
 	if len(current) > 0 {
 		damaged := path + damagedConfigSuffix + time.Now().Format("20060102-150405")
-		if err := writeFilePrivate(damaged, current); err != nil {
+		if err := fsutil.WriteNewCopy(path, damaged, current, configFilePerm); err != nil {
 			return "", fmt.Errorf("keeping the damaged config file: %w", err)
 		}
 		message = fmt.Sprintf("The config file %s was damaged. It was kept as %s.", path, damaged)

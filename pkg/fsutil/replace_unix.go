@@ -10,8 +10,33 @@ import (
 	"syscall"
 )
 
-// copyOwner gives f the owner and group of the file at path, if there is one.
-func copyOwner(path string, f *os.File) error {
+// hasSeveralNames returns true if the file has hard links.
+func hasSeveralNames(path string) (bool, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false, err
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	return ok && !info.IsDir() && stat.Nlink > 1, nil
+}
+
+func isReadOnly(err error) bool {
+	return errors.Is(err, syscall.EROFS)
+}
+
+// canWriteInstead returns true if a file can't be replaced because of what it
+// is or where it is, and not because of a problem with the disk.
+func canWriteInstead(err error) bool {
+	for _, e := range []error{syscall.EBUSY, syscall.EXDEV, syscall.EPERM, syscall.EACCES} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
+}
+
+// copyAccess gives f the owner and group of the file at path, if there is one.
+func copyAccess(path string, f *os.File) error {
 	old, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {

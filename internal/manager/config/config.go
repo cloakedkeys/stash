@@ -421,7 +421,7 @@ func GetInstance() *Config {
 }
 
 func (i *Config) load(f string) error {
-	message, err := recoverConfigFile(f)
+	message, err := i.recoverConfigFile(f)
 	if err != nil {
 		return err
 	}
@@ -654,7 +654,7 @@ func (i *Config) writeNoLock() error {
 		return err
 	}
 
-	return writeConfigFile(i.filePath, data)
+	return i.writeConfigFile(i.filePath, data)
 }
 
 func (i *Config) Marshal() ([]byte, error) {
