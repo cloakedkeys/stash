@@ -40,3 +40,8 @@ func (qb *ImageStore) MergeUserData(ctx context.Context, destinationID int, sour
 
 	return nil
 }
+
+// LockForMerge does nothing: SQLite has one writer at a time.
+func (qb *ImageStore) LockForMerge(ctx context.Context, ids []int) error {
+	return nil
+}

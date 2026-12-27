@@ -3,6 +3,7 @@
 package database_test
 
 import (
+	"archive/zip"
 	"context"
 	"os"
 	"path/filepath"
@@ -12,8 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/stashapp/stash/pkg/file"
+	"github.com/stashapp/stash/pkg/gallery"
 	"github.com/stashapp/stash/pkg/image"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/models/paths"
 )
 
 type mergeImages struct {
@@ -214,7 +217,8 @@ func TestImageMergeDetails(t *testing.T) {
 
 			fields, err := db.Image().GetCustomFields(ctx, dest)
 			require.NoError(t, err)
-			assert.Equal(t, map[string]interface{}{"Field": "dest", "other": "a"}, fields)
+			// names are as stored, where case matters
+			assert.Equal(t, map[string]interface{}{"Field": "dest", "field": "a", "other": "a"}, fields)
 
 			// the gallery of the folder has it because of its file
 			galleries, oCounts := []int{made, folder}, []int{3, 3}
@@ -222,8 +226,143 @@ func TestImageMergeDetails(t *testing.T) {
 				galleries, oCounts = []int{made}, []int{1, 0}
 			}
 			assert.ElementsMatch(t, galleries, got.GalleryIDs.List())
-			assert.ElementsMatch(t, galleries, added)
+			assert.ElementsMatch(t, []int{made, folder}, added, "both lost an image")
 			assert.Equal(t, oCounts, []int{got.OCounter, gotOther.OCounter})
 		})
 	}
+}
+
+// Names that only differ in case are different fields, as they are stored.
+func TestImageMergeCustomFieldCase(t *testing.T) {
+	runWithRollbackTxn(t, "case", func(t *testing.T, ctx context.Context) {
+		m := newMergeImages(ctx, t)
+		dest, a := m.image("dest", m.file("dest.jpg")), m.image("a", m.file("a.jpg"))
+		p := models.NewImagePartial()
+		p.CustomFields.Full = map[string]interface{}{"Code": "upper", "code": "lower"}
+		_, err := db.Image().UpdatePartial(ctx, a, p)
+		require.NoError(t, err)
+
+		_, _, err = m.service.Merge(ctx, []int{a}, dest, m.deleter(), db.Gallery(), image.MergeOptions{})
+		require.NoError(t, err)
+		fields, err := db.Image().GetCustomFields(ctx, dest)
+		require.NoError(t, err)
+		assert.Equal(t, map[string]interface{}{"Code": "upper", "code": "lower"}, fields)
+	})
+}
+
+// The database still lists a file in a zip that was removed from it outside of
+// Stash. Removing the other one empties the zip, which would delete the
+// destination with it.
+func TestImageMergeZipWithoutDestination(t *testing.T) {
+	runWithRollbackTxn(t, "zip", func(t *testing.T, ctx context.Context) {
+		m := newMergeImages(ctx, t)
+		zipPath := filepath.Join(m.dir, "gallery.zip")
+		out, err := os.Create(zipPath)
+		require.NoError(t, err)
+		w := zip.NewWriter(out)
+		entry, err := w.Create("remove.jpg")
+		require.NoError(t, err)
+		_, err = entry.Write([]byte("remove"))
+		require.NoError(t, err)
+		require.NoError(t, w.Close())
+		require.NoError(t, out.Close())
+
+		zipFile := &models.BaseFile{Path: zipPath, Basename: "gallery.zip", ParentFolderID: m.folder.ID}
+		require.NoError(t, db.File().Create(ctx, zipFile))
+		zipFolder := &models.Folder{Path: zipPath, ZipFileID: &zipFile.ID, ParentFolderID: &m.folder.ID}
+		require.NoError(t, db.Folder().Create(ctx, zipFolder))
+		inZip := func(name string) *models.ImageFile {
+			f := &models.ImageFile{BaseFile: &models.BaseFile{Path: filepath.Join(zipPath, name), Basename: name, ParentFolderID: zipFolder.ID, ZipFileID: &zipFile.ID}}
+			require.NoError(t, db.File().Create(ctx, f))
+			return f
+		}
+		dest, src := m.image("keep", inZip("keep.jpg")), m.image("remove", inZip("remove.jpg"))
+
+		d := m.deleter()
+		defer d.Rollback()
+		sources, _, err := m.service.Merge(ctx, []int{src}, dest, d, db.Gallery(), image.MergeOptions{DeleteSourceFiles: true})
+		require.NoError(t, err)
+		galleries := &gallery.Service{Repository: db.Gallery(), ImageService: m.service, File: db.File(), Folder: db.Folder()}
+		require.NoError(t, galleries.PrepareZipRewrites(ctx, d, false))
+		require.Nil(t, m.find(ctx, dest), "the zip took it with it")
+
+		err = m.service.MergeFinished(ctx, dest, sources, d, false)
+		require.ErrorContains(t, err, "Scan the zip file first")
+	})
+}
+
+// Generated files are named after the checksum of the main file, which other
+// images can have as well.
+func TestImageMergeGeneratedFiles(t *testing.T) {
+	runWithRollbackTxn(t, "generated", func(t *testing.T, ctx context.Context) {
+		m := newMergeImages(ctx, t)
+		p := paths.NewPaths(filepath.Join(m.dir, "generated"), "")
+		thumb := func(checksum string) string { return p.Generated.Thumbnail(checksum, models.DefaultGthumbWidth).Path }
+		newFile := func(name string) *models.ImageFile {
+			f := m.file(name)
+			f.Fingerprints = models.Fingerprints{{Type: models.FingerprintTypeMD5, Fingerprint: name}}
+			require.NoError(t, db.File().Update(ctx, f))
+			require.NoError(t, os.MkdirAll(filepath.Dir(thumb(name)), 0700))
+			require.NoError(t, os.WriteFile(thumb(name), []byte(name), 0600))
+			return f
+		}
+		shared := newFile("shared.jpg")
+		m.image("other", shared)
+		dest, withShared, own, moved := m.image("dest", newFile("dest.jpg")), m.image("shared", shared), m.image("own", newFile("own.jpg")), m.image("moved", newFile("moved.jpg"))
+
+		merge := func(sources []int, deleteFiles bool) {
+			d := &image.FileDeleter{Deleter: file.NewDeleter(), Paths: &p}
+			merged, _, err := m.service.Merge(ctx, sources, dest, d, db.Gallery(), image.MergeOptions{DeleteSourceFiles: deleteFiles})
+			require.NoError(t, err)
+			require.NoError(t, m.service.MergeFinished(ctx, dest, merged, d, true))
+			d.Commit()
+		}
+		merge([]int{withShared, own}, true)
+		merge([]int{moved}, false)
+
+		for name, kept := range map[string]bool{"shared.jpg": true, "own.jpg": false, "moved.jpg": true, "dest.jpg": true} {
+			_, err := os.Stat(thumb(name))
+			assert.Equal(t, kept, err == nil, name)
+		}
+	})
+}
+
+// Merging B into C while A is merged into B: C gets A's file as well.
+func TestImageMergeAtTheSameTime(t *testing.T) {
+	var a, b, c int
+	var m *mergeImages
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		m = newMergeImages(ctx, t)
+		a, b, c = m.image("a", m.file("a.jpg")), m.image("b", m.file("b.jpg")), m.image("c", m.file("c.jpg"))
+		return nil
+	}))
+	defer func() {
+		_ = withTxn(func(ctx context.Context) error {
+			for _, id := range []int{a, b, c} {
+				_ = db.Image().Destroy(ctx, id)
+			}
+			return nil
+		})
+	}()
+
+	done := make(chan error)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		if _, _, err := m.service.Merge(ctx, []int{a}, b, m.deleter(), db.Gallery(), image.MergeOptions{}); err != nil {
+			return err
+		}
+		go func() {
+			done <- withTxn(func(ctx context.Context) error {
+				_, _, err := m.service.Merge(ctx, []int{b}, c, m.deleter(), db.Gallery(), image.MergeOptions{})
+				return err
+			})
+		}()
+		waitUntilBlocked(ctx, t)
+		return nil
+	}))
+	require.NoError(t, <-done)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		m.ctx = ctx
+		assert.ElementsMatch(t, []string{"a.jpg", "b.jpg", "c.jpg"}, m.fileNames(c))
+		return nil
+	}))
 }

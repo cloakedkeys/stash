@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/doug-martin/goqu/v9"
 )
@@ -39,4 +40,20 @@ func (qb *ImageStore) MergeUserData(ctx context.Context, destinationID int, sour
 	}
 
 	return nil
+}
+
+// LockForMerge locks the rows of the images, in the order of their IDs, so
+// that two merges of the same images can't wait for each other.
+func (qb *ImageStore) LockForMerge(ctx context.Context, ids []int) error {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	return batchExec(ids, defaultBatchSize, func(batch []int) error {
+		args := make([]interface{}, len(batch))
+		for i, id := range batch {
+			args[i] = id
+		}
+		_, err := dbWrapper.Exec(ctx, "SELECT id FROM "+imageTable+" WHERE id IN "+getInBinding(len(batch))+" ORDER BY id FOR UPDATE", args...)
+		return err
+	})
 }

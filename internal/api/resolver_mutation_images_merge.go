@@ -38,7 +38,6 @@ func (r *mutationResolver) ImagesMerge(ctx context.Context, input ImagesMergeInp
 		sources, galleryIDs, err = r.imageService.Merge(ctx, sourceIDs, destID, fileDeleter, r.repository.Gallery, image.MergeOptions{
 			IncludeOCounter:   utils.IsTrue(input.OCounter),
 			DeleteSourceFiles: deleteFiles,
-			DeleteGenerated:   deleteGenerated,
 		})
 		if err != nil {
 			return err
@@ -59,7 +58,10 @@ func (r *mutationResolver) ImagesMerge(ctx context.Context, input ImagesMergeInp
 		}
 
 		// images in a zip are removed from it once per zip, after all of them are marked
-		return r.galleryService.PrepareZipRewrites(ctx, fileDeleter, deleteGenerated)
+		if err := r.galleryService.PrepareZipRewrites(ctx, fileDeleter, deleteGenerated); err != nil {
+			return err
+		}
+		return r.imageService.MergeFinished(ctx, destID, sources, fileDeleter, deleteGenerated)
 	}); err != nil {
 		fileDeleter.Rollback()
 		return nil, err

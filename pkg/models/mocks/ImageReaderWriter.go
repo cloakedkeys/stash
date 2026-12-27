@@ -635,6 +635,20 @@ func (_m *ImageReaderWriter) MergeUserData(ctx context.Context, destinationID in
 	return r0
 }
 
+// LockForMerge provides a mock function with given fields: ctx, ids
+func (_m *ImageReaderWriter) LockForMerge(ctx context.Context, ids []int) error {
+	ret := _m.Called(ctx, ids)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, []int) error); ok {
+		r0 = rf(ctx, ids)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // OCount provides a mock function with given fields: ctx
 func (_m *ImageReaderWriter) OCount(ctx context.Context) (int, error) {
 	ret := _m.Called(ctx)

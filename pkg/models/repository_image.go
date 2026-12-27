@@ -97,6 +97,9 @@ type ImageWriter interface {
 	RemoveFileID(ctx context.Context, id int, fileID FileID) error
 	// MergeUserData gives the destination the ratings, favorites and O-counts of all users.
 	MergeUserData(ctx context.Context, destinationID int, sourceIDs []int, includeOCounter bool) error
+	// LockForMerge makes other transactions wait that change these images,
+	// until this one ends. It does nothing where only one can write at a time.
+	LockForMerge(ctx context.Context, ids []int) error
 	IncrementOCounter(ctx context.Context, id int) (int, error)
 	DecrementOCounter(ctx context.Context, id int) (int, error)
 	ResetOCounter(ctx context.Context, id int) (int, error)
