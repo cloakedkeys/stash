@@ -79,6 +79,8 @@ export const SceneDuplicateChecker: React.FC = () => {
   const currentPage = Number.parseInt(query.get("page") ?? "1", 10);
   const pageSize = Number.parseInt(query.get("size") ?? "20", 10);
   const matchStashID = query.get("stashID") === "true";
+  // only show the groups with this scene
+  const onlySceneID = query.get("scene") ?? undefined;
   const hashDistance = Number.parseInt(query.get("distance") ?? "0", 10);
   const durationDiff = Number.parseFloat(
     query.get("durationDiff") ?? defaultDurationDiff
@@ -114,12 +116,16 @@ export const SceneDuplicateChecker: React.FC = () => {
   });
 
   const scenes = useMemo(() => {
-    const groups = data?.findDuplicateScenes ?? [];
+    // Not with the scene filter, which decides the scenes that are compared. One
+    // scene alone has no duplicates.
+    const groups = (data?.findDuplicateScenes ?? []).filter(
+      (group) => !onlySceneID || group.some((s) => s.id === onlySceneID)
+    );
     // Sort by total file size descending (largest groups first)
     return [...groups].sort((a, b) => {
       return getGroupTotalSize(b) - getGroupTotalSize(a);
     });
-  }, [data?.findDuplicateScenes]);
+  }, [data?.findDuplicateScenes, onlySceneID]);
 
   const { data: missingPhash } = GQL.useFindScenesQuery({
     skip: matchStashID,
@@ -182,6 +188,8 @@ export const SceneDuplicateChecker: React.FC = () => {
 
   if (loading) return <LoadingIndicator />;
   if (!data) return <ErrorMessage error="Error searching for duplicates." />;
+
+  const onlyScene = scenes.flat().find((s) => s.id === onlySceneID);
 
   const filteredScenes = scenes.slice(
     (currentPage - 1) * pageSize,
@@ -770,6 +778,29 @@ export const SceneDuplicateChecker: React.FC = () => {
         <h4>
           <FormattedMessage id="dupe_check.title" />
         </h4>
+        {onlySceneID && (
+          <p className="only-scene">
+            <FormattedMessage
+              id="dupe_check.only_scene"
+              values={{
+                scene: (
+                  <Link to={`/scenes/${onlySceneID}`}>
+                    {onlyScene ? objectTitle(onlyScene) : `#${onlySceneID}`}
+                  </Link>
+                ),
+              }}
+            />
+            <Button
+              variant="link"
+              onClick={() => {
+                setQuery({ scene: undefined, page: undefined });
+                resetCheckboxSelection();
+              }}
+            >
+              <FormattedMessage id="dupe_check.show_all" />
+            </Button>
+          </p>
+        )}
         <Form>
           <Form.Group>
             <Form.Check

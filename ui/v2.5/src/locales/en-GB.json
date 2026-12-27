@@ -1370,6 +1370,7 @@
     },
     "found_sets": "{setCount, plural, one{# set of duplicates found.} other {# sets of duplicates found.}}",
     "match_stash_id": "Match by Stash ID",
+    "only_scene": "Only showing duplicates of {scene}.",
     "only_select_matching_codecs": "Only select if all codecs match in the duplicate group",
     "options": {
       "exact": "Exact",
@@ -1388,6 +1389,8 @@
     "select_oldest": "Select the oldest file in the duplicate group",
     "select_options": "Select Options…",
     "select_youngest": "Select the youngest file in the duplicate group",
+    "show_all": "Show all duplicates",
+    "similar_scenes": "Similar scenes",
     "title": "Duplicate Scenes"
   },
   "duplicated": "Duplicated",

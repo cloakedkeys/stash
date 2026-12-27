@@ -7,7 +7,7 @@ import {
   FormattedTime,
   useIntl,
 } from "react-intl";
-import { useHistory } from "react-router-dom";
+import { Link, useHistory } from "react-router-dom";
 import { TruncatedText } from "src/components/Shared/TruncatedText";
 import { DeleteFilesDialog } from "src/components/Shared/DeleteFilesDialog";
 import { DeletePrimaryFileNote } from "./DeletePrimaryFileNote";
@@ -88,6 +88,13 @@ const FileInfoPanel: React.FC<IFileInfoPanelProps> = (
           truncate
           internal
         />
+        {phash && (
+          <TextField id="dupe_check.title">
+            <Link to={NavUtils.makeSimilarScenesUrl(props.sceneID)}>
+              <FormattedMessage id="dupe_check.similar_scenes" />
+            </Link>
+          </TextField>
+        )}
         <TextField id="path">
           <span className="d-flex align-items-center">
             <TruncatedText text={props.file.path} />
