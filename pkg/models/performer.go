@@ -201,6 +201,7 @@ type PerformerFilterType struct {
 	Performers *MultiCriterionInput `json:"performers"`
 	// Filter by autotag ignore value
 	IgnoreAutoTag *bool `json:"ignore_auto_tag"`
+	Organized     *bool `json:"organized"`
 	// Filter by birthdate
 	Birthdate *DateCriterionInput `json:"birth_date"`
 	// Filter by death date
@@ -229,6 +230,7 @@ type PerformerFilterType struct {
 type PerformerCreateInput struct {
 	Name           string           `json:"name"`
 	Disambiguation *string          `json:"disambiguation"`
+	SortName       *string          `json:"sort_name"`
 	URL            *string          `json:"url"` // deprecated
 	Urls           []string         `json:"urls"`
 	Gender         *GenderEnum      `json:"gender"`
@@ -263,6 +265,7 @@ type PerformerCreateInput struct {
 	HairColor     *string        `json:"hair_color"`
 	Weight        *int           `json:"weight"`
 	IgnoreAutoTag *bool          `json:"ignore_auto_tag"`
+	Organized     *bool          `json:"organized"`
 
 	CustomFields map[string]interface{} `json:"custom_fields"`
 }
@@ -271,6 +274,7 @@ type PerformerUpdateInput struct {
 	ID             string           `json:"id"`
 	Name           *string          `json:"name"`
 	Disambiguation *string          `json:"disambiguation"`
+	SortName       *string          `json:"sort_name"`
 	URL            *string          `json:"url"` // deprecated
 	Urls           []string         `json:"urls"`
 	Gender         *GenderEnum      `json:"gender"`
@@ -305,6 +309,7 @@ type PerformerUpdateInput struct {
 	HairColor     *string        `json:"hair_color"`
 	Weight        *int           `json:"weight"`
 	IgnoreAutoTag *bool          `json:"ignore_auto_tag"`
+	Organized     *bool          `json:"organized"`
 
 	CustomFields CustomFieldsInput `json:"custom_fields"`
 }

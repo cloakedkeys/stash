@@ -15,6 +15,7 @@ interface ISceneCardGrid {
   zoomIndex: number;
   onSelectChange: (id: string, selected: boolean, shiftKey: boolean) => void;
   fromGroupId?: string;
+  showLastPlayed?: boolean;
   onMove?: (srcIds: string[], targetId: string, after: boolean) => void;
 }
 
@@ -29,6 +30,7 @@ export const SceneCardGrid: React.FC<ISceneCardGrid> = PatchComponent(
     zoomIndex,
     onSelectChange,
     fromGroupId,
+    showLastPlayed,
     onMove,
   }) => {
     const [componentRef, { width: containerWidth }] = useContainerDimensions();
@@ -51,6 +53,7 @@ export const SceneCardGrid: React.FC<ISceneCardGrid> = PatchComponent(
               onSelectChange(scene.id, selected, shiftKey)
             }
             fromGroupId={fromGroupId}
+            showLastPlayed={showLastPlayed}
             onMove={
               scene.groups.some((g) => g.group.id === fromGroupId)
                 ? onMove

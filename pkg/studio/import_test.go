@@ -10,6 +10,7 @@ import (
 	"github.com/stashapp/stash/pkg/models/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 const invalidImage = "aW1hZ2VCeXRlcw&&"
@@ -383,4 +384,16 @@ func TestUpdate(t *testing.T) {
 	assert.NotNil(t, err)
 
 	db.AssertExpectations(t)
+}
+
+// An existing studio can't be put inside its own child.
+func TestImporterUpdateParentLoop(t *testing.T) {
+	db := mocks.NewDatabase()
+	const parentID, childID = 1, 2
+	db.Studio.On("Find", testCtx, childID).Return(&models.Studio{ID: childID, ParentID: new(int(parentID))}, nil)
+	db.Studio.On("Find", testCtx, parentID).Return(&models.Studio{ID: parentID}, nil)
+
+	i := Importer{ReaderWriter: db.Studio, studio: models.Studio{Name: "parent", ParentID: new(int(childID))}}
+	require.ErrorIs(t, i.Update(testCtx, parentID), ErrStudioOwnAncestor)
+	db.Studio.AssertNotCalled(t, "Update", testCtx, mock.Anything)
 }

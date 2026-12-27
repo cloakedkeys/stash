@@ -43,6 +43,7 @@ import {
   faTimes,
   faUser,
   faVideo,
+  faClockRotateLeft,
 } from "@fortawesome/free-solid-svg-icons";
 import { baseURL } from "src/core/createClient";
 import { PatchComponent } from "src/patch";
@@ -68,6 +69,10 @@ const messages = defineMessages({
   markers: {
     id: "markers",
     defaultMessage: "Markers",
+  },
+  history: {
+    id: "watch_history",
+    defaultMessage: "Watch history",
   },
   performers: {
     id: "performers",
@@ -144,6 +149,12 @@ const allMenuItems: INavbarMenuItem[] = [
     href: "/scenes/markers",
     icon: faMapMarkerAlt,
     hotkey: "g k",
+  },
+  {
+    name: "history",
+    message: messages.history,
+    href: "/scenes/history",
+    icon: faClockRotateLeft,
   },
   {
     name: "galleries",
@@ -427,10 +438,18 @@ export const MainNavbar: React.FC = () => {
                   isMenuItemActive(item, menuItems, loc.pathname, loc.search)
                 }
               >
-                <Button className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center">
+                <Button
+                  className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center"
+                  onFocus={(event) =>
+                    event.currentTarget.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                    })
+                  }
+                >
                   <Icon
                     icon={item.icon}
-                    className="nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0"
+                    className="nav-menu-icon mb-2 mb-xl-0"
                   />
                   <span>
                     {item.message
