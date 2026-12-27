@@ -7,11 +7,13 @@ import (
 
 	"github.com/stashapp/stash/internal/api/urlbuilders"
 	"github.com/stashapp/stash/internal/manager"
+	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/models"
+	scenePkg "github.com/stashapp/stash/pkg/scene"
 	"github.com/stashapp/stash/pkg/signedurl"
 )
 
-func (r *queryResolver) SceneStreams(ctx context.Context, id *string) ([]*manager.SceneStreamEndpoint, error) {
+func (r *queryResolver) SceneStreams(ctx context.Context, id *string, fileID *string) ([]*manager.SceneStreamEndpoint, error) {
 	sceneID, err := strconv.Atoi(*id)
 	if err != nil {
 		return nil, err
@@ -23,17 +25,30 @@ func (r *queryResolver) SceneStreams(ctx context.Context, id *string) ([]*manage
 		var err error
 		scene, err = r.repository.Scene.Find(ctx, sceneID)
 
-		if scene != nil {
-			err = scene.LoadPrimaryFile(ctx, r.repository.File)
+		if err != nil || scene == nil {
+			return err
 		}
 
-		return err
+		if fileID != nil {
+			return scene.LoadFiles(ctx, r.repository.Scene)
+		}
+		return scene.LoadPrimaryFile(ctx, r.repository.File)
 	}); err != nil {
 		return nil, err
 	}
 
 	if scene == nil {
 		return nil, fmt.Errorf("scene with id %d not found", sceneID)
+	}
+
+	if fileID != nil {
+		fileIDInt, err := strconv.Atoi(*fileID)
+		if err != nil {
+			return nil, fmt.Errorf("converting file id: %w", err)
+		}
+		if scene = scenePkg.WithFile(scene, models.FileID(fileIDInt)); scene == nil {
+			return nil, fmt.Errorf("file with id %d is not a file of scene %d", fileIDInt, sceneID)
+		}
 	}
 
 	config := manager.GetInstance().Config
@@ -43,6 +58,11 @@ func (r *queryResolver) SceneStreams(ctx context.Context, id *string) ([]*manage
 
 	streamURL := builder.GetStreamURL()
 	signURL(ctx, config, streamURL, signedurl.DerivePrefix(streamURL.Path))
+	if fileID != nil {
+		query := streamURL.Query()
+		query.Set(ffmpeg.FileIDParam, *fileID)
+		streamURL.RawQuery = query.Encode()
+	}
 
 	return manager.GetSceneStreamPaths(scene, streamURL, config.GetMaxStreamingTranscodeSize())
 }

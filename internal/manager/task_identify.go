@@ -383,6 +383,7 @@ func (j *IdentifyJob) getSources() ([]identify.ScraperSource, error) {
 					endpoint:               stashBox.Endpoint,
 					txnManager:             instance.Repository.TxnManager,
 					sceneFingerprintGetter: instance.SceneService,
+					rejections:             instance.Repository.Scene,
 					matcher:                matcher,
 				},
 				RemoteSite: stashBox.Endpoint,
@@ -511,6 +512,7 @@ type stashboxSource struct {
 
 	txnManager             models.TxnManager
 	sceneFingerprintGetter sceneFingerprintGetter
+	rejections             models.SceneStashBoxRejectionReader
 	matcher                match.SceneRelationships
 }
 
@@ -520,9 +522,13 @@ type sceneFingerprintGetter interface {
 
 func (s stashboxSource) ScrapeScenes(ctx context.Context, sceneID int) ([]*models.ScrapedScene, error) {
 	var fps []models.Fingerprints
+	var rejected [][]models.StashBoxRejection
 	if err := txn.WithReadTxn(ctx, s.txnManager, func(ctx context.Context) error {
 		var err error
-		fps, err = s.sceneFingerprintGetter.GetScenesFingerprints(ctx, []int{sceneID})
+		if fps, err = s.sceneFingerprintGetter.GetScenesFingerprints(ctx, []int{sceneID}); err != nil {
+			return err
+		}
+		rejected, err = s.rejections.GetManyStashBoxRejections(ctx, []int{sceneID})
 		return err
 	}); err != nil {
 		return nil, fmt.Errorf("error getting scene fingerprints: %w", err)
@@ -532,6 +538,7 @@ func (s stashboxSource) ScrapeScenes(ctx context.Context, sceneID int) ([]*model
 	if err != nil {
 		return nil, fmt.Errorf("error querying stash-box using scene ID %d: %w", sceneID, err)
 	}
+	results = withoutRejectedMatches(results, sceneID, s.endpoint, rejected[0])
 
 	if err := txn.WithReadTxn(ctx, s.txnManager, func(ctx context.Context) error {
 		for _, ret := range results {
@@ -549,6 +556,20 @@ func (s stashboxSource) ScrapeScenes(ctx context.Context, sceneID int) ([]*model
 	}
 
 	return nil, nil
+}
+
+// withoutRejectedMatches leaves out what the user marked as a wrong match for
+// the scene.
+func withoutRejectedMatches(results []*models.ScrapedScene, sceneID int, endpoint string, rejected []models.StashBoxRejection) []*models.ScrapedScene {
+	return slices.DeleteFunc(results, func(result *models.ScrapedScene) bool {
+		skip := result.RemoteSiteID != nil && slices.ContainsFunc(rejected, func(r models.StashBoxRejection) bool {
+			return r.Endpoint == endpoint && r.StashID == *result.RemoteSiteID
+		})
+		if skip {
+			logger.Infof("Skipping stash-box scene %s for scene %d, since it was marked as a wrong match", *result.RemoteSiteID, sceneID)
+		}
+		return skip
+	})
 }
 
 func (s stashboxSource) String() string {

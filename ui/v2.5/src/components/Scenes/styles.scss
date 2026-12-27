@@ -1034,3 +1034,12 @@ input[type="range"].blue-slider {
     }
   }
 }
+
+.scene-card__last-played {
+  color: $text-muted;
+  font-size: 0.85em;
+
+  .fa-icon {
+    margin-right: 0.4em;
+  }
+}

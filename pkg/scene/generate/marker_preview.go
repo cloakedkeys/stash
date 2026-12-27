@@ -169,8 +169,10 @@ func (g Generator) SceneMarkerWebp(ctx context.Context, path string, hash string
 
 func (g Generator) sceneMarkerWebp(path string, options sceneMarkerOptions) generateFn {
 	return func(lockCtx *fsutil.LockContext, tmpFn string) error {
-		var videoFilter ffmpeg.VideoFilter
-		videoFilter = videoFilter.SquarePixels(g.SampleAspectRatio)
+		videoFilter := g.FlatVR
+		if videoFilter == "" {
+			videoFilter = videoFilter.SquarePixels(g.SampleAspectRatio)
+		}
 		videoFilter = videoFilter.ScaleWidth(markerPreviewWidth)
 		videoFilter = videoFilter.Fps(markerWebpFPS)
 
@@ -235,10 +237,16 @@ func (g Generator) sceneMarkerScreenshot(input string, options SceneMarkerScreen
 	return func(lockCtx *fsutil.LockContext, tmpFn string) error {
 		ssOptions := transcoder.ScreenshotOptions{
 			SampleAspectRatio: g.SampleAspectRatio,
+			Filter:            g.FlatVR,
 			OutputPath:        tmpFn,
 			OutputType:        transcoder.ScreenshotOutputTypeImage2,
 			Quality:           markerScreenshotQuality,
 			Width:             options.Width,
+		}
+
+		if g.FlatVR != "" {
+			// smaller than the video, and shouldn't be enlarged
+			ssOptions.Width = 0
 		}
 
 		if g.Range.IsPart() {

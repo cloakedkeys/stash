@@ -91,3 +91,48 @@ func TestLoadFromEnvNonEmpty(t *testing.T) {
 		})
 	}
 }
+
+func TestDisableCustomizationsAtStart(t *testing.T) {
+	original := pflag.CommandLine
+	t.Cleanup(func() { pflag.CommandLine = original })
+	flag := original.Lookup("disable-customizations")
+	require.NotNil(t, flag)
+
+	tests := []struct {
+		name  string
+		args  []string
+		env   string
+		saved bool
+		want  bool
+		// true if it can't be turned off in the settings
+		wantOverride bool
+	}{
+		{"nothing set", nil, "", false, false, false},
+		{"turned on in the settings", nil, "", true, true, false},
+		{"flag", []string{"--disable-customizations"}, "", false, true, true},
+		{"flag, off", []string{"--disable-customizations=false"}, "", true, true, false},
+		{"environment", nil, "true", false, true, true},
+		{"environment, as a number", nil, "1", false, true, true},
+		{"flag, with the environment off", []string{"--disable-customizations"}, "false", false, true, true},
+		{"environment, off", nil, "false", false, false, false},
+		{"environment, off, turned on in the settings", nil, "false", true, true, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pflag.CommandLine = pflag.NewFlagSet("stash", pflag.ContinueOnError)
+			pflag.Bool(flag.Name, false, flag.Usage)
+			require.NoError(t, pflag.CommandLine.Parse(tt.args))
+			t.Setenv("STASH_DISABLE_CUSTOMIZATIONS", tt.env)
+
+			cfg := &Config{main: koanf.New("."), overrides: koanf.New(".")}
+			require.NoError(t, cfg.main.Set(DisableCustomizations, tt.saved))
+			cfg.initOverrides()
+
+			assert.Equal(t, tt.want, cfg.GetDisableCustomizations())
+			assert.Equal(t, tt.wantOverride, cfg.HasOverride(DisableCustomizations))
+			// the config file keeps the choice from the settings
+			assert.Equal(t, tt.saved, cfg.main.Bool(DisableCustomizations))
+		})
+	}
+}

@@ -52,6 +52,9 @@ const (
 	resolutionParamKey = "resolution"
 	// TODO - setting the apikey in here isn't ideal
 	apiKeyParamKey = "apikey"
+
+	// FileIDParam chooses another file of the scene than the primary one
+	FileIDParam = "file_id"
 )
 
 type StreamType struct {
@@ -474,7 +477,7 @@ func serveHLSManifest(sm *StreamManager, w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	prefix := r.Header.Get("X-Forwarded-Prefix")
+	prefix := sanitizeProxyPrefix(r.Header.Get("X-Forwarded-Prefix"))
 
 	baseUrl := *r.URL
 	baseUrl.RawQuery = ""
@@ -483,6 +486,9 @@ func serveHLSManifest(sm *StreamManager, w http.ResponseWriter, r *http.Request,
 	urlQuery := url.Values{}
 
 	copyAuthParams(urlQuery, r.URL.Query())
+	if fileID := r.URL.Query().Get(FileIDParam); fileID != "" {
+		urlQuery.Set(FileIDParam, fileID)
+	}
 
 	if resolution != "" {
 		urlQuery.Set(resolutionParamKey, resolution)
@@ -598,6 +604,9 @@ func serveDASHManifest(sm *StreamManager, w http.ResponseWriter, r *http.Request
 	// over signed params since it is explicitly configured by the user.
 	// TODO - this needs to be handled outside of this package
 	copyAuthParams(urlQuery, r.URL.Query())
+	if fileID := r.URL.Query().Get(FileIDParam); fileID != "" {
+		urlQuery.Set(FileIDParam, fileID)
+	}
 
 	maxTranscodeSize := sm.config.GetMaxStreamingTranscodeSize().GetMaxResolution()
 	if resolution != "" {
@@ -629,7 +638,7 @@ func serveDASHManifest(sm *StreamManager, w http.ResponseWriter, r *http.Request
 	mediaDuration := mpd.Duration(time.Duration(duration * float64(time.Second)))
 	m := mpd.NewMPD(mpd.DASH_PROFILE_LIVE, mediaDuration.String(), "PT4.0S")
 
-	prefix := r.Header.Get("X-Forwarded-Prefix")
+	prefix := sanitizeProxyPrefix(r.Header.Get("X-Forwarded-Prefix"))
 
 	baseUrl := r.URL.JoinPath("/")
 	baseUrl.RawQuery = ""
@@ -986,4 +995,24 @@ func (sm *StreamManager) stopAndRemoveAll() {
 
 	// ensure nothing else can use the map
 	sm.runningStreams = nil
+}
+
+func sanitizeProxyPrefix(raw string) string {
+	prefix := strings.TrimRight(raw, "/")
+	if prefix == "" {
+		return ""
+	}
+	if !strings.HasPrefix(prefix, "/") || strings.HasPrefix(prefix, "//") || strings.ContainsAny(prefix, "\\\"'<> \t\r\n") {
+		return ""
+	}
+	for _, ch := range prefix {
+		if ch < 0x20 || ch == 0x7f {
+			return ""
+		}
+	}
+	u, err := url.Parse(prefix)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.RawQuery != "" || u.Fragment != "" {
+		return ""
+	}
+	return prefix
 }

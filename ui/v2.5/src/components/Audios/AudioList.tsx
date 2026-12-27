@@ -54,6 +54,7 @@ import { useZoomKeybinds } from "../List/ZoomSlider";
 import { FilteredListToolbar } from "../List/FilteredListToolbar";
 import { FilterTags } from "../List/FilterTags";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 function renderMetadataByline(result: GQL.FindAudiosQueryResult) {
   const duration = result?.data?.findAudios?.duration;
@@ -388,22 +389,24 @@ export const FilteredAudioList = PatchComponent(
     });
 
     const onEdit = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditAudiosDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     const onDelete = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteAudiosDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     useListOperationShortcuts({ hasSelection, onEdit, onDelete });
 
@@ -433,7 +436,15 @@ export const FilteredAudioList = PatchComponent(
       }
 
       // if there are selected items, play those
-      if (hasSelection) {
+      // so many ids don't fit into an address, but the filter does
+      // (all of them, as they are still)
+      const playFilter =
+        listSelect.allResults?.idsOnly &&
+        listSelect.allResults.isAllSelected &&
+        !listSelect.allResults.hasChanged;
+      if (hasSelection && !playFilter) {
+        // nor do some of them, nor what changed meanwhile
+        if (listSelect.allResults?.blocks()) return;
         playSelected();
         return;
       }
@@ -458,6 +469,7 @@ export const FilteredAudioList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       const selected =
         selectedItems.map((s) => {
           return {
@@ -491,6 +503,7 @@ export const FilteredAudioList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -510,6 +523,7 @@ export const FilteredAudioList = PatchComponent(
         text: `${intl.formatMessage({ id: "actions.merge" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: () => onMerge(),
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {
@@ -537,6 +551,8 @@ export const FilteredAudioList = PatchComponent(
         onDelete={onDelete}
         onPlay={onPlay}
         operationsMenuClassName="audio-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
+        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

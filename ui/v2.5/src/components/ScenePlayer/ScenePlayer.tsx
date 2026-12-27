@@ -24,8 +24,10 @@ import "./deferred-touch-seek";
 import "./big-buttons";
 import "./ab-loop-toggle";
 import "./ab-loop-range";
+import { getMarkerLoop } from "./marker-loop";
 import "./track-activity";
 import "./vrmode";
+import { getAutoVRType, getFileVRType, VRType } from "./vr-types";
 import "./media-session";
 import "./wake-sentinel";
 import cx from "classnames";
@@ -44,7 +46,13 @@ import {
   InteractiveContext,
 } from "src/hooks/Interactive/context";
 import { SceneInteractiveStatus } from "src/hooks/Interactive/status";
-import { canonicalLanguageCode, languageName } from "src/utils/caption";
+import {
+  canonicalLanguageCode,
+  getDefaultCaptionLanguage,
+  hasSavedCaptionStyle,
+  languageName,
+  sortCaptions,
+} from "src/utils/caption";
 import { isPartScene, scenePlaybackDuration } from "src/utils/scenePlayback";
 import { VIDEO_PLAYER_ID } from "./util";
 import { objectTitle } from "src/core/files";
@@ -61,6 +69,7 @@ import chromecast from "@silvermine/videojs-chromecast";
 import { registerStashChromecastTech } from "./chromecast-tech";
 import abLoopPlugin from "videojs-abloop";
 import ScreenUtils from "src/utils/screen";
+import { useHasVRTag } from "src/hooks/useVRTags";
 import { PatchComponent } from "src/patch";
 
 // register videojs plugins
@@ -275,7 +284,8 @@ interface IScenePlayerProps {
   hideScrubberOverride: boolean;
   autoplay?: boolean;
   permitLoop?: boolean;
-  initialTimestamp: number;
+  /** From the link, undefined if it has none */
+  initialTimestamp?: number;
   forceLoop?: boolean;
   endTime?: number | null;
   sendSetTimestamp: (setTimestamp: (value: number) => void) => void;
@@ -336,6 +346,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
 
     const [time, setTime] = useState(0);
     const [ready, setReady] = useState(false);
+    const [loadedSceneID, setLoadedSceneID] = useState<string>();
 
     const {
       interactive: interactiveClient,
@@ -356,7 +367,9 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
     const interactiveReady = useRef(false);
     const minimumPlayPercent = uiConfig?.minimumPlayPercent ?? 0;
     const trackActivity = uiConfig?.trackActivity ?? true;
-    const vrTag = uiConfig?.vrTag ?? undefined;
+    const captionLanguage = uiConfig?.captionLanguage;
+    const hasVRTag = useHasVRTag(scene.tags);
+    const vrAutoType = uiConfig?.vrAutoType;
 
     useEffect(() => {
       if (uiConfig?.enableChromecast) loadCastSdk();
@@ -444,6 +457,8 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
             backward: 10,
           },
         },
+        // remember the style the user chose for captions, in this browser
+        persistTextTrackSettings: true,
         html5: {
           preloadTextTracks: false,
           dash: {
@@ -611,10 +626,12 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
 
       /* biome-ignore lint/suspicious/noExplicitAny: intentional */
       const settings = (vjs as any).textTrackSettings;
-      settings.setValues({
-        backgroundColor: "#000",
-        backgroundOpacity: "0.5",
-      });
+      if (!hasSavedCaptionStyle()) {
+        settings.setValues({
+          backgroundColor: "#000",
+          backgroundOpacity: "0.5",
+        });
+      }
       settings.updateDisplay();
 
       vjs.focus();
@@ -678,19 +695,20 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       const player = getPlayer();
       if (!player) return;
 
-      const vrMenu = player.vrMenu();
+      const fileType = getFileVRType(scene.files[0]);
+      const isVRFile = !!fileType && fileType !== VRType.Off;
+      player.vrMenu().setShowButton(hasVRTag || isVRFile);
+    }, [getPlayer, scene, hasVRTag]);
 
-      let showButton = false;
-
-      if (vrTag) {
-        showButton = scene.tags.some((tag) => vrTag === tag.name);
-      }
-
-      vrMenu.setShowButton(showButton);
-    }, [getPlayer, scene, vrTag]);
+    // Open a VR scene in its mode, if that's turned on. This has to come after
+    // the button, and only once for a scene, to keep what the user chooses.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: scene also changes when it's edited or played
+    useEffect(() => {
+      const type = getAutoVRType(scene.files[0], hasVRTag, vrAutoType);
+      if (type) getPlayer()?.vrMenu().setType(type);
+    }, [getPlayer, scene.id, hasVRTag, vrAutoType]);
 
     // These controls belong to the scene, not to a source or queue entry.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: explicitly want to reset these whenever the scene changes
     useEffect(() => {
       const player = getPlayer();
       if (!player) return;
@@ -704,7 +722,41 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         end: false,
         enabled: false,
       });
+
+      const onLoaded = () => setLoadedSceneID(scene.id);
+      player.one("loadedmetadata", onLoaded);
+      return () => {
+        player.off("loadedmetadata", onLoaded);
+        setLoadedSceneID(undefined);
+      };
     }, [getPlayer, scene.id]);
+
+    // Loop a marker when it's opened, if that's turned on. It has to wait for the
+    // video, since the loop is cut off at the end of the one that's loaded. This
+    // also runs when moving to another marker of the scene.
+    const loopMarkers = uiConfig?.loopMarkers;
+    const showAbLoopControls = uiConfig?.showAbLoopControls;
+    useEffect(() => {
+      const player = getPlayer();
+      if (!player || !loopMarkers || loadedSceneID !== scene.id) return;
+
+      const loop = getMarkerLoop(_initialTimestamp, endTime, {
+        loopMarkers,
+        showAbLoopControls,
+      });
+      player.abLoopPlugin.setOptions({
+        ...player.abLoopPlugin.getOptions(),
+        ...(loop ?? { start: 0, end: false, enabled: false }),
+      });
+    }, [
+      getPlayer,
+      scene.id,
+      loadedSceneID,
+      _initialTimestamp,
+      endTime,
+      loopMarkers,
+      showAbLoopControls,
+    ]);
 
     // Player event handlers
     useEffect(() => {
@@ -885,9 +937,9 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         uiConfig?.alwaysStartFromBeginning ?? false;
       const resumeTime = scene.resume_time ?? 0;
 
-      let startPosition = _initialTimestamp;
+      let startPosition = _initialTimestamp ?? 0;
       if (
-        !startPosition &&
+        _initialTimestamp === undefined &&
         !alwaysStartFromBeginning &&
         duration > resumeTime
       ) {
@@ -909,7 +961,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         autoplay ||
         buttonEnabled ||
         (interfaceConfig?.autostartVideo ?? false) ||
-        _initialTimestamp > 0;
+        _initialTimestamp !== undefined;
       autostartIntent.current = auto.current;
 
       // let the source selector know whether playback is intended, so it doesn't
@@ -962,30 +1014,20 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       // Wait for the embedded lookup (including failure) before selecting among
       // all captions, so an early default cannot replace a saved language.
       const sourceSelector = player.sourceSelector();
-      function getDefaultLanguageCode() {
-        let languageCode = window.navigator.language;
-
-        if (languageCode.indexOf("-") !== -1) {
-          languageCode = languageCode.split("-")[0];
-        }
-
-        if (languageCode.indexOf("_") !== -1) {
-          languageCode = languageCode.split("_")[0];
-        }
-
-        return languageCode;
-      }
+      const defaultLanguage = getDefaultCaptionLanguage(
+        captionLanguage,
+        window.navigator.language
+      );
+      const isDefaultLanguage = (code: string) =>
+        !!defaultLanguage && canonicalLanguageCode(code) === defaultLanguage;
+      let hasDefault = false;
 
       if (scene.paths.caption && scene.captions && scene.captions.length > 0) {
-        const languageCode = getDefaultLanguageCode();
-        let hasDefault = false;
-
-        for (const caption of scene.captions) {
+        // the first one in the language to turn on is the default
+        for (const caption of sortCaptions(scene.captions)) {
           const lang = caption.language_code;
           const label = languageName(lang) + " (" + caption.caption_type + ")";
-          const setAsDefault =
-            !hasDefault &&
-            canonicalLanguageCode(languageCode) === canonicalLanguageCode(lang);
+          const setAsDefault = !hasDefault && isDefaultLanguage(lang);
           if (setAsDefault) {
             hasDefault = true;
           }
@@ -1028,6 +1070,13 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         const lang = track.language_code || "und";
         const language = languageName(lang);
         const title = track.title ? " - " + track.title : "";
+        // these have to be extracted first, so the browser's language isn't
+        // enough to turn one on
+        const setAsDefault =
+          !hasDefault && !!captionLanguage && isDefaultLanguage(lang);
+        if (setAsDefault) {
+          hasDefault = true;
+        }
         sourceSelector.addTextTrack(
           {
             src: captionURL.toString(),
@@ -1041,13 +1090,20 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
               ", #" +
               track.stream_index +
               ")",
-            default: false,
+            default: setAsDefault,
           },
           false
         );
       }
       sourceSelector.selectTextTrack();
-    }, [getPlayer, scene, embeddedCaptions, embeddedCaptionsError, isPart]);
+    }, [
+      getPlayer,
+      scene,
+      embeddedCaptions,
+      embeddedCaptionsError,
+      isPart,
+      captionLanguage,
+    ]);
 
     useEffect(() => {
       return () => {
@@ -1076,8 +1132,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       // Wait for colors
       markers.findColors(uniqueTagNames);
 
-      const showRangeTags =
-        !ScreenUtils.isMobile() && (uiConfig?.showRangeMarkers ?? true);
+      const showRangeTags = uiConfig?.showRangeMarkers ?? true;
       const timestampMarkers: IMarker[] = [];
       const rangeMarkers: IMarker[] = [];
 
@@ -1267,6 +1322,9 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       // until playback goes back before the end point
       let completed = false;
       function markerComplete(this: VideoJsPlayer) {
+        // an AB loop goes back to its start instead of moving on
+        if (this.abLoopPlugin.getOptions().enabled) return;
+
         const t = this.currentTime();
         if (t < end) {
           completed = false;
