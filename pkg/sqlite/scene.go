@@ -1840,7 +1840,7 @@ func (qb *SceneStore) CountPendingFingerprintSubmissions(ctx context.Context, en
 	return count(ctx, qb.pendingFingerprintsQuery(ctx, endpoint).Select(goqu.COUNT("*")))
 }
 
-func (qb *SceneStore) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool) ([][]*models.Scene, error) {
+func (qb *SceneStore) FindDuplicates(ctx context.Context, distance int, durationDiff float64, filter *models.SceneFilterType, stashID bool, rejected []models.ScenePair) ([][]*models.Scene, error) {
 	if stashID {
 		return qb.findDuplicatesByStashID(ctx, filter)
 	}
@@ -1946,7 +1946,7 @@ ORDER BY SUM(file_size) DESC;
 			return nil, err
 		}
 
-		dupeIds = utils.FindDuplicates(hashes, distance, durationDiff)
+		dupeIds = utils.FindDuplicates(hashes, distance, durationDiff, models.ScenePairFilter(rejected))
 	}
 
 	var duplicates [][]*models.Scene

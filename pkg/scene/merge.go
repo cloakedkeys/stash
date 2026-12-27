@@ -100,6 +100,10 @@ func (s *Service) Merge(ctx context.Context, sourceIDs []int, destinationID int,
 		return fmt.Errorf("merging user data: %w", err)
 	}
 
+	if err := s.Repository.MergeDuplicateRejections(ctx, destinationID, sourceIDs); err != nil {
+		return err
+	}
+
 	updated, err := s.Repository.UpdatePartial(ctx, destinationID, scenePartial)
 	if err != nil {
 		return fmt.Errorf("updating scene: %w", err)
