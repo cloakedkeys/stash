@@ -1124,6 +1124,12 @@ func (qb *PerformerStore) GetAliases(ctx context.Context, performerID int) ([]st
 	return performersAliasesTableMgr.get(ctx, performerID)
 }
 
+// GetAllAliases returns a map of performer id to its aliases. Lets callers that
+// need aliases for many performers avoid N+1 per-id lookups.
+func (qb *PerformerStore) GetAllAliases(ctx context.Context) (map[int][]string, error) {
+	return performersAliasesTableMgr.getAll(ctx)
+}
+
 func (qb *PerformerStore) GetURLs(ctx context.Context, performerID int) ([]string, error) {
 	return performersURLsTableMgr.get(ctx, performerID)
 }

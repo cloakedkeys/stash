@@ -646,9 +646,14 @@
           "description": "Disable the confirmation warning shown before running auto tag.",
           "heading": "Disable auto tag warning"
         },
+        "include_aliases": "Also look for the aliases of this performer",
         "longest_match_only": {
           "description": "Skip shorter performer names inside longer matches, such as Jane inside Jane Doe.",
           "heading": "Only match the longest performer names"
+        },
+        "use_performer_aliases": {
+          "description": "Also look for the aliases of performers. Names inside longer matches are always skipped then. If several performers have the same alias, all of them are added.",
+          "heading": "Use performer aliases"
         }
       },
       "auto_tag_based_on_filenames": "Auto tag content based on file paths.",
@@ -882,6 +887,11 @@
         }
       },
       "editing": {
+        "default_gender": {
+          "description": "Used for new performers if no gender is given.",
+          "heading": "Default gender",
+          "none": "None"
+        },
         "auto_save_confirmed_fields": {
           "description": "Save scene changes to tags, performers and other picked fields without pressing Save.",
           "heading": "Auto-save on selection"

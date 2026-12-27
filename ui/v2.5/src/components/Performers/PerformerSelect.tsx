@@ -10,11 +10,11 @@ import cx from "classnames";
 
 import * as GQL from "src/core/generated-graphql";
 import {
-  usePerformerCreate,
   queryFindPerformersByIDForSelect,
   queryFindPerformersForSelect,
 } from "src/core/StashService";
 import { useConfigurationContext } from "src/hooks/Config";
+import { useCreatePerformer } from "src/hooks/useDefaultGender";
 import { useIntl } from "react-intl";
 import { defaultMaxOptionsShown } from "src/core/config";
 import { ListFilterModel } from "src/models/list-filter/filter";
@@ -89,7 +89,7 @@ const _PerformerSelect: React.FC<
       ) => React.ReactNode;
     }
 > = (props) => {
-  const [createPerformer] = usePerformerCreate();
+  const createPerformer = useCreatePerformer();
 
   const { configuration } = useConfigurationContext();
   const intl = useIntl();
@@ -292,9 +292,7 @@ const _PerformerSelect: React.FC<
   };
 
   const onCreate = async (name: string) => {
-    const result = await createPerformer({
-      variables: { input: { name } },
-    });
+    const result = await createPerformer({ name });
     return {
       value: result.data!.performerCreate!.id,
       item: result.data!.performerCreate!,

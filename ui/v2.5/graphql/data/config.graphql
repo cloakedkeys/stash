@@ -207,6 +207,7 @@ fragment ConfigDefaultSettingsData on ConfigDefaultSettingsResult {
 
   autoTag {
     longest_match_only
+    use_performer_aliases
     performers
     studios
     tags
