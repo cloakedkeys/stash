@@ -169,6 +169,12 @@ const (
 	// http proxy url if required
 	Proxy = "proxy"
 
+	// limits of one GraphQL request. 0 is no limit
+	GraphQLMaxAliases           = "graphql_max_aliases"
+	graphQLMaxAliasesDefault    = 1000
+	GraphQLMaxComplexity        = "graphql_max_complexity"
+	graphQLMaxComplexityDefault = 10000
+
 	// urls or IPs that should not use the proxy
 	NoProxy        = "no_proxy"
 	noProxyDefault = "localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12"
@@ -791,6 +797,28 @@ func (i *Config) getInt(key string) int {
 	defer i.RUnlock()
 
 	return i.forKey(key).Int(key)
+}
+
+func (i *Config) getIntOr(key string, def int) int {
+	i.RLock()
+	defer i.RUnlock()
+
+	if v := i.forKey(key); v.Exists(key) {
+		return v.Int(key)
+	}
+	return def
+}
+
+// GetGraphQLMaxAliases returns how many aliases one GraphQL request can have,
+// or 0 for no limit.
+func (i *Config) GetGraphQLMaxAliases() int {
+	return i.getIntOr(GraphQLMaxAliases, graphQLMaxAliasesDefault)
+}
+
+// GetGraphQLMaxComplexity returns how many fields one GraphQL request can ask
+// for, or 0 for no limit.
+func (i *Config) GetGraphQLMaxComplexity() int {
+	return i.getIntOr(GraphQLMaxComplexity, graphQLMaxComplexityDefault)
 }
 
 func (i *Config) getFloat64(key string) float64 {

@@ -227,8 +227,10 @@ func Initialize() (*Server, error) {
 
 	gqlSrv.SetQueryCache(gqlLru.New[*ast.QueryDocument](1000))
 	gqlSrv.Use(gqlExtension.Introspection{})
-	gqlSrv.Use(gqlExtension.FixedComplexityLimit(defaultGraphQLComplexityLimit))
-	gqlSrv.AroundOperations(graphqlAliasLimitMiddleware(defaultGraphQLMaxAliases))
+	if limit := cfg.GetGraphQLMaxComplexity(); limit > 0 {
+		gqlSrv.Use(gqlExtension.FixedComplexityLimit(limit))
+	}
+	gqlSrv.AroundOperations(graphqlAliasLimitMiddleware(cfg.GetGraphQLMaxAliases()))
 
 	gqlSrv.SetErrorPresenter(gqlErrorHandler)
 
