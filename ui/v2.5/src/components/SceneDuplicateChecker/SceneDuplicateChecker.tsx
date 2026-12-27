@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Button,
   ButtonGroup,
@@ -81,7 +81,7 @@ export const SceneDuplicateChecker: React.FC = () => {
   const matchStashID = query.get("stashID") === "true";
   // Only show the groups with this scene. Like in the full list, a group can
   // have scenes that are only similar to another one in it.
-  const onlySceneID = query.get("scene") ?? undefined;
+  const onlySceneID = query.get("scene")?.match(/^\d+$/)?.[0];
   const hashDistance = Number.parseInt(query.get("distance") ?? "0", 10);
   const durationDiff = Number.parseFloat(
     query.get("durationDiff") ?? defaultDurationDiff
@@ -105,6 +105,10 @@ export const SceneDuplicateChecker: React.FC = () => {
   const [checkedScenes, setCheckedScenes] = useState<Record<string, boolean>>(
     {}
   );
+
+  // Other groups are shown, also after going back in the browser.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only for the change
+  useEffect(() => setCheckedScenes({}), [onlySceneID]);
 
   const { data, loading, refetch } = GQL.useFindDuplicateScenesQuery({
     fetchPolicy: "no-cache",
@@ -1103,7 +1107,7 @@ export const SceneDuplicateChecker: React.FC = () => {
                     >
                       <td>
                         <Form.Check
-                          checked={checkedScenes[scene.id]}
+                          checked={!!checkedScenes[scene.id]}
                           onChange={(e) =>
                             handleCheck(e.currentTarget.checked, scene.id)
                           }

@@ -76,6 +76,12 @@ it("shows all duplicates without a scene", () => {
   expect(html).not.toContain("dupe_check.show_all");
 });
 
+it("ignores what isn't the ID of a scene", () => {
+  const html = render("?scene=%25");
+  expect(html).toContain("Scene 1");
+  expect(html).not.toContain("dupe_check.show_all");
+});
+
 it("links from a scene to its duplicates", () => {
   expect(NavUtils.makeSimilarScenesUrl("2")).toBe(
     "/sceneDuplicateChecker?scene=2&distance=4"
