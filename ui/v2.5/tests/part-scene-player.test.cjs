@@ -266,6 +266,8 @@ test("part captions are not queried or installed and scripts are not uploaded; w
       },
       URL,
       canonicalLanguageCode: (s) => s,
+      captionLanguage: undefined,
+      getDefaultCaptionLanguage: () => "en",
       languageName: (s) => s,
     };
     s.captions = [{ language_code: "en", caption_type: "srt" }];
@@ -282,7 +284,7 @@ test("part captions are not queried or installed and scripts are not uploaded; w
           ";\n" +
           effect(playerSource, "uploadScript(") +
           "\n" +
-          effect(playerSource, "function getDefaultLanguageCode")
+          effect(playerSource, "sourceSelector.selectTextTrack()")
       ),
       context
     );
