@@ -580,6 +580,14 @@ export const SettingsConfigurationPanel: React.FC = () => {
           onChange={(v) => saveGeneral({ previewAudio: v })}
         />
 
+        <BooleanSetting
+          id="flat-vr-previews"
+          headingID="config.general.flat_vr_previews.heading"
+          subHeadingID="config.general.flat_vr_previews.description"
+          checked={general.flatVRPreviews ?? false}
+          onChange={(v) => saveGeneral({ flatVRPreviews: v })}
+        />
+
         <ModalSetting<VideoPreviewSettingsInput>
           id="video-preview-settings"
           headingID="dialogs.scene_gen.preview_generation_options"
