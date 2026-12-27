@@ -23,6 +23,7 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 		require.NoError(t, err)
 
 		sceneCodes := map[int]string{}
+		fileCodes := map[models.FileID]string{}
 		for _, s := range all {
 			if len(sceneCodes) == len(codes) {
 				break
@@ -35,6 +36,7 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 			code := codes[len(sceneCodes)]
 			require.NoError(t, db.File().UpdateCaptions(ctx, f.ID, []*models.VideoCaption{{LanguageCode: code, Filename: "x." + code + ".srt", CaptionType: "srt"}}))
 			sceneCodes[s.ID] = code
+			fileCodes[f.ID] = code
 		}
 		require.Len(t, sceneCodes, len(codes))
 
@@ -53,6 +55,24 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 			return found, len(result.IDs)
 		}
 
+		// the same filter for the files of the scenes
+		findFiles := func(value string, modifier models.CriterionModifier) (found []string) {
+			perPage := -1
+			result, err := db.File().Query(ctx, models.FileQueryOptions{
+				QueryOptions: models.QueryOptions{FindFilter: &models.FindFilterType{PerPage: &perPage}},
+				FileFilter: &models.FileFilterType{VideoFileFilter: &models.VideoFileFilterInput{
+					Captions: &models.StringCriterionInput{Value: value, Modifier: modifier},
+				}},
+			})
+			require.NoError(t, err)
+			for _, id := range result.IDs {
+				if code, ok := fileCodes[id]; ok {
+					found = append(found, code)
+				}
+			}
+			return found
+		}
+
 		for value, want := range map[string][]string{
 			"cs":  {"cs", "cze", "CES"},
 			"cze": {"cs", "cze", "CES"},
@@ -64,6 +84,7 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 		} {
 			found, count := find(value, models.CriterionModifierIncludes)
 			assert.ElementsMatch(t, want, found, "includes %s", value)
+			assert.ElementsMatch(t, want, findFiles(value, models.CriterionModifierIncludes), "files, includes %s", value)
 			assert.Equal(t, len(want), count, "includes %s", value)
 
 			var rest []string
@@ -74,6 +95,7 @@ func TestSceneCaptionLanguageFilter(t *testing.T) {
 			}
 			found, _ = find(value, models.CriterionModifierExcludes)
 			assert.ElementsMatch(t, rest, found, "excludes %s", value)
+			assert.ElementsMatch(t, rest, findFiles(value, models.CriterionModifierExcludes), "files, excludes %s", value)
 		}
 	})
 }
