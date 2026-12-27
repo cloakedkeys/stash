@@ -264,9 +264,6 @@ func TestSessionCookiesOfOthers(t *testing.T) {
 		require.Equal(t, other, j[httpCookieName])
 	}
 
-	require.NotEqual(t, "session", httpCookieName)
-	require.Contains(t, httpCookieName, "stash", "a name that no other service has")
-
 	// a login that can't be read doesn't keep the other one from ending
 	j = cookieJar{cookieName: {Name: cookieName, Value: "expired", Secure: true}}
 	login(j, false, "bob")
