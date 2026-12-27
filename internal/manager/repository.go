@@ -40,6 +40,8 @@ type AudioService interface {
 type ImageService interface {
 	Destroy(ctx context.Context, image *models.Image, fileDeleter *image.FileDeleter, deleteGenerated, deleteFile, destroyFileEntry bool) error
 	DestroyZipImages(ctx context.Context, zipFile models.File, fileDeleter *image.FileDeleter, deleteGenerated bool) ([]*models.Image, error)
+	Merge(ctx context.Context, sourceIDs []int, destinationID int, fileDeleter *image.FileDeleter, galleries models.GalleryGetter, options image.MergeOptions) ([]*models.Image, []int, error)
+	MergeFinished(ctx context.Context, destinationID int, sources []*models.Image, fileDeleter *image.FileDeleter, deleteGenerated bool) error
 }
 
 type GalleryService interface {

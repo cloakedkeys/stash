@@ -183,6 +183,9 @@ type Query {
   "List installed scrapers with overlapping URL patterns"
   scraperURLConflicts: [ScraperURLConflict!]!
 
+  "Checks whether the stash-box scenes that up to 40 scenes were matched with have changed since. Scenes without a match are left out."
+  stashBoxSceneChanges(input: StashBoxSceneChangeInput!): [StashBoxSceneChangeResult!]! @hasRole(role: MODIFY)
+
   "Scrape for a single scene"
   scrapeSingleScene(
     source: ScraperSourceInput!
@@ -356,6 +359,8 @@ type Mutation {
 
   sceneCreate(input: SceneCreateInput!): Scene @hasRole(role: MODIFY)
   sceneUpdate(input: SceneUpdateInput!): Scene @hasRole(role: MODIFY)
+  "Marks a scene's match on a stash-box as seen, up to the time of the entry there"
+  sceneStashIDSeen(input: SceneStashIDSeenInput!): Scene @hasRole(role: MODIFY)
   sceneMerge(input: SceneMergeInput!): Scene @hasRole(role: MODIFY)
   "Marks pairs of scenes as not duplicates. Returns how many are new."
   sceneDuplicatesReject(input: SceneDuplicatePairsInput!): Int! @hasRole(role: MODIFY)
@@ -478,6 +483,8 @@ type Mutation {
   bulkImageUpdate(input: BulkImageUpdateInput!): [Image!] @hasRole(role: MODIFY)
   imageDestroy(input: ImageDestroyInput!): Boolean! @hasRole(role: MODIFY)
   imagesDestroy(input: ImagesDestroyInput!): Boolean! @hasRole(role: MODIFY)
+  "Merges images into another one, which gets their files, galleries and every user's rating and favorite"
+  imagesMerge(input: ImagesMergeInput!): Image @hasRole(role: MODIFY)
   imagesUpdate(input: [ImageUpdateInput!]!): [Image] @hasRole(role: MODIFY)
 
   "Increments the o-counter for an image. Returns the new value"

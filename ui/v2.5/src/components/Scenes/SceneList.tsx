@@ -71,6 +71,7 @@ import {
 } from "../List/FilteredListToolbar";
 import { FilterTags } from "../List/FilterTags";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 function renderMetadataByline(result: GQL.FindScenesQueryResult) {
   const duration = result?.data?.findScenes?.duration;
@@ -655,6 +656,7 @@ export const FilteredSceneList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),

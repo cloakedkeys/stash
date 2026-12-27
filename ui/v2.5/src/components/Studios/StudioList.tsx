@@ -53,6 +53,7 @@ import { SidebarBooleanFilter } from "../List/Filters/BooleanFilter";
 import { FavoriteStudioCriterionOption } from "src/models/list-filter/criteria/favorite";
 import { Button } from "react-bootstrap";
 import cx from "classnames";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 // list table columns whose sort field has a different name
 const studioColumnSortMap: Record<string, string> = {
@@ -395,6 +396,7 @@ export const FilteredStudioList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),

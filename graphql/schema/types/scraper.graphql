@@ -376,3 +376,37 @@ input StashBoxBatchTagInput {
   "Names of the performers in the stash-box instance to search for and create"
   performer_names: [String!] @deprecated(reason: "use names")
 }
+
+enum StashBoxSceneChange {
+  UNCHANGED
+  "changed since the scene was last matched or refreshed"
+  CHANGED
+  DELETED
+  NOT_FOUND
+  "the stash-box couldn't be asked"
+  ERROR
+}
+
+type StashBoxSceneChangeResult {
+  scene_id: ID!
+  stash_id: String!
+  change: StashBoxSceneChange!
+  "When the stash-box scene was last changed"
+  remote_updated_at: Time
+  "When the scene was last matched or refreshed. 1970 if that was before Stash stored it."
+  matched_at: Time!
+  error: String
+}
+
+input SceneStashIDSeenInput {
+  scene_id: ID!
+  endpoint: String!
+  stash_id: String!
+  "when the entry on the stash-box was changed last, as the check found"
+  updated_at: Time!
+}
+
+input StashBoxSceneChangeInput {
+  scene_ids: [ID!]!
+  stash_box_endpoint: String!
+}
