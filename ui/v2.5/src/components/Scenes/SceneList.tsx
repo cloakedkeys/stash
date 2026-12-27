@@ -72,6 +72,7 @@ import {
 import { FilterTags } from "../List/FilterTags";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
 import { selectAllResultsOperation } from "../List/selectAllResults";
+import { StashBoxChangesDialog } from "../Tagger/scenes/StashBoxChangesDialog";
 
 function renderMetadataByline(result: GQL.FindScenesQueryResult) {
   const duration = result?.data?.findScenes?.duration;
@@ -558,6 +559,8 @@ export const FilteredSceneList = PatchComponent(
     );
 
     const playRandom = usePlayRandom(effectiveFilter, totalCount);
+    const { configuration } = useConfigurationContext();
+    const hasStashBox = !!configuration?.general?.stashBoxes.length;
     const playSelected = usePlaySelected(selectedIds);
     const playFirst = usePlayFirst();
 
@@ -696,6 +699,18 @@ export const FilteredSceneList = PatchComponent(
             />
           ),
         isDisplayed: () => hasSelection,
+      },
+      {
+        text: `${intl.formatMessage({ id: "component_tagger.changes.check_bulk" })}…`,
+        requiredRole: GQL.RoleEnum.Modify,
+        onClick: () =>
+          showModal(
+            <StashBoxChangesDialog
+              titles={new Map(selectedItems.map((s) => [s.id, objectTitle(s)]))}
+              onClose={() => closeModal()}
+            />
+          ),
+        isDisplayed: () => hasSelection && hasStashBox,
       },
       {
         text: `${intl.formatMessage({ id: "actions.merge_metadata" })}…`,

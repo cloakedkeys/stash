@@ -3210,6 +3210,22 @@ export const queryStashBoxSceneChanges = (
     fetchPolicy: "network-only",
   });
 
+export const mutateStashBoxSceneChangesJob = (
+  stash_box_endpoint: string,
+  scene_ids: string[]
+) =>
+  client.mutate<GQL.StashBoxSceneChangesJobMutation>({
+    mutation: GQL.StashBoxSceneChangesJobDocument,
+    variables: { input: { stash_box_endpoint, scene_ids } },
+  });
+
+export const queryStashBoxSceneChangesJobResult = (job_id: string) =>
+  client.query<GQL.StashBoxSceneChangesJobResultQuery>({
+    query: GQL.StashBoxSceneChangesJobResultDocument,
+    variables: { job_id },
+    fetchPolicy: "network-only",
+  });
+
 export const queryScrapeScene = (
   source: GQL.ScraperSourceInput,
   sceneId: string

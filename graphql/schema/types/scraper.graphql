@@ -410,3 +410,11 @@ input StashBoxSceneChangeInput {
   scene_ids: [ID!]!
   stash_box_endpoint: String!
 }
+
+type StashBoxSceneChangesJobResult {
+  "How many matches there are to check"
+  total: Int!
+  checked: Int!
+  "Without those that haven't changed"
+  results: [StashBoxSceneChangeResult!]!
+}

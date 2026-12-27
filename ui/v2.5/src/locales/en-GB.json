@@ -259,7 +259,11 @@
     "changes": {
       "changed": "Changed on the stash-box on {remote}.",
       "check": "Check for changes",
+      "check_bulk": "Check stash-box for changes",
       "deleted": "Deleted from the stash-box.",
+      "keep_open": "Keep this open to see the results. The task goes on if you close it.",
+      "start": "Ask the stash-box whether the entries of {count, plural, one {this scene} other {these # scenes}} have changed since they were matched. This takes up to {minutes, plural, one {# minute} other {# minutes}}.",
+      "summary": "{checked, plural, one {# match was} other {# matches were}} checked, and {found} need attention.",
       "dismiss": "Dismiss",
       "error": "Couldn't check: {error}",
       "filter_all": "All scenes",
