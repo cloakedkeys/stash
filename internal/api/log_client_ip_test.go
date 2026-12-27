@@ -27,10 +27,11 @@ func (l *errorLogger) Errorf(format string, args ...interface{}) {
 	l.errors = append(l.errors, fmt.Sprintf(format, args...))
 }
 
+func (l *errorLogger) Warnf(string, ...interface{}) {}
+
 func TestLogsShowClientBehindProxy(t *testing.T) {
 	c := config.InitializeEmpty()
-	loginFailureLimiter = newFailureLimiter(loginFailureLimit, loginFailureWindow)
-	userLoginFailureLimiter = newFailureLimiter(userLoginFailureLimit, userLoginFailureWindow)
+	isolateOriginTestLimiters(t)
 
 	original := logger.Logger
 	t.Cleanup(func() { logger.Logger = original })
@@ -47,6 +48,9 @@ func TestLogsShowClientBehindProxy(t *testing.T) {
 		{"behind a listed proxy", "127.0.0.1:59830", "203.0.113.7", []string{"127.0.0.1"}, "203.0.113.7", "203.0.113.7"},
 		// it could also be a device that sends the address of another one
 		{"behind a local proxy", "127.0.0.1:59830", "203.0.113.7", nil, "203.0.113.7", "127.0.0.1:59830, forwarded for 203.0.113.7"},
+		{"no valid proxy in the list", "192.168.1.20:59830", "192.168.1.30", []string{"localhost"}, "192.168.1.30", "192.168.1.20:59830, forwarded for 192.168.1.30"},
+		{"unlisted device with a public address", "192.168.1.20:59830", "203.0.113.7", []string{"127.0.0.1"}, "203.0.113.7", "192.168.1.20:59830, forwarded for 203.0.113.7"},
+		{"unlisted device behind a listed proxy", "127.0.0.1:59830", "203.0.113.7, 192.168.1.20", []string{"127.0.0.1"}, "203.0.113.7", "192.168.1.20, forwarded for 203.0.113.7"},
 		{"unlisted device", "192.168.1.20:59830", "192.168.1.30", []string{"127.0.0.1"}, "192.168.1.20", "192.168.1.20:59830"},
 		{"without a proxy", "192.168.1.20:59830", "", nil, "192.168.1.20", "192.168.1.20:59830"},
 		{"IPv6 without a proxy", "[fe80::1%eth0]:59830", "", nil, "fe80::1", "[fe80::1%eth0]:59830"},

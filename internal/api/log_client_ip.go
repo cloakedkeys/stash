@@ -1,12 +1,11 @@
 package api
 
 import (
+	"net"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httplog"
-
-	"github.com/stashapp/stash/internal/manager/config"
 )
 
 // logClientIP adds the address of the client to the access log. The remoteIP of
@@ -29,21 +28,22 @@ func useAccessLog(r chi.Router, requestLogger func(http.Handler) http.Handler) {
 }
 
 // clientAddr is the address of the connection, or the client's own if it came
-// through a proxy in trusted_proxies. Without that setting, any device in the
-// local network can send an address, so both are returned.
+// through a proxy in trusted_proxies. Another address that was sent along can be
+// made up, so it's only added to the one that is sure to be real.
 func clientAddr(r *http.Request) string {
-	ip, err := getRequestIPFromCtx(r.Context())
+	ret := r.RemoteAddr
+	direct, _, err := getRequestIPs(&http.Request{RemoteAddr: r.RemoteAddr}, nil, nil)
 	if err != nil {
-		return r.RemoteAddr
+		return ret
 	}
 
-	if direct, err := getRequestIP(&http.Request{RemoteAddr: r.RemoteAddr}, nil, nil); err == nil && direct.Equal(ip) {
-		return r.RemoteAddr
+	verified := direct
+	if ip, ok := r.Context().Value(verifiedIPCtxKey).(net.IP); ok && !ip.Equal(direct) {
+		verified, ret = ip, ip.String()
+	}
+	if ip, err := getRequestIPFromCtx(r.Context()); err == nil && !ip.Equal(verified) {
+		ret += ", forwarded for " + ip.String()
 	}
 
-	if len(config.GetInstance().GetTrustedProxies()) == 0 {
-		return r.RemoteAddr + ", forwarded for " + ip.String()
-	}
-
-	return ip.String()
+	return ret
 }
