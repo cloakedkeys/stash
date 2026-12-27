@@ -36,6 +36,7 @@ func TestAutomaticBackupFiles(t *testing.T) {
 	}
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "scheduled.stash-go.sqlite.112.20240101_120000"), 0755))
 
+	now := time.Date(2026, 1, 5, 12, 0, 0, 0, time.Local)
 	names := func(files []backupFile) []string {
 		var ret []string
 		for _, f := range files {
@@ -44,19 +45,19 @@ func TestAutomaticBackupFiles(t *testing.T) {
 		return ret
 	}
 
-	files, err := scheduledBackup.find(dir, "stash-go.sqlite.113.20260105_120000")
+	files, err := scheduledBackup.find(dir, "stash-go.sqlite.113.20260105_120000", now)
 	require.NoError(t, err)
 	assert.Equal(t, mine, names(files))
 
-	files, err = pluginBackup.find(dir, "stash-go.sqlite.113.20260105_120000")
+	files, err = pluginBackup.find(dir, "stash-go.sqlite.113.20260105_120000", now)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"before-plugins.stash-go.sqlite.112.20250101_120000"}, names(files))
 
-	files, err = scheduledBackup.find(dir, "postgres.32.20260105_120000.dump")
+	files, err = scheduledBackup.find(dir, "postgres.32.20260105_120000.dump", now)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"scheduled.postgres.32.20250101_120000.dump"}, names(files))
 
-	files, err = scheduledBackup.find(dir, "stash-go.sqlite.113.20260105_120000")
+	files, err = scheduledBackup.find(dir, "stash-go.sqlite.113.20260105_120000", now)
 	require.NoError(t, err)
 	deleteOldBackups(files, 5)
 	deleteOldBackups(files, 0)
@@ -67,13 +68,25 @@ func TestAutomaticBackupFiles(t *testing.T) {
 	}
 }
 
-func TestLastBackup(t *testing.T) {
-	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.Local)
-	at := func(days int) backupFile { return backupFile{time: now.AddDate(0, 0, days)} }
+// The clock was wrong: a backup from the future is neither the last one, nor does
+// it count for the number to keep, or each new backup would be deleted.
+func TestBackupsFromTheFuture(t *testing.T) {
+	dir := t.TempDir()
+	const future, last, older = "scheduled.stash-go.sqlite.112.20300101_120000", "scheduled.stash-go.sqlite.112.20260110_115900", "scheduled.stash-go.sqlite.112.20260109_120000"
+	for _, name := range []string{future, last, older} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0600))
+	}
 
-	assert.True(t, lastBackup(nil, now).IsZero())
-	assert.Equal(t, now.AddDate(0, 0, -1), lastBackup([]backupFile{at(-1), at(-2)}, now))
-	assert.Equal(t, now.AddDate(0, 0, -2), lastBackup([]backupFile{at(300), at(-2)}, now), "the clock was wrong")
+	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.Local)
+	files, err := scheduledBackup.find(dir, "stash-go.sqlite.113.20260110_120000", now)
+	require.NoError(t, err)
+	require.Len(t, files, 2)
+	assert.Equal(t, now.Add(-time.Minute), files[0].time)
+
+	deleteOldBackups(files, 1)
+	assert.FileExists(t, filepath.Join(dir, future))
+	assert.FileExists(t, filepath.Join(dir, last))
+	assert.NoFileExists(t, filepath.Join(dir, older))
 }
 
 func TestDeleteUnfinishedBackups(t *testing.T) {
@@ -83,6 +96,9 @@ func TestDeleteUnfinishedBackups(t *testing.T) {
 		"mine.tmp",
 		"scheduled.other.sqlite.112.20260101_120000.tmp",
 		"scheduled.stash-go.sqlite.112.20260101_120000",
+		// PostgreSQL's ending, and not a date
+		"scheduled.stash-go.sqlite.112.20260101_120000.dump.tmp",
+		"scheduled.stash-go.sqlite.112.20259901_120000.tmp",
 		"stash-go.sqlite.112.20260101_120000.tmp",
 	}
 	for _, name := range append([]string{"scheduled.stash-go.sqlite.111.20260102_120000.tmp"}, keep...) {
@@ -96,5 +112,5 @@ func TestDeleteUnfinishedBackups(t *testing.T) {
 	for _, e := range entries {
 		got = append(got, e.Name())
 	}
-	assert.Equal(t, keep, got)
+	assert.ElementsMatch(t, keep, got)
 }

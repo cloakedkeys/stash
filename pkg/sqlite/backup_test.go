@@ -42,10 +42,15 @@ func TestBackupIsCompleteOrMissing(t *testing.T) {
 	}
 
 	// each step fails: writing it, and moving it to a directory that's missing
-	before := names(dir)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "x.tmp"), []byte("in the way"), 0600))
-	require.Error(t, db.Backup(filepath.Join(dir, "x")))
-	assert.NoFileExists(t, filepath.Join(dir, "x"))
+	before := names(dir)
+	for _, to := range []string{dir, other} {
+		require.Error(t, db.Backup(filepath.Join(to, "x")))
+		assert.NoFileExists(t, filepath.Join(to, "x"))
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "x.tmp"))
+	require.NoError(t, err)
+	assert.Equal(t, "in the way", string(data), "somebody else's file")
 	require.Error(t, db.Backup(filepath.Join(other, "missing", "y")))
 	assert.Equal(t, before, names(dir))
 }

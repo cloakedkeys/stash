@@ -532,11 +532,11 @@ func (r *mutationResolver) ConfigureGeneral(ctx context.Context, input ConfigGen
 	if input.ScheduledBackupHours != nil && *input.ScheduledBackupHours < 0 {
 		return makeConfigGeneralResult(), errors.New("the hours between backups must not be negative")
 	}
-	r.setConfigInt(config.ScheduledBackupHours, input.ScheduledBackupHours)
-	r.setConfigBool(config.BackupBeforePlugins, input.BackupBeforePlugins)
 	if input.AutomaticBackupKeep != nil && *input.AutomaticBackupKeep < 1 {
 		return makeConfigGeneralResult(), errors.New("at least one automatic backup must be kept")
 	}
+	r.setConfigInt(config.ScheduledBackupHours, input.ScheduledBackupHours)
+	r.setConfigBool(config.BackupBeforePlugins, input.BackupBeforePlugins)
 	r.setConfigInt(config.AutomaticBackupKeep, input.AutomaticBackupKeep)
 
 	if input.ScraperPackageSources != nil {

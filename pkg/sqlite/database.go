@@ -500,10 +500,6 @@ func (db *Database) Backup(backupPath string) (err error) {
 		defer thisDB.Close()
 	}
 
-	if _, err := os.Lstat(backupPath); err == nil {
-		return fmt.Errorf("backup file %s already exists", backupPath)
-	}
-
 	// if backup path is not in the same directory as the database,
 	// then backup to the same directory first, then move to the final location.
 	// This is to prevent errors if the backup directory is over a network share.
@@ -512,6 +508,13 @@ func (db *Database) Backup(backupPath string) (err error) {
 	// after an error, which would look like a good backup.
 	tmpPath := backupPath + ".tmp"
 	vacuumOut := filepath.Join(filepath.Dir(db.dbPath), filepath.Base(tmpPath))
+	for _, path := range []string{backupPath, tmpPath, vacuumOut} {
+		if _, err := os.Lstat(path); err == nil {
+			return fmt.Errorf("backup file %s already exists", path)
+		}
+	}
+
+	// neither of them was there before
 	defer func() {
 		if err != nil {
 			_ = os.Remove(vacuumOut)

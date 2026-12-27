@@ -50,14 +50,23 @@ type backupFile struct {
 	time time.Time
 }
 
-// find returns the backups of this kind for a database, the newest first.
-// example is a name that the database would use now.
-func (k automaticBackup) find(dir, example string) ([]backupFile, error) {
+// timeOf returns the time in the name of a backup of this kind for a database,
+// or false if it isn't one. example is a name that the database would use now.
+func (k automaticBackup) timeOf(name, example string) (time.Time, bool) {
 	want := backupNameRegexp.FindStringSubmatch(example)
-	if want == nil {
-		return nil, fmt.Errorf("unexpected backup name %q", example)
+	m := backupNameRegexp.FindStringSubmatch(name)
+	if want == nil || m == nil || m[1] != string(k)+"."+want[1] || m[3] != want[3] {
+		return time.Time{}, false
 	}
 
+	t, err := time.ParseInLocation(backupTimeFormat, m[2], time.Local)
+	return t, err == nil
+}
+
+// find returns the backups of this kind for a database, the newest first. It
+// ignores backups from the future, in case the clock was wrong. Otherwise there
+// wouldn't be another one until then, or new ones would be deleted as the oldest.
+func (k automaticBackup) find(dir, example string, now time.Time) ([]backupFile, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -65,13 +74,8 @@ func (k automaticBackup) find(dir, example string) ([]backupFile, error) {
 
 	var ret []backupFile
 	for _, e := range entries {
-		m := backupNameRegexp.FindStringSubmatch(e.Name())
-		if m == nil || !e.Type().IsRegular() || m[1] != string(k)+"."+want[1] || m[3] != want[3] {
-			continue
-		}
-
-		t, err := time.ParseInLocation(backupTimeFormat, m[2], time.Local)
-		if err != nil {
+		t, ok := k.timeOf(e.Name(), example)
+		if !ok || !e.Type().IsRegular() || t.After(now) {
 			continue
 		}
 		ret = append(ret, backupFile{path: filepath.Join(dir, e.Name()), time: t})
@@ -79,18 +83,6 @@ func (k automaticBackup) find(dir, example string) ([]backupFile, error) {
 
 	slices.SortFunc(ret, func(a, b backupFile) int { return b.time.Compare(a.time) })
 	return ret, nil
-}
-
-// lastBackup returns the time of the newest backup, or zero if there's none. It
-// ignores backups from the future, in case the clock was wrong. Otherwise there
-// wouldn't be another one until then.
-func lastBackup(files []backupFile, now time.Time) time.Time {
-	for _, f := range files {
-		if !f.time.After(now) {
-			return f.time
-		}
-	}
-	return time.Time{}
 }
 
 // deleteOldBackups deletes all but the newest backups.
@@ -111,17 +103,14 @@ func deleteOldBackups(files []backupFile, keep int) {
 // deleteUnfinished deletes parts of backups, which are left if Stash was stopped
 // in the middle of one. No other backup of this kind may be running.
 func (k automaticBackup) deleteUnfinished(dir, example string) {
-	const unfinished = ".tmp"
-	want := backupNameRegexp.FindStringSubmatch(example)
 	entries, err := os.ReadDir(dir)
-	if err != nil || want == nil {
+	if err != nil {
 		return
 	}
 
 	for _, e := range entries {
-		name, ok := strings.CutSuffix(e.Name(), unfinished)
-		m := backupNameRegexp.FindStringSubmatch(name)
-		if !ok || m == nil || !e.Type().IsRegular() || m[1] != string(k)+"."+want[1] {
+		name, unfinished := strings.CutSuffix(e.Name(), ".tmp")
+		if _, ok := k.timeOf(name, example); !ok || !unfinished || !e.Type().IsRegular() {
 			continue
 		}
 		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
@@ -154,6 +143,12 @@ func (s *Manager) backupAutomatically(kind automaticBackup) error {
 
 	name := s.Database.DatabaseBackupPath("")
 	path := filepath.Join(dir, string(kind)+"."+name)
+	// the names only have seconds
+	for isRegularFile(path) {
+		time.Sleep(100 * time.Millisecond)
+		name = s.Database.DatabaseBackupPath("")
+		path = filepath.Join(dir, string(kind)+"."+name)
+	}
 	kind.deleteUnfinished(dir, name)
 	// SQLite makes it beside the database first
 	if db := s.Database.DatabasePath(); isRegularFile(db) {
@@ -165,7 +160,7 @@ func (s *Manager) backupAutomatically(kind automaticBackup) error {
 	}
 	logger.Infof("Backed up the database to %s", path)
 
-	files, err := kind.find(dir, name)
+	files, err := kind.find(dir, name, time.Now())
 	if err != nil {
 		return err
 	}
@@ -196,12 +191,12 @@ func (s *Manager) scheduledBackupDue(now time.Time) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	files, err := scheduledBackup.find(dir, s.Database.DatabaseBackupPath(""))
+	files, err := scheduledBackup.find(dir, s.Database.DatabaseBackupPath(""), now)
 	if err != nil {
 		return false, err
 	}
 
-	return now.Sub(lastBackup(files, now)) >= interval, nil
+	return len(files) == 0 || now.Sub(files[0].time) >= interval, nil
 }
 
 // runScheduledBackups makes the backups until ctx is done. A backup waits for
@@ -215,20 +210,25 @@ func (s *Manager) runScheduledBackups(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case now := <-ticker.C:
-			if now.Before(retryAt) {
+		case <-ticker.C:
+			// not the time of the tick, which is old after waiting for a backup
+			if time.Now().Before(retryAt) {
 				continue
 			}
 
-			due, err := s.scheduledBackupDue(now)
+			due, err := s.scheduledBackupDue(time.Now())
 			if err == nil && due {
 				err = s.JobManager.AddAndWait(ctx, "Backing up database...", job.MakeJobExec(func(context.Context, *job.Progress) error {
+					// it may have been turned off while waiting for other tasks
+					if due, err := s.scheduledBackupDue(time.Now()); err != nil || !due {
+						return err
+					}
 					return s.backupAutomatically(scheduledBackup)
 				}))
 			}
 			if err != nil && ctx.Err() == nil {
 				logger.Errorf("scheduled backup failed: %v", err)
-				retryAt = now.Add(backupRetryInterval)
+				retryAt = time.Now().Add(backupRetryInterval)
 			}
 		}
 	}
