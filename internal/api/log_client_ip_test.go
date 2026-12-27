@@ -2,7 +2,6 @@ package api
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httplog"
 	"github.com/stretchr/testify/assert"
 
@@ -29,7 +28,7 @@ func (l *errorLogger) Errorf(format string, args ...interface{}) {
 }
 
 func TestLogsShowClientBehindProxy(t *testing.T) {
-	config.InitializeEmpty()
+	c := config.InitializeEmpty()
 	loginFailureLimiter = newFailureLimiter(loginFailureLimit, loginFailureWindow)
 	userLoginFailureLimiter = newFailureLimiter(userLoginFailureLimit, userLoginFailureWindow)
 
@@ -40,24 +39,32 @@ func TestLogsShowClientBehindProxy(t *testing.T) {
 		name      string
 		remote    string
 		forwarded string
+		proxies   []string
 		want      string
 		// the login error keeps the port of a direct connection
 		wantLogin string
 	}{
-		{"behind a proxy", "127.0.0.1:59830", "203.0.113.7", "203.0.113.7", "203.0.113.7"},
-		{"without a proxy", "192.168.1.20:59830", "", "192.168.1.20", "192.168.1.20:59830"},
-		{"IPv6 without a proxy", "[fe80::1%eth0]:59830", "", "fe80::1", "[fe80::1%eth0]:59830"},
-		{"public address which isn't a proxy", "198.51.100.9:59830", "203.0.113.7", "198.51.100.9", "198.51.100.9:59830"},
+		{"behind a listed proxy", "127.0.0.1:59830", "203.0.113.7", []string{"127.0.0.1"}, "203.0.113.7", "203.0.113.7"},
+		// it could also be a device that sends the address of another one
+		{"behind a local proxy", "127.0.0.1:59830", "203.0.113.7", nil, "203.0.113.7", "127.0.0.1:59830, forwarded for 203.0.113.7"},
+		{"unlisted device", "192.168.1.20:59830", "192.168.1.30", []string{"127.0.0.1"}, "192.168.1.20", "192.168.1.20:59830"},
+		{"without a proxy", "192.168.1.20:59830", "", nil, "192.168.1.20", "192.168.1.20:59830"},
+		{"IPv6 without a proxy", "[fe80::1%eth0]:59830", "", nil, "fe80::1", "[fe80::1%eth0]:59830"},
+		{"public address which isn't a proxy", "198.51.100.9:59830", "203.0.113.7", nil, "198.51.100.9", "198.51.100.9:59830"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			c.SetInterface(config.TrustedProxies, tt.proxies)
 			errors := &errorLogger{LoggerImpl: original}
 			logger.Logger = errors
 			var access bytes.Buffer
 
 			store := session.NewStore(loginTestSessionConfig{}, loginTestAuthenticator{}, loginTestTxnReader{})
-			handler := RequestIPMiddleware(logClientIP(handleLoginPost(store, loginTestConfig{})))
+			router := chi.NewRouter()
+			router.Use(RequestIPMiddleware)
+			useAccessLog(router, httplog.RequestLogger(httplog.NewLogger("Stash", httplog.Options{Concise: true, JSON: true}).Output(&access)))
+			router.Post("/login", handleLoginPost(store, loginTestConfig{}))
 
 			form := url.Values{"username": {"someone"}, "password": {"wrong"}}
 			r := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
@@ -66,18 +73,16 @@ func TestLogsShowClientBehindProxy(t *testing.T) {
 			if tt.forwarded != "" {
 				r.Header.Set("X-Forwarded-For", tt.forwarded)
 			}
-			entry := &httplog.RequestLoggerEntry{Logger: httplog.NewLogger("Stash", httplog.Options{Concise: true, JSON: true}).Output(&access)}
-			r = r.WithContext(context.WithValue(r.Context(), middleware.LogEntryCtxKey, entry))
 
 			w := httptest.NewRecorder()
-			handler.ServeHTTP(w, r)
-			entry.Write(w.Code, 0, nil, 0, nil)
+			router.ServeHTTP(w, r)
 
 			assert.Equal(t, http.StatusUnauthorized, w.Code)
 			if assert.Len(t, errors.errors, 1) {
 				assert.True(t, strings.HasSuffix(errors.errors[0], "from IP: "+tt.wantLogin), errors.errors[0])
 			}
 			assert.Contains(t, access.String(), `"clientIP":"`+tt.want+`"`)
+			assert.Contains(t, access.String(), `"remoteIP":"`+tt.remote+`"`)
 		})
 	}
 }

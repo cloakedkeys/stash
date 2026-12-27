@@ -154,8 +154,7 @@ func Initialize() (*Server, error) {
 		httpLogger := httplog.NewLogger("Stash", httplog.Options{
 			Concise: true,
 		})
-		r.Use(httplog.RequestLogger(httpLogger))
-		r.Use(logClientIP)
+		useAccessLog(r, httplog.RequestLogger(httpLogger))
 	}
 	r.Use(SecurityHeadersMiddleware)
 	r.Use(middleware.Compress(4))
