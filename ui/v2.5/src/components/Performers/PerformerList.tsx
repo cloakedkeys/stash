@@ -585,6 +585,7 @@ export const FilteredPerformerList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditPerformersDialog
           selected={selectedItems}
@@ -606,6 +607,7 @@ export const FilteredPerformerList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <PerformerMergeModal
           performers={selectedItems}
@@ -657,6 +659,7 @@ export const FilteredPerformerList = PatchComponent(
         text: `${intl.formatMessage({ id: "actions.merge" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: onMerge,
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {
@@ -683,6 +686,7 @@ export const FilteredPerformerList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="gallery-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

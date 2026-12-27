@@ -226,6 +226,7 @@ func performerJSONToPerformer(performerJSON jsonschema.Performer) (models.Perfor
 	newPerformer := models.Performer{
 		Name:           performerJSON.Name,
 		Disambiguation: performerJSON.Disambiguation,
+		SortName:       performerJSON.SortName,
 		Ethnicity:      performerJSON.Ethnicity,
 		Country:        performerJSON.Country,
 		EyeColor:       performerJSON.EyeColor,

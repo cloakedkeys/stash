@@ -2,6 +2,7 @@ fragment PerformerDetails on Performer {
   id
   name
   disambiguation
+  sort_name
   urls
   gender
   birthdate

@@ -307,6 +307,8 @@ const (
 	DrawFunscriptHeatmapRange        = "draw_funscript_heatmap_range"
 	drawFunscriptHeatmapRangeDefault = true
 
+	// if true, a marker is generated when it's created or its time changes
+	GenerateMarkersOnSave = "generate_markers_on_save"
 	// if true, previews, markers and covers of VR videos are a normal picture
 	FlatVRPreviews = "flat_vr_previews"
 
@@ -1464,6 +1466,12 @@ func (i *Config) GetLiveTranscodeInputArgs() []string {
 
 func (i *Config) GetLiveTranscodeOutputArgs() []string {
 	return i.getStringSlice(LiveTranscodeOutputArgs)
+}
+
+// GetGenerateMarkersOnSave returns true if a marker is generated when it's
+// created or its time changes.
+func (i *Config) GetGenerateMarkersOnSave() bool {
+	return i.getBool(GenerateMarkersOnSave)
 }
 
 // GetFlatVRPreviews returns true if previews, markers and covers of VR videos

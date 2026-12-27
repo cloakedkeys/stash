@@ -20,6 +20,8 @@ const page = vi.hoisted(() => ({
   duplicates: vi.fn(),
 }));
 
+// has its own test, and needs a server and messages
+vi.mock("./NotDuplicates", () => ({ NotDuplicatesButton: () => null }));
 vi.mock("src/core/createClient", () => ({ createClient: () => ({}) }));
 vi.mock("react-router-dom", () => ({
   useHistory: () => ({

@@ -68,10 +68,15 @@ export const OperationDropdownItem: React.FC<{
   text: string;
   onClick: () => void;
   className?: string;
-}> = ({ text, onClick, className }) => {
+  disabledReason?: string;
+}> = ({ text, onClick, className, disabledReason }) => {
   return (
     <Dropdown.Item
-      className={cx("bg-secondary text-white", className)}
+      className={cx("bg-secondary text-white", className, {
+        "disabled-with-reason": disabledReason,
+      })}
+      aria-disabled={!!disabledReason}
+      title={disabledReason}
       onClick={onClick}
     >
       {text}
@@ -88,6 +93,8 @@ export interface IListFilterOperation {
   icon?: IconDefinition;
   buttonVariant?: string;
   className?: string;
+  // greyed out, with this as the tooltip. onClick should tell it as well
+  disabledReason?: string;
 }
 
 function useAllowedOperations(operations?: IListFilterOperation[]) {
@@ -299,6 +306,8 @@ export const ListOperations: React.FC<{
   onEdit?: () => void;
   onDelete?: () => void;
   onPlay?: () => void;
+  editDisabledReason?: string;
+  deleteDisabledReason?: string;
   operationsClassName?: string;
   operationsMenuClassName?: string;
 }> = ({
@@ -308,6 +317,8 @@ export const ListOperations: React.FC<{
   onEdit: onEditProp,
   onDelete: onDeleteProp,
   onPlay,
+  editDisabledReason,
+  deleteDisabledReason,
   operationsClassName = "list-operations",
   operationsMenuClassName,
 }) => {
@@ -367,8 +378,12 @@ export const ListOperations: React.FC<{
     const editButton =
       hasSelection && onEdit ? (
         <Button
-          className="edit-existing-button"
+          className={cx("edit-existing-button", {
+            "disabled-with-reason": editDisabledReason,
+          })}
           variant="secondary"
+          aria-disabled={!!editDisabledReason}
+          title={editDisabledReason}
           onClick={() => onEdit()}
         >
           <Icon icon={faPencil} />
@@ -379,7 +394,11 @@ export const ListOperations: React.FC<{
       hasSelection && onDelete ? (
         <Button
           variant="danger"
-          className="delete-button btn-danger-minimal"
+          className={cx("delete-button btn-danger-minimal", {
+            "disabled-with-reason": deleteDisabledReason,
+          })}
+          aria-disabled={!!deleteDisabledReason}
+          title={deleteDisabledReason}
           onClick={() => onDelete()}
         >
           <Icon icon={faTrash} />
@@ -409,7 +428,17 @@ export const ListOperations: React.FC<{
     }
 
     return ret;
-  }, [operations, hasSelection, onDelete, onEdit, onPlay, items, intl]);
+  }, [
+    operations,
+    hasSelection,
+    onDelete,
+    onEdit,
+    onPlay,
+    items,
+    intl,
+    editDisabledReason,
+    deleteDisabledReason,
+  ]);
 
   if (dropdownOperations.length === 0 && !buttons) {
     return null;
@@ -432,6 +461,7 @@ export const ListOperations: React.FC<{
                 onClick={o.onClick}
                 text={o.text}
                 className={o.className}
+                disabledReason={o.disabledReason}
               />
             ))}
           </OperationDropdown>

@@ -230,6 +230,7 @@ type PerformerFilterType struct {
 type PerformerCreateInput struct {
 	Name           string           `json:"name"`
 	Disambiguation *string          `json:"disambiguation"`
+	SortName       *string          `json:"sort_name"`
 	URL            *string          `json:"url"` // deprecated
 	Urls           []string         `json:"urls"`
 	Gender         *GenderEnum      `json:"gender"`
@@ -273,6 +274,7 @@ type PerformerUpdateInput struct {
 	ID             string           `json:"id"`
 	Name           *string          `json:"name"`
 	Disambiguation *string          `json:"disambiguation"`
+	SortName       *string          `json:"sort_name"`
 	URL            *string          `json:"url"` // deprecated
 	Urls           []string         `json:"urls"`
 	Gender         *GenderEnum      `json:"gender"`
