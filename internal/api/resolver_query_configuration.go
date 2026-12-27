@@ -217,6 +217,7 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 }
 
 func makeConfigInterfaceResult() *ConfigInterfaceResult {
+	disableCustomizationsOverridden := config.GetInstance().HasOverride(config.DisableCustomizations)
 	config := config.GetInstance()
 	menuItems := config.GetMenuItems()
 	soundOnPreview := config.GetSoundOnPreview()
@@ -276,6 +277,8 @@ func makeConfigInterfaceResult() *ConfigInterfaceResult {
 		HandyKey:                &handyKey,
 		FunscriptOffset:         &scriptOffset,
 		UseStashHostedFunscript: &useStashHostedFunscript,
+
+		DisableCustomizationsOverridden: disableCustomizationsOverridden,
 	}
 }
 

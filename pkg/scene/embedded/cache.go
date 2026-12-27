@@ -254,17 +254,23 @@ func (c Cache) Extract(ctx context.Context, index int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	found := false
-	for _, t := range tracks {
-		if t.StreamIndex == index {
-			found = true
+	var track *Track
+	for i := range tracks {
+		if tracks[i].StreamIndex == index {
+			track = &tracks[i]
 			break
 		}
 	}
-	if !found {
+	if track == nil {
 		return "", ErrTrackNotFound
 	}
-	target := filepath.Join(c.Dir, version+"-"+strconv.Itoa(index)+".vtt")
+	isASS := track.Codec == "ass" || track.Codec == "ssa"
+	name := version + "-" + strconv.Itoa(index)
+	if isASS {
+		// earlier versions left drawings in the text
+		name += "-text"
+	}
+	target := filepath.Join(c.Dir, name+".vtt")
 	err = cached(ctx, target, func(ctx context.Context, tmp string) error {
 		select {
 		case work.slots <- struct{}{}:
@@ -275,6 +281,15 @@ func (c Cache) Extract(ctx context.Context, index int) (string, error) {
 		// The map argument is built only from a validated integer, never query text.
 		if err := c.extractFile(ctx, index, tmp); err != nil {
 			return err
+		}
+		if isASS {
+			data, err := os.ReadFile(tmp)
+			if err != nil {
+				return err
+			}
+			if err := os.WriteFile(tmp, []byte(cleanASSText(string(data))), 0600); err != nil {
+				return err
+			}
 		}
 		return c.unchanged(version)
 	})
