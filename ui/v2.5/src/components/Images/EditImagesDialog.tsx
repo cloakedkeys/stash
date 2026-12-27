@@ -289,6 +289,7 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
           <BulkUpdateFormGroup name="tags" inline={false}>
             <MultiSet
               type={"tags"}
+              tagsFor={GQL.TagObjectType.Image}
               disabled={isUpdating}
               onUpdate={(itemIDs) => {
                 setTagIds((c) => ({ ...c, ids: itemIDs }));

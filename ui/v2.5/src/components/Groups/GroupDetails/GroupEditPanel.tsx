@@ -429,7 +429,7 @@ export const GroupEditPanel: React.FC<IGroupEditPanel> = ({
 
   function renderTagsField() {
     const title = intl.formatMessage({ id: "tags" });
-    return renderField("tag_ids", title, tagsControl());
+    return renderField("tag_ids", title, tagsControl(GQL.TagObjectType.Group));
   }
 
   function onSetContainingGroupEntries(input: IRelatedGroupEntry[]) {

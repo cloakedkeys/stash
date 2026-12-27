@@ -5,6 +5,9 @@ fragment TagData on Tag {
   description
   aliases
   ignore_auto_tag
+  color
+  hide_from_pickers
+  applies_to
   favorite
   rating100
   stash_ids {
@@ -45,6 +48,7 @@ fragment SelectTagData on Tag {
   id
   name
   sort_name
+  color
   favorite
   rating100
   description
@@ -72,6 +76,8 @@ fragment TagListData on Tag {
   description
   aliases
   ignore_auto_tag
+  color
+  hide_from_pickers
   favorite
   rating100
   stash_ids {

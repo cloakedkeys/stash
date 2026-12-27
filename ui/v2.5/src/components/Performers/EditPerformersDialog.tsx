@@ -470,6 +470,7 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
           <BulkUpdateFormGroup name="tags" inline={false}>
             <MultiSet
               type={"tags"}
+              tagsFor={GQL.TagObjectType.Performer}
               disabled={isUpdating}
               onUpdate={(itemIDs) => {
                 setTagIds((c) => ({ ...c, ids: itemIDs }));

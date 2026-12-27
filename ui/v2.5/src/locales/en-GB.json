@@ -1,4 +1,6 @@
 {
+  "color": "Color",
+  "hide_from_pickers": "Hide when choosing tags",
   "scene_upload": {
     "title": "Upload videos",
     "library": "Video library",
@@ -23,6 +25,13 @@
     "image_error": "Could not load page {number}.",
     "page": "Page {number}",
     "end": "End of gallery"
+  },
+  "tag_applies_to": {
+    "change": "Change what they're meant for",
+    "change_color": "Change the color",
+    "everything": "Meant for everything.",
+    "some": "Only offered when choosing tags for these.",
+    "title": "Meant for"
   },
   "voice_actors": "Voice actors",
   "actions": {

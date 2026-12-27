@@ -65,6 +65,8 @@ export type TagSelectProps = IFilterProps &
     hoverPlacement?: Placement;
     hoverPlacementLabel?: Placement;
     excludeIds?: string[];
+    /** what tags are chosen for. Leaves out tags that aren't meant for it. */
+    forType?: GQL.TagObjectType;
   };
 
 const _TagSelect: React.FC<TagSelectProps> = (props) => {
@@ -94,7 +96,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     if (isUUID(input)) {
       filterByStashID(filter, input);
 
-      const query = await queryFindTagsForSelect(filter);
+      const query = await queryFindTagsForSelect(filter, props.forType);
       const matches = query.data.findTags.tags.filter(filterExcluded);
 
       if (matches.length > 0) {
@@ -108,7 +110,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
 
     filter.searchTerm = input;
 
-    const query = await queryFindTagsForSelect(filter);
+    const query = await queryFindTagsForSelect(filter, props.forType);
     const ret = query.data.findTags.tags.filter(filterExcluded);
 
     return tagSelectSort(input, ret).map(toOption);
@@ -279,7 +281,9 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
 
 export const TagSelect = PatchComponent("TagSelect", _TagSelect);
 
-const _TagIDSelect: React.FC<IFilterProps & IFilterIDProps<Tag>> = (props) => {
+const _TagIDSelect: React.FC<
+  IFilterProps & IFilterIDProps<Tag> & Pick<TagSelectProps, "forType">
+> = (props) => {
   const { ids, onSelect: onSelectValues } = props;
 
   const [values, setValues] = useState<Tag[]>([]);

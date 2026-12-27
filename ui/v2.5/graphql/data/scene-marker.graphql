@@ -19,6 +19,7 @@ fragment SceneMarkerData on SceneMarker {
   tags {
     id
     name
+    color
   }
 }
 

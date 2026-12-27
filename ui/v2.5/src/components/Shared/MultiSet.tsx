@@ -23,6 +23,8 @@ interface IMultiSetProps {
   onUpdate: (ids: string[]) => void;
   onSetMode: (mode: GQL.BulkUpdateIdMode) => void;
   menuPortalTarget?: HTMLElement | null;
+  /** for tags: what they're chosen for */
+  tagsFor?: GQL.TagObjectType;
 }
 
 const Select: React.FC<IMultiSetProps> = (props) => {
@@ -58,6 +60,12 @@ const Select: React.FC<IMultiSetProps> = (props) => {
     case "tags":
       return (
         <TagIDSelect
+          // any tag can be removed, also a hidden one
+          forType={
+            props.mode === GQL.BulkUpdateIdMode.Remove
+              ? undefined
+              : props.tagsFor
+          }
           isDisabled={disabled}
           isMulti
           isClearable={false}

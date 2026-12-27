@@ -14,6 +14,7 @@ import {
 import { IndeterminateCheckbox } from "../Shared/IndeterminateCheckbox";
 import { BulkUpdateFormGroup, BulkUpdateTextInput } from "../Shared/BulkUpdate";
 import { faPencilAlt } from "@fortawesome/free-solid-svg-icons";
+import { TagAppliesToInput, TagColorInput } from "./TagAppearanceInput";
 
 function Tags(props: {
   isUpdating: boolean;
@@ -60,7 +61,32 @@ interface IListOperationProps {
   onClose: (applied: boolean) => void;
 }
 
-const tagFields = ["favorite", "description", "ignore_auto_tag"];
+const tagFields = [
+  "favorite",
+  "description",
+  "ignore_auto_tag",
+  "hide_from_pickers",
+];
+
+/** A field that only changes if it's ticked. */
+const ChangeField: React.FC<
+  React.PropsWithChildren<{
+    id: string;
+    messageID: string;
+    active: boolean;
+    setActive: (active: boolean) => void;
+  }>
+> = ({ id, messageID, active, setActive, children }) => (
+  <Form.Group>
+    <Form.Check
+      id={id}
+      label={<FormattedMessage id={messageID} />}
+      checked={active}
+      onChange={() => setActive(!active)}
+    />
+    {active && <div className="ml-4 mt-2">{children}</div>}
+  </Form.Group>
+);
 
 export const EditTagsDialog: React.FC<IListOperationProps> = (
   props: IListOperationProps
@@ -86,6 +112,9 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
   const [existingChildTagIds, setExistingChildTagIds] = useState<string[]>();
 
   const [updateInput, setUpdateInput] = useState<GQL.BulkTagUpdateInput>({});
+  // undefined leaves them as they are
+  const [color, setColor] = useState<string>();
+  const [appliesTo, setAppliesTo] = useState<GQL.TagObjectType[]>();
 
   const unsetDisabled = props.selected.length < 2;
 
@@ -104,6 +133,8 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
         return tag.id;
       }),
       ...updateInput,
+      color,
+      applies_to: appliesTo,
       parent_ids: parentTagIDs,
       child_ids: childTagIDs,
     };
@@ -223,6 +254,34 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
           tagIDs={childTagIDs}
           setTagIDs={setChildTagIDs}
         />
+
+        <ChangeField
+          id="change-tag-color"
+          messageID="tag_applies_to.change_color"
+          active={color !== undefined}
+          setActive={(active) => setColor(active ? "" : undefined)}
+        >
+          <TagColorInput value={color ?? ""} onChange={setColor} />
+        </ChangeField>
+
+        <ChangeField
+          id="change-tag-applies-to"
+          messageID="tag_applies_to.change"
+          active={appliesTo !== undefined}
+          setActive={(active) => setAppliesTo(active ? [] : undefined)}
+        >
+          <TagAppliesToInput value={appliesTo ?? []} onChange={setAppliesTo} />
+        </ChangeField>
+
+        <Form.Group controlId="hide-from-pickers">
+          <IndeterminateCheckbox
+            label={intl.formatMessage({ id: "hide_from_pickers" })}
+            setChecked={(checked) =>
+              setUpdateField({ hide_from_pickers: checked })
+            }
+            checked={updateInput.hide_from_pickers ?? undefined}
+          />
+        </Form.Group>
 
         {isAdmin && (
           <Form.Group controlId="ignore-auto-tags">

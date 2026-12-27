@@ -51,6 +51,7 @@ fragment SlimAudioData on Audio {
   tags {
     id
     name
+    color
   }
 
   performers {

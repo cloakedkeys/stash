@@ -153,6 +153,7 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
 
           <BulkUpdateFormGroup name="primary-tag" messageId="primary_tag">
             <TagSelect
+              forType={GQL.TagObjectType.SceneMarker}
               onSelect={(t) => setUpdateField({ primary_tag_id: t[0]?.id })}
               ids={
                 updateInput.primary_tag_id ? [updateInput.primary_tag_id] : []
@@ -163,6 +164,7 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
           <BulkUpdateFormGroup name="tags" inline={false}>
             <MultiSet
               type={"tags"}
+              tagsFor={GQL.TagObjectType.SceneMarker}
               disabled={isUpdating}
               onUpdate={(itemIDs) => {
                 setTagIds((c) => ({ ...c, ids: itemIDs }));

@@ -26,6 +26,7 @@ import {
   formatCustomFieldInput,
 } from "src/components/Shared/CustomFields";
 import cloneDeep from "lodash-es/cloneDeep";
+import { TagAppliesToInput, TagColorInput } from "../TagAppearanceInput";
 
 interface ITagEditPanel {
   tag: Partial<GQL.TagDataFragment>;
@@ -70,6 +71,9 @@ export const TagEditPanel: React.FC<ITagEditPanel> = ({
     parent_ids: yup.array(yup.string().required()).defined(),
     child_ids: yup.array(yup.string().required()).defined(),
     ignore_auto_tag: yup.boolean().defined(),
+    color: yup.string().ensure(),
+    hide_from_pickers: yup.boolean().defined(),
+    applies_to: yup.array(yup.mixed<GQL.TagObjectType>().required()).defined(),
     stash_ids: yup.mixed<GQL.StashIdInput[]>().defined(),
     image: yup.string().nullable().optional(),
     custom_fields: yup.object().required().defined(),
@@ -84,6 +88,9 @@ export const TagEditPanel: React.FC<ITagEditPanel> = ({
     parent_ids: (tag?.parents ?? []).map((t) => t.id),
     child_ids: (tag?.children ?? []).map((t) => t.id),
     ignore_auto_tag: tag?.ignore_auto_tag ?? false,
+    color: tag?.color ?? "",
+    hide_from_pickers: tag?.hide_from_pickers ?? false,
+    applies_to: tag?.applies_to ?? [],
     stash_ids: getStashIDs(tag?.stash_ids),
     custom_fields: cloneDeep(tag?.custom_fields ?? {}),
   };
@@ -279,6 +286,23 @@ export const TagEditPanel: React.FC<ITagEditPanel> = ({
           {renderStringListField("aliases", "aliases", { orderable: false })}
           {renderInputField("description", "textarea")}
           {renderRatingField("rating100")}
+          {renderField(
+            "color",
+            intl.formatMessage({ id: "color" }),
+            <TagColorInput
+              value={formik.values.color}
+              onChange={(v) => formik.setFieldValue("color", v)}
+            />
+          )}
+          {renderField(
+            "applies_to",
+            intl.formatMessage({ id: "tag_applies_to.title" }),
+            <TagAppliesToInput
+              value={formik.values.applies_to}
+              onChange={(v) => formik.setFieldValue("applies_to", v)}
+            />
+          )}
+          {renderInputField("hide_from_pickers", "checkbox")}
           {renderParentTagsField()}
           {renderSubTagsField()}
           {renderStashIDsField(

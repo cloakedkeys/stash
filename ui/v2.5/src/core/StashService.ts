@@ -615,12 +615,19 @@ export const queryFindTagsByIDForSelect = (tagIDs: string[]) =>
     },
   });
 
-export const queryFindTagsForSelect = (filter: ListFilterModel) =>
+export const queryFindTagsForSelect = (
+  filter: ListFilterModel,
+  /** only tags for this, that aren't hidden */
+  forType?: GQL.TagObjectType
+) =>
   client.query<GQL.FindTagsForSelectQuery>({
     query: GQL.FindTagsForSelectDocument,
     variables: {
       filter: filter.makeFindFilter(),
-      tag_filter: filter.makeFilter(),
+      tag_filter: {
+        ...filter.makeFilter(),
+        ...(forType && { hide_from_pickers: false, applies_to: forType }),
+      },
     },
   });
 

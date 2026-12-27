@@ -161,10 +161,16 @@ export function useTagsEdit(
     return ret;
   }
 
-  function tagsControl(props?: TagSelectProps) {
+  function tagsControl(forType: GQL.TagObjectType, props?: TagSelectProps) {
     return (
       <>
-        <TagSelect isMulti onSelect={onSetTags} values={tags} {...props} />
+        <TagSelect
+          isMulti
+          onSelect={onSetTags}
+          values={tags}
+          forType={forType}
+          {...props}
+        />
         {renderNewTags()}
       </>
     );
