@@ -300,6 +300,8 @@ const (
 
 	// if true, a marker is generated when it's created or its time changes
 	GenerateMarkersOnSave = "generate_markers_on_save"
+	// if true, previews, markers and covers of VR videos are a normal picture
+	FlatVRPreviews = "flat_vr_previews"
 
 	ThemeColor        = "theme_color"
 	DefaultThemeColor = "#202b33"
@@ -1440,6 +1442,12 @@ func (i *Config) GetLiveTranscodeOutputArgs() []string {
 // created or its time changes.
 func (i *Config) GetGenerateMarkersOnSave() bool {
 	return i.getBool(GenerateMarkersOnSave)
+}
+
+// GetFlatVRPreviews returns true if previews, markers and covers of VR videos
+// are a normal picture.
+func (i *Config) GetFlatVRPreviews() bool {
+	return i.getBool(FlatVRPreviews)
 }
 
 func (i *Config) GetDrawFunscriptHeatmapRange() bool {
