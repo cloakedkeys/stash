@@ -14,6 +14,11 @@ import { SceneSearchResults } from "./StashSearchResult";
 import { useConfigurationContext } from "src/hooks/Config";
 import { useLightbox } from "src/hooks/Lightbox/hooks";
 import { ConfigButton } from "../TaggerConfig";
+import {
+  StashBoxChange,
+  StashBoxChangesControls,
+  useStashBoxChanges,
+} from "./StashBoxChangesPanel";
 
 const Scene: React.FC<{
   scene: GQL.SlimSceneDataFragment;
@@ -23,6 +28,7 @@ const Scene: React.FC<{
   showLightboxImage: (imagePath: string) => void;
   selected?: boolean;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
+  change?: GQL.StashBoxSceneChangeResult;
 }> = ({
   scene,
   searchResult,
@@ -31,6 +37,7 @@ const Scene: React.FC<{
   showLightboxImage,
   selected,
   onSelectedChanged,
+  change,
 }) => {
   const intl = useIntl();
   const { currentSource, doSceneQuery, doSceneFragmentScrape, loading } =
@@ -83,6 +90,15 @@ const Scene: React.FC<{
       selected={selected}
       onSelectedChanged={onSelectedChanged}
     >
+      {change && currentSource?.sourceInput.stash_box_endpoint && (
+        <StashBoxChange
+          scene={scene}
+          endpoint={currentSource.sourceInput.stash_box_endpoint}
+          result={change}
+          onReview={(stashID) => doSceneQuery(scene.id, stashID)}
+          disabled={loading}
+        />
+      )}
       {searchResult?.results?.length ? (
         <SceneSearchResults scenes={searchResult.results} target={scene} />
       ) : undefined}
@@ -121,6 +137,10 @@ export const Tagger: React.FC<ITaggerProps> = ({
   const [hideUnmatched, setHideUnmatched] = useState(false);
 
   const intl = useIntl();
+
+  const stashBoxEndpoint =
+    currentSource?.sourceInput.stash_box_endpoint ?? undefined;
+  const changes = useStashBoxChanges(stashBoxEndpoint);
 
   const hasSelection = selectedIds.size > 0;
 
@@ -222,12 +242,12 @@ export const Tagger: React.FC<ITaggerProps> = ({
       return;
     }
 
-    // Use selected scenes if any, otherwise all scenes
-    const scenesToScrape = hasSelection
-      ? scenes.filter((s) => selectedIds.has(s.id))
-      : scenes;
+    // Use selected scenes if any, also on other pages, otherwise all scenes
+    const idsToScrape = hasSelection
+      ? Array.from(selectedIds)
+      : scenes.map((s) => s.id);
 
-    if (scenesToScrape.length === 0) {
+    if (idsToScrape.length === 0) {
       return;
     }
 
@@ -258,7 +278,7 @@ export const Tagger: React.FC<ITaggerProps> = ({
         <OperationButton
           disabled={loading}
           operation={async () => {
-            await doMultiSceneFragmentScrape(scenesToScrape.map((s) => s.id));
+            await doMultiSceneFragmentScrape(idsToScrape);
           }}
         >
           {intl.formatMessage({ id: buttonTextId })}
@@ -282,6 +302,17 @@ export const Tagger: React.FC<ITaggerProps> = ({
             <div className="d-flex">
               {maybeRenderShowHideUnmatchedButton()}
               {maybeRenderSubmitFingerprintsButton()}
+              {stashBoxEndpoint && (
+                <StashBoxChangesControls
+                  changes={changes}
+                  scenes={
+                    hasSelection
+                      ? scenes.filter((s) => selectedIds.has(s.id))
+                      : scenes
+                  }
+                  disabled={loading || loadingMulti}
+                />
+              )}
               {renderFragmentScrapeButton()}
               <div className="ml-2">
                 <ConfigButton
@@ -294,12 +325,14 @@ export const Tagger: React.FC<ITaggerProps> = ({
           <Config show={showConfig} />
         </div>
         <div>
-          {filteredScenes.map((s, i) => (
+          {filteredScenes.filter(changes.isShown).map((s) => (
             <Scene
               key={s.id}
               scene={s}
               searchResult={searchResults[s.id]}
-              index={i}
+              change={changes.results?.[s.id]}
+              // where it is in the queue of the page, whatever is hidden
+              index={scenes.indexOf(s)}
               showLightboxImage={showLightboxImage}
               queue={queue}
               selected={selectedIds.has(s.id)}

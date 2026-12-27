@@ -107,12 +107,37 @@ type ValidateModifyReader interface {
 	models.AliasLoader
 }
 
+// HierarchyLocker is a studio store whose write transactions can run at the
+// same time, as on PostgreSQL.
+type HierarchyLocker interface {
+	// LockStudioHierarchy waits for any other transaction that holds the lock,
+	// and holds it until the end of this one.
+	LockStudioHierarchy(ctx context.Context) error
+}
+
+// LockHierarchy makes edits that change parent studios take turns, from the
+// check for loops until they're saved. Otherwise two of them could each pass the
+// check, and make a loop together. ValidateModify does it for a new parent. An
+// edit that changes other studios before that has to do it first.
+func LockHierarchy(ctx context.Context, qb interface{}) error {
+	if l, ok := qb.(HierarchyLocker); ok {
+		return l.LockStudioHierarchy(ctx)
+	}
+	return nil
+}
+
 // Checks to make sure that:
 // 1. The studio exists locally
 // 2. The studio is not its own ancestor
 // 3. The studio's aliases are unique
 // 4. The name is unique
 func ValidateModify(ctx context.Context, s models.StudioPartial, qb ValidateModifyReader) error {
+	if s.ParentID.Ptr() != nil {
+		if err := LockHierarchy(ctx, qb); err != nil {
+			return err
+		}
+	}
+
 	existing, err := qb.Find(ctx, s.ID)
 	if err != nil {
 		return err

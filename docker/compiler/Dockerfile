@@ -33,8 +33,8 @@ ADD --checksum=sha256:581c7edacfd2fca2bdf5791f667402d22fccd8a5e184635e0cac075564
 WORKDIR /opt/cross-freebsd
 RUN apk add --no-cache tar xz
 RUN tar -xf /tmp/base.txz --strip-components=1 ./usr/lib ./usr/include ./lib
-RUN cd /opt/cross-freebsd/usr/lib && \
-    find . -type l -exec sh -c ' \
+WORKDIR /opt/cross-freebsd/usr/lib
+RUN find . -type l -exec sh -c ' \
       for link; do \
         target=$(readlink "$link"); \
         case "$target" in \

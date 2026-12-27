@@ -13,7 +13,6 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/disintegration/imaging"
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/ffmpeg/transcoder"
 	"github.com/stashapp/stash/pkg/file"
@@ -136,9 +135,9 @@ func (e *ThumbnailEncoder) GetThumbnail(f models.File, maxSize int) ([]byte, err
 	// Inspect actual alpha values, so an opaque image with an alpha channel
 	// still uses the existing JPEG encoder.
 	if format != "mjpeg" && format != "jpeg" && shouldDecodeThumbnail(data) {
-		decoded, err := imaging.Decode(bytes.NewReader(data), imaging.AutoOrientation(true))
+		decoded, err := DecodeAutoOrient(data)
 		if err == nil {
-			if opaque, ok := decoded.(interface{ Opaque() bool }); ok && !opaque.Opaque() {
+			if !decoded.Opaque() {
 				return e.transparentThumbnail(decoded, maxSize)
 			}
 		}
@@ -181,7 +180,7 @@ func shouldDecodeThumbnail(data []byte) bool {
 
 func (e *ThumbnailEncoder) transparentThumbnail(decoded image.Image, maxSize int) ([]byte, error) {
 	var pngData bytes.Buffer
-	if err := png.Encode(&pngData, imaging.Fit(decoded, maxSize, maxSize, imaging.Lanczos)); err != nil {
+	if err := png.Encode(&pngData, Fit(decoded, maxSize, maxSize)); err != nil {
 		return nil, err
 	}
 

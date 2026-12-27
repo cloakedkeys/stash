@@ -57,14 +57,14 @@ func TestPerformerDirections_LongestMatch(t *testing.T) {
 				}{{"SQL fallback", nil}, {"preloaded", cache}} {
 					fromPath := make(map[int]bool)
 					ft := getSceneFileTagger(s, mode.cache)
-					ft.longestMatchOnly = true
+					ft.performerOptions.LongestMatchOnly = true
 					if err := ft.tagPerformers(ctx, r.Performer, func(_, id int) (bool, error) { fromPath[id] = true; return false, nil }); err != nil {
 						return err
 					}
 					for i, p := range performers {
 						fromPerformer := false
-						pt := getPerformerTaggers(p, mode.cache)[0]
-						pt.longestMatchOnly = true
+						pt := getPerformerTaggers(p, mode.cache, false)[0]
+						pt.performerOptions.LongestMatchOnly = true
 						pt.performerReader = r.Performer
 						if err := pt.tagScenes(ctx, nil, r.Scene, models.SceneLockableFieldPerformers, func(candidate *models.Scene) (bool, error) {
 							if candidate.ID == s.ID {
