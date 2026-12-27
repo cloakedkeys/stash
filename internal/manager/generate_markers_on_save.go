@@ -59,7 +59,8 @@ func (q *markerQueue) clear() {
 // markerGenerateInput returns what the saved options of the Generate task say
 // for markers. It's the video if they don't have any of the options.
 func markerGenerateInput(ids []string, defaults *models.GenerateMetadataOptions) GenerateMetadataInput {
-	ret := GenerateMetadataInput{MarkerIDs: ids}
+	// Overwrite, since the times can change while the old ones are generated.
+	ret := GenerateMetadataInput{MarkerIDs: ids, Overwrite: true}
 	if defaults != nil {
 		ret.Markers = defaults.Markers
 		ret.MarkerImagePreviews = defaults.MarkerImagePreviews
@@ -101,6 +102,8 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 			j := &GenerateJob{
 				repository: s.Repository,
 				input:      markerGenerateInput(ids, config.GetInstance().GetDefaultGenerateSettings()),
+
+				besideQueue: true,
 			}
 			if err := j.Execute(ctx, progress); err != nil {
 				s.savedMarkers.clear()

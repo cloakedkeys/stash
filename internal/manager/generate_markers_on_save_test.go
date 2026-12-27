@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/stashapp/stash/pkg/models"
 )
@@ -31,13 +32,30 @@ func TestMarkerQueue(t *testing.T) {
 
 func TestMarkerGenerateInput(t *testing.T) {
 	ids := []string{"1"}
-	video := GenerateMetadataInput{MarkerIDs: ids, Markers: true}
+	video := GenerateMetadataInput{MarkerIDs: ids, Overwrite: true, Markers: true}
 
 	assert.Equal(t, video, markerGenerateInput(ids, nil))
 	assert.Equal(t, video, markerGenerateInput(ids, &models.GenerateMetadataOptions{Sprites: true, Previews: true}))
 	assert.Equal(t,
-		GenerateMetadataInput{MarkerIDs: ids, MarkerScreenshots: true},
+		GenerateMetadataInput{MarkerIDs: ids, Overwrite: true, MarkerScreenshots: true},
 		markerGenerateInput(ids, &models.GenerateMetadataOptions{Sprites: true, MarkerScreenshots: true}),
 		"only what's for markers",
 	)
+}
+
+// The folder has the files of all running tasks, such as the parts of previews.
+func TestMarkersLeaveTemporaryFilesAlone(t *testing.T) {
+	emptied := 0
+	empty := func() error { emptied++; return nil }
+
+	require.NoError(t, (&GenerateJob{besideQueue: true}).emptyTmpDir(empty))
+	assert.Zero(t, emptied, "the job for markers never does it")
+
+	besideQueueJobs.Add(1)
+	require.NoError(t, (&GenerateJob{}).emptyTmpDir(empty))
+	assert.Zero(t, emptied, "not while markers are generated")
+
+	besideQueueJobs.Add(-1)
+	require.NoError(t, (&GenerateJob{}).emptyTmpDir(empty))
+	assert.Equal(t, 1, emptied)
 }

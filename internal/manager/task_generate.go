@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/remeh/sizedwaitgroup"
@@ -80,8 +81,23 @@ type GenerateJob struct {
 	transcodeCodec models.GeneratedVideoCodec
 	// set when ffmpeg can't encode previewCodec; image previews still run where a video preview already exists
 	skipVideoPreviews bool
+	// set for a job that runs beside the tasks in the queue. It generates one
+	// thing at a time, and leaves the temporary files of the other tasks alone.
+	besideQueue bool
 
 	totals totalsGenerate
+}
+
+// besideQueueJobs are the running jobs with besideQueue. A job from the queue
+// must not delete their temporary files.
+var besideQueueJobs atomic.Int32
+
+// emptyTmpDir deletes temporary files, unless they can be of another job.
+func (j *GenerateJob) emptyTmpDir(empty func() error) error {
+	if j.besideQueue || besideQueueJobs.Load() > 0 {
+		return nil
+	}
+	return empty()
 }
 
 type totalsGenerate struct {
@@ -108,6 +124,11 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 
 	config := config.GetInstance()
 	parallelTasks := config.GetParallelTasksWithAutoDetection()
+	if j.besideQueue {
+		parallelTasks = 1
+		besideQueueJobs.Add(1)
+		defer besideQueueJobs.Add(-1)
+	}
 
 	logger.Infof("Generate started with %d parallel tasks", parallelTasks)
 
@@ -227,7 +248,7 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 	}
 
 	defer func() {
-		if err := instance.Paths.Generated.EmptyTmpDir(); err != nil {
+		if err := j.emptyTmpDir(instance.Paths.Generated.EmptyTmpDir); err != nil {
 			logger.Warnf("failure emptying temporary directory: %v", err)
 		}
 	}()
