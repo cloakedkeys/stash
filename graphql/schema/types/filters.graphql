@@ -278,6 +278,8 @@ input SceneMarkerFilterType {
 
 input SceneFilterType {
   favorite: Boolean
+  "Filter by whether the scene is on the current user's watch later list"
+  watch_later: Boolean
   AND: SceneFilterType
   OR: SceneFilterType
   NOT: SceneFilterType

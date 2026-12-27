@@ -103,8 +103,8 @@ type sceneUserDataRow struct {
 	Rating       null.Int `db:"rating"`
 	ResumeTime   float64  `db:"resume_time"`
 	PlayDuration float64  `db:"play_duration"`
-	// Reserved by DF-6; scanned only until watch-later support is delivered.
-	WatchLaterAt NullTimestamp `db:"watch_later_at" goqu:"skipinsert,skipupdate"`
+	// when the user added the scene to their watch later list
+	WatchLaterAt NullTimestamp `db:"watch_later_at"`
 }
 
 func (r sceneUserDataRow) apply(s *models.Scene) {
@@ -112,6 +112,7 @@ func (r sceneUserDataRow) apply(s *models.Scene) {
 	s.Rating = nullIntPtr(r.Rating)
 	s.ResumeTime = r.ResumeTime
 	s.PlayDuration = r.PlayDuration
+	s.WatchLaterAt = r.WatchLaterAt.TimePtr()
 }
 
 func sceneUserDataRecord(o models.Scene) goqu.Record {
@@ -1377,6 +1378,7 @@ var sceneSortOptions = sortOptions{
 	"title",
 	"updated_at",
 	"performer_age",
+	"watch_later_at",
 }
 
 func (qb *SceneStore) setSceneSort(ctx context.Context, query *queryBuilder, findFilter *models.FindFilterType) error {
@@ -1537,6 +1539,9 @@ func (qb *SceneStore) sceneSortKey(ctx context.Context, query *queryBuilder, sor
 	case "rating":
 		sceneUserData.joinSort(ctx, query)
 		return getSort(sort, direction, scenesUserDataTable)
+	case "watch_later_at":
+		sceneUserData.joinSort(ctx, query)
+		return " ORDER BY " + sceneUserData.column(sort) + " " + getSortDirection(direction) + " NULLS LAST"
 	case "resume_time", "play_duration":
 		sceneUserData.joinSort(ctx, query)
 		return " ORDER BY " + sceneUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
@@ -1623,18 +1628,23 @@ func (qb *SceneStore) MergeUserData(ctx context.Context, destinationID int, sour
 	}
 
 	table := sceneUserData.goquTable()
-	q := dialect.Insert(table).Cols(sceneIDColumn, userIDColumn, "rating", "resume_time", "play_duration").FromQuery(
+	q := dialect.Insert(table).Cols(sceneIDColumn, userIDColumn, "rating", "favorite", "resume_time", "play_duration", "watch_later_at").FromQuery(
 		dialect.From(table).Select(
 			goqu.V(destinationID),
 			table.Col(userIDColumn),
 			table.Col("rating"),
+			table.Col("favorite"),
 			table.Col("resume_time"),
 			table.Col("play_duration"),
+			table.Col("watch_later_at"),
 		).Where(table.Col(sceneIDColumn).In(sourceIDs)),
 	).OnConflict(goqu.DoUpdate(sceneIDColumn+", "+userIDColumn, goqu.Record{
 		"rating":        goqu.L("COALESCE(rating, excluded.rating)"),
 		"resume_time":   goqu.L("CASE WHEN resume_time = 0 THEN excluded.resume_time ELSE resume_time END"),
 		"play_duration": goqu.L("play_duration + excluded.play_duration"),
+		"favorite":      goqu.L("favorite OR excluded.favorite"),
+		// on the list if one of them was, since the first time
+		"watch_later_at": goqu.L("COALESCE(MIN(watch_later_at, excluded.watch_later_at), watch_later_at, excluded.watch_later_at)"),
 	}))
 
 	if _, err := exec(ctx, q); err != nil {

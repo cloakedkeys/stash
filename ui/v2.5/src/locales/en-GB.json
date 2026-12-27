@@ -26,6 +26,8 @@
   },
   "voice_actors": "Voice actors",
   "actions": {
+    "remove_watch_later": "Remove from watch later",
+    "watch_later": "Watch later",
     "add": "Add",
     "add_directory": "Add directory",
     "add_entity": "Add {entityType}",
@@ -2081,6 +2083,8 @@
   "time_end": "End Time",
   "title": "Title",
   "toast": {
+    "not_watch_later": "Removed {count, plural, one {the scene} other {# scenes}} from watch later",
+    "watch_later": "Added {count, plural, one {the scene} other {# scenes}} to watch later",
     "story_not_found": "No story details found at that URL",
     "added_entity": "Added {count, plural, one {{singularEntity}} other {{pluralEntity}}}",
     "added_generation_job_to_queue": "Added generation job to queue",
@@ -2134,6 +2138,8 @@
   "videos": "Videos",
   "view_all": "View All",
   "watch_history": "Watch history",
+  "watch_later": "Watch later",
+  "watch_later_at": "Watch later (added)",
   "weight": "Weight",
   "weight_kg": "Weight (kg)",
   "years_old": "years old",

@@ -71,6 +71,7 @@ import {
 } from "../List/FilteredListToolbar";
 import { FilterTags } from "../List/FilterTags";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
+import { useSetWatchLater } from "./watchLater";
 
 function renderMetadataByline(result: GQL.FindScenesQueryResult) {
   const duration = result?.data?.findScenes?.duration;
@@ -558,6 +559,7 @@ export const FilteredSceneList = PatchComponent(
 
     const playRandom = usePlayRandom(effectiveFilter, totalCount);
     const playSelected = usePlaySelected(selectedIds);
+    const setWatchLater = useSetWatchLater();
     const playFirst = usePlayFirst();
 
     function onCreateNew() {
@@ -669,6 +671,16 @@ export const FilteredSceneList = PatchComponent(
         text: intl.formatMessage({ id: "actions.play_random" }),
         onClick: playRandom,
         isDisplayed: () => totalCount > 1,
+      },
+      {
+        text: intl.formatMessage({ id: "actions.watch_later" }),
+        onClick: () => setWatchLater(Array.from(selectedIds.values()), true),
+        isDisplayed: () => hasSelection,
+      },
+      {
+        text: intl.formatMessage({ id: "actions.remove_watch_later" }),
+        onClick: () => setWatchLater(Array.from(selectedIds.values()), false),
+        isDisplayed: () => selectedItems.some((s) => s.watch_later_at),
       },
       {
         text: `${intl.formatMessage({ id: "actions.generate" })}…`,

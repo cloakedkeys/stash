@@ -69,6 +69,7 @@ import { goBackOrReplace } from "src/utils/history";
 import { FormattedDate } from "src/components/Shared/Date";
 import { StudioLogo } from "src/components/Shared/StudioLogo";
 import { JobFragment, useMonitorJob } from "src/utils/job";
+import { useSetWatchLater } from "../watchLater";
 
 const SubmitStashBoxDraft = lazyComponent(
   () => import("src/components/Dialogs/SubmitDraft")
@@ -214,6 +215,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
   const history = useHistory();
   const [updateScene] = useSceneUpdate();
   const [setSceneUserData] = useSceneUserDataUpdate();
+  const setWatchLater = useSetWatchLater();
   const [generateScreenshot] = useSceneGenerateScreenshot();
   const [screenshotJobID, setScreenshotJobID] = useState<string>();
   const { configuration } = useConfigurationContext();
@@ -503,6 +505,19 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
         <Icon icon={faEllipsisV} />
       </Dropdown.Toggle>
       <Dropdown.Menu className="bg-secondary text-white">
+        <Dropdown.Item
+          key="watch-later"
+          className="bg-secondary text-white"
+          onClick={() => setWatchLater([scene.id], !scene.watch_later_at)}
+        >
+          <FormattedMessage
+            id={
+              scene.watch_later_at
+                ? "actions.remove_watch_later"
+                : "actions.watch_later"
+            }
+          />
+        </Dropdown.Item>
         <Dropdown.Item
           key="make-group"
           className="bg-secondary text-white"

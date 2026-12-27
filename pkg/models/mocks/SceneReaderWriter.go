@@ -1653,6 +1653,20 @@ func (_m *SceneReaderWriter) Size(ctx context.Context) (float64, error) {
 	return r0, r1
 }
 
+// SetWatchLater provides a mock function with given fields: ctx, sceneIDs, value
+func (_m *SceneReaderWriter) SetWatchLater(ctx context.Context, sceneIDs []int, value bool) error {
+	ret := _m.Called(ctx, sceneIDs, value)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, []int, bool) error); ok {
+		r0 = rf(ctx, sceneIDs, value)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // Update provides a mock function with given fields: ctx, updatedScene
 func (_m *SceneReaderWriter) Update(ctx context.Context, updatedScene *models.Scene) error {
 	ret := _m.Called(ctx, updatedScene)

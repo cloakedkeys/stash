@@ -1295,7 +1295,12 @@ func (r *mutationResolver) SceneIncrementPlayCount(ctx context.Context, id strin
 		}
 
 		updatedTimes, err = qb.AddViews(ctx, sceneID, nil)
-		return err
+		if err != nil {
+			return err
+		}
+
+		// it's watched now
+		return qb.SetWatchLater(ctx, []int{sceneID}, false)
 	}); err != nil {
 		return 0, err
 	}
@@ -1326,7 +1331,12 @@ func (r *mutationResolver) SceneAddPlay(ctx context.Context, id string, t []*tim
 		}
 
 		updatedTimes, err = qb.AddViews(ctx, sceneID, times)
-		return err
+		if err != nil {
+			return err
+		}
+
+		// it's watched now
+		return qb.SetWatchLater(ctx, []int{sceneID}, false)
 	}); err != nil {
 		return nil, err
 	}
