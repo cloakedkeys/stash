@@ -269,8 +269,8 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 		// where f is changed when the goroutine runs
 		localTask := f
 		go progress.ExecuteTask(localTask.GetDescription(), func() {
+			defer wg.Done()
 			localTask.Start(ctx)
-			wg.Done()
 			progress.Increment()
 		})
 	}

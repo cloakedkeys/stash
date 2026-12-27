@@ -18,6 +18,9 @@ import (
 // Copying the markers of a scene saves many of them at once, and they must not
 // all be generated at the same time.
 type markerQueue struct {
+	// held by the running job, since a cancelled one still writes its last file
+	run sync.Mutex
+
 	mu sync.Mutex
 	// the job that takes new markers, or nil
 	current *markerJob
@@ -102,6 +105,9 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 	}
 
 	s.JobManager.Start(ctx, "Generating markers...", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
+		s.savedMarkers.run.Lock()
+		defer s.savedMarkers.run.Unlock()
+
 		for {
 			ids := s.savedMarkers.take(ctx, queued)
 			if len(ids) == 0 {
