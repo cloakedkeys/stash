@@ -132,7 +132,10 @@ func TestLoginWithHTTPAndHTTPS(t *testing.T) {
 		j := cookieJar{}
 		login(j, first)
 		login(j, !first)
+		require.True(t, j[cookieName].Secure)
+		require.False(t, j[httpCookieName].Secure)
 		require.True(t, loggedIn(j, true))
+		require.True(t, j[cookieName].Secure, "refreshed")
 		require.True(t, loggedIn(j, false))
 
 		// logging out with HTTPS ends both
@@ -159,4 +162,54 @@ func TestLoginWithHTTPAndHTTPS(t *testing.T) {
 	require.NoError(t, store.Logout(w, old.request(false)))
 	old.store(false, w)
 	require.False(t, loggedIn(old, false))
+}
+
+func TestSessionCookiesOfOthers(t *testing.T) {
+	store := NewStore(stubSessionConfig{}, nil, nil)
+	login := func(j cookieJar, https bool, user string) {
+		r := j.request(https)
+		r.Form = map[string][]string{usernameFormKey: {user}, passwordFormKey: {"secret"}}
+		w := httptest.NewRecorder()
+		require.NoError(t, store.LoginForSetup(w, r, user, "secret"))
+		j.store(https, w)
+	}
+	userOf := func(j cookieJar, https bool) string {
+		s, err := store.GetSession(httptest.NewRecorder(), j.request(https))
+		require.NoError(t, err)
+		if s == nil {
+			return ""
+		}
+		return s.UserID
+	}
+	logout := func(j cookieJar, https bool) {
+		w := httptest.NewRecorder()
+		require.NoError(t, store.Logout(w, j.request(https)))
+		j.store(https, w)
+	}
+
+	// Alice logged in with an older version, which used this name for HTTP
+	j := cookieJar{}
+	login(j, true, "alice")
+	j[cookieName].Secure = false
+	require.Equal(t, "alice", userOf(j, false))
+	// then Bob logs in: Alice's login must not come back without his
+	login(j, false, "bob")
+	require.Equal(t, "bob", userOf(j, false))
+	delete(j, httpCookieName)
+	require.Empty(t, userOf(j, false))
+	require.Empty(t, userOf(j, true))
+
+	// another service on the same host name has a cookie of the same name
+	j = cookieJar{cookieName: {Name: cookieName, Value: "of another service"}}
+	login(j, false, "bob")
+	require.Equal(t, "bob", userOf(j, false))
+	logout(j, false)
+	require.Empty(t, userOf(j, false))
+	require.NotNil(t, j[cookieName], "not ours")
+
+	// a login that can't be read doesn't keep the other one from ending
+	j = cookieJar{cookieName: {Name: cookieName, Value: "expired", Secure: true}}
+	login(j, false, "bob")
+	logout(j, true)
+	require.Empty(t, userOf(j, false))
 }

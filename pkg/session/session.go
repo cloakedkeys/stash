@@ -133,6 +133,8 @@ func (s *Store) Login(w http.ResponseWriter, r *http.Request) error {
 	newSession.Values[loginTimeNanosKey] = loginTime.UnixNano()
 	applySecureCookieFlag(newSession, r)
 
+	s.expireLegacyCookie(w, r)
+
 	err := newSession.Save(r, w)
 	if err != nil {
 		return err
@@ -162,12 +164,22 @@ func (s *Store) LoginForSetup(w http.ResponseWriter, r *http.Request, expectedUs
 	newSession.Values[loginTimeNanosKey] = loginTime.UnixNano()
 	applySecureCookieFlag(newSession, r)
 
+	s.expireLegacyCookie(w, r)
+
 	err := newSession.Save(r, w)
 	if err != nil {
 		return err
 	}
 
 	return nil
+}
+
+// expireLegacyCookie removes the login that an older version stored for plain
+// HTTP. It could be of another user, and would be used again without this one.
+func (s *Store) expireLegacyCookie(w http.ResponseWriter, r *http.Request) {
+	if cookieNameFor(r) != cookieName {
+		s.expire(w, r, cookieName)
+	}
 }
 
 // getCookieSession returns the session of the request. A plain HTTP request
@@ -185,26 +197,31 @@ func (s *Store) getCookieSession(r *http.Request) (*sessions.Session, error) {
 	return ret, err
 }
 
+// expire removes the cookie if it's a session of ours. Other services on the
+// same host name can use a cookie of the same name, which isn't ours to remove.
+// It returns the session, or nil.
+func (s *Store) expire(w http.ResponseWriter, r *http.Request, name string) *sessions.Session {
+	session, err := s.sessionStore.Get(r, name)
+	if err != nil || session.IsNew {
+		return nil
+	}
+
+	options := *s.sessionStore.Options
+	options.MaxAge = -1
+	options.Secure = isSecureRequest(r)
+	http.SetCookie(w, sessions.NewCookie(name, "", &options))
+	return session
+}
+
 func (s *Store) Logout(w http.ResponseWriter, r *http.Request) error {
-	session, err := s.getCookieSession(r)
-	if err != nil {
-		return err
-	}
-
-	userID, _ := session.Values[userIDKey].(string)
-
-	// remove both, or the other one would still be a valid login
+	// Both, since the other one would still be a valid login. One that can't be
+	// read, such as an expired one, doesn't keep the other from being removed.
 	for _, name := range []string{cookieName, httpCookieName} {
-		if _, err := r.Cookie(name); err != nil && name != session.Name() {
-			continue
+		if session := s.expire(w, r, name); session != nil {
+			userID, _ := session.Values[userIDKey].(string)
+			logger.Infof("User %s logged out", userID)
 		}
-		options := *s.sessionStore.Options
-		options.MaxAge = -1
-		options.Secure = isSecureRequest(r)
-		http.SetCookie(w, sessions.NewCookie(name, "", &options))
 	}
-
-	logger.Infof("User %s logged out", userID)
 
 	return nil
 }
