@@ -536,6 +536,7 @@ func (r *mutationResolver) ConfigureGeneral(ctx context.Context, input ConfigGen
 	}
 
 	r.setConfigBool(config.DrawFunscriptHeatmapRange, input.DrawFunscriptHeatmapRange)
+	r.setConfigBool(config.FlatVRPreviews, input.FlatVRPreviews)
 
 	r.setConfigInt(config.ScheduledBackupHours, input.ScheduledBackupHours)
 	r.setConfigBool(config.BackupBeforePlugins, input.BackupBeforePlugins)

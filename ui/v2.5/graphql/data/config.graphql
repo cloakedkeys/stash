@@ -81,6 +81,7 @@ fragment ConfigGeneralData on ConfigGeneralResult {
   liveTranscodeInputArgs
   liveTranscodeOutputArgs
   drawFunscriptHeatmapRange
+  flatVRPreviews
 
   scraperPackageSources {
     name
