@@ -3,6 +3,7 @@ export enum View {
   Galleries = "galleries",
   Images = "images",
   Scenes = "scenes",
+  SceneHistory = "scene_history",
   Groups = "groups",
   Performers = "performers",
   Tags = "tags",

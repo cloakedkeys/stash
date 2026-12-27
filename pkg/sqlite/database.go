@@ -45,7 +45,7 @@ const (
 	stampBusyTimeout = time.Second
 )
 
-var appSchemaVersion uint = 112
+var appSchemaVersion uint = 114
 
 //go:embed migrations/*.sql
 var migrationsBox embed.FS
@@ -503,25 +503,40 @@ func (db *Database) Backup(backupPath string) (err error) {
 	// if backup path is not in the same directory as the database,
 	// then backup to the same directory first, then move to the final location.
 	// This is to prevent errors if the backup directory is over a network share.
-	dbDir := filepath.Dir(db.dbPath)
-	moveAfter := filepath.Dir(backupPath) != dbDir
-	vacuumOut := backupPath
-	if moveAfter {
-		vacuumOut = filepath.Join(dbDir, filepath.Base(backupPath))
+	//
+	// The file only gets its name when it's complete. SQLite leaves a part of it
+	// after an error, which would look like a good backup.
+	tmpPath := backupPath + ".tmp"
+	vacuumOut := filepath.Join(filepath.Dir(db.dbPath), filepath.Base(tmpPath))
+	for _, path := range []string{backupPath, tmpPath, vacuumOut} {
+		if _, err := os.Lstat(path); err == nil {
+			return fmt.Errorf("backup file %s already exists", path)
+		}
 	}
 
-	logger.Infof("Backing up database into: %s", vacuumOut)
+	// neither of them was there before
+	defer func() {
+		if err != nil {
+			_ = os.Remove(vacuumOut)
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	logger.Infof("Backing up database into: %s", backupPath)
 	_, err = thisDB.Exec(`VACUUM INTO "` + vacuumOut + `"`)
 	if err != nil {
 		return fmt.Errorf("vacuum failed: %w", err)
 	}
 
-	if moveAfter {
+	if filepath.Dir(vacuumOut) != filepath.Dir(tmpPath) {
 		logger.Infof("Moving database backup to: %s", backupPath)
-		err = fsutil.SafeMove(vacuumOut, backupPath)
-		if err != nil {
+		if err := fsutil.SafeMove(vacuumOut, tmpPath); err != nil {
 			return fmt.Errorf("moving database backup failed: %w", err)
 		}
+	}
+
+	if err := os.Rename(tmpPath, backupPath); err != nil {
+		return fmt.Errorf("naming database backup failed: %w", err)
 	}
 
 	return nil

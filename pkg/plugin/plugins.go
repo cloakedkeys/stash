@@ -113,6 +113,7 @@ type Cache struct {
 	plugins      []Config
 	sessionStore *session.Store
 	gqlHandler   http.Handler
+	errors       *errorNotifier
 }
 
 // NewCache returns a new Cache.
@@ -125,6 +126,7 @@ type Cache struct {
 func NewCache(config ServerConfig) *Cache {
 	return &Cache{
 		config: config,
+		errors: newErrorNotifier(errorInterval),
 	}
 }
 
@@ -448,7 +450,10 @@ func (c Cache) executePostHooks(ctx context.Context, hookType hook.TriggerEnum, 
 
 			task := pt.createTask()
 			if err := task.Start(); err != nil {
-				return err
+				// the hooks of other plugins still have to run
+				logger.Errorf("%s [%s]: could not run: %v", hookType.String(), p.Name, err)
+				c.ReportError(p.id, err.Error())
+				continue
 			}
 
 			if err := waitForTask(ctx, task); err != nil {
@@ -461,6 +466,7 @@ func (c Cache) executePostHooks(ctx context.Context, hookType hook.TriggerEnum, 
 			} else {
 				if output.Error != nil {
 					logger.Errorf("%s [%s]: returned error: %s", hookType.String(), p.Name, *output.Error)
+					c.ReportError(p.id, *output.Error)
 				} else if output.Output != nil {
 					logger.Debugf("%s [%s]: returned: %v", hookType.String(), p.Name, output.Output)
 				}

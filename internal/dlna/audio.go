@@ -122,7 +122,7 @@ func (me *contentDirectoryService) getAudios(host string) []interface{} {
 	var objs []interface{}
 
 	r := me.repository
-	if err := r.WithReadTxn(context.TODO(), func(ctx context.Context) error {
+	if err := me.withReadTxn(func(ctx context.Context) error {
 		total, err := r.AudioFinder.QueryCount(ctx, nil, nil)
 		if err != nil {
 			return err
@@ -148,8 +148,7 @@ func (me *contentDirectoryService) getAudios(host string) []interface{} {
 func (me *contentDirectoryService) getAudioPage(page int, host string) []interface{} {
 	var objs []interface{}
 
-	r := me.repository
-	if err := r.WithReadTxn(context.TODO(), func(ctx context.Context) error {
+	if err := me.withReadTxn(func(ctx context.Context) error {
 		var err error
 		objs, err = me.queryAudioObjects(ctx, page, host)
 		return err

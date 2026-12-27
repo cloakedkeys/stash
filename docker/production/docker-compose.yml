@@ -8,8 +8,9 @@ services:
     ## To run as a non-root user, uncomment the next line and replace the IDs with your own.
     # user: "1000:1000"
     ## the container's port must be the same with the STASH_PORT in the environment section
+    ## Bound to localhost by default; change to "9999:9999" if other devices on your network need direct access
     ports:
-      - "9999:9999"
+      - "127.0.0.1:9999:9999"
     ## If you intend to use stash's DLNA functionality uncomment the below network mode and comment out the above ports section
     # network_mode: host
     logging:
