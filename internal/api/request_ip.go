@@ -106,34 +106,50 @@ func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.I
 		return nil, fmt.Errorf("unable to parse remote host (%s)", requestIPString)
 	}
 
-	// When trusted_proxies is configured, trust only those proxies; otherwise
-	// fall back to trusting local peers so existing LAN/Docker reverse-proxy
-	// setups keep preserving external client IPs. Walk right-to-left past
-	// trusted hops so client-prepended entries cannot spoof the caller IP.
+	// Without trusted_proxies, local addresses are trusted, so that a reverse proxy
+	// on the network or in Docker works by default.
+	proxiesConfigured := len(trustedNets) > 0 || len(trustedAddrs) > 0
 	isTrustedHop := func(ip net.IP) bool {
-		if len(trustedNets) > 0 || len(trustedAddrs) > 0 {
+		if proxiesConfigured {
 			return isTrustedProxy(ip, trustedNets, trustedAddrs)
 		}
 		return isLocalIP(ip)
 	}
 
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && isTrustedHop(requestIP) {
-		proxyChain := strings.Split(xff, ",")
-		var resolved net.IP
-		for i := len(proxyChain) - 1; i >= 0; i-- {
-			entry := strings.TrimSpace(proxyChain[i])
-			ip := net.ParseIP(entry)
-			if ip == nil {
-				return nil, fmt.Errorf("unable to parse client IP from X-Forwarded-For header: %s", entry)
-			}
-			resolved = ip
-			if !isTrustedHop(ip) {
-				break
-			}
+	// Each proxy adds the address it got the request from, either to the end of
+	// the header or as another header after it. The client can send anything
+	// before that. So start at the end, and stop at the first address which isn't
+	// a trusted proxy.
+	//
+	// If this is a local address, it can be the client, or a proxy missing in
+	// trusted_proxies. Hence, also look for an external address before it. It's
+	// possibly made up, but this can only take away access.
+	trusted := isTrustedHop(requestIP)
+	if !trusted && !isLocalIP(requestIP) {
+		return requestIP, nil
+	}
+
+	forwarded := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
+	if strings.TrimSpace(forwarded) == "" {
+		return requestIP, nil
+	}
+
+	proxyChain := strings.Split(forwarded, ",")
+	for i := len(proxyChain) - 1; i >= 0; i-- {
+		entry := strings.TrimSpace(proxyChain[i])
+		ip := net.ParseIP(entry)
+		if ip == nil {
+			return nil, fmt.Errorf("unable to parse client IP from X-Forwarded-For header: %s", entry)
 		}
-		if resolved != nil {
-			requestIP = resolved
+
+		external := !isTrustedHop(ip) && !isLocalIP(ip)
+		if trusted || external {
+			requestIP = ip
 		}
+		if external {
+			break
+		}
+		trusted = trusted && isTrustedHop(ip)
 	}
 
 	return requestIP, nil

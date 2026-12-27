@@ -19,6 +19,7 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 		name         string
 		remoteAddr   string
 		xff          string
+		xffLines     []string // separate headers, instead of xff
 		trustedNets  []net.IPNet
 		trustedAddrs []net.IP
 		wantIP       string
@@ -35,10 +36,61 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 		{
 			name:         "Tailscale CGNAT client cannot spoof XFF when not in trusted_proxies",
 			remoteAddr:   "100.64.1.5:54321",
-			xff:          "1.2.3.4",
+			xff:          "127.0.0.1",
 			trustedNets:  nil,
 			trustedAddrs: trustedAddrs,
 			wantIP:       "100.64.1.5",
+		},
+		{
+			name:         "Local client sending a public address only loses access",
+			remoteAddr:   "100.64.1.5:54321",
+			xff:          "1.2.3.4",
+			trustedNets:  nil,
+			trustedAddrs: trustedAddrs,
+			wantIP:       "1.2.3.4",
+		},
+		{
+			name:         "External visitor through a local proxy missing in trusted_proxies stays external",
+			remoteAddr:   "172.18.0.2:54321",
+			xff:          "203.0.113.10",
+			trustedNets:  nil,
+			trustedAddrs: []net.IP{net.ParseIP("198.51.100.9")},
+			wantIP:       "203.0.113.10",
+		},
+		{
+			name:         "External visitor through a listed external proxy and an unlisted local one stays external",
+			remoteAddr:   "172.18.0.2:54321",
+			xff:          "127.0.0.1, 203.0.113.10, 198.51.100.9",
+			trustedNets:  nil,
+			trustedAddrs: []net.IP{net.ParseIP("198.51.100.9")},
+			wantIP:       "203.0.113.10",
+		},
+		{
+			name:         "External visitor through an unlisted local proxy before a listed one stays external",
+			remoteAddr:   "127.0.0.1:54321",
+			xff:          "203.0.113.10, 192.168.1.9",
+			trustedNets:  nil,
+			trustedAddrs: trustedAddrs,
+			wantIP:       "203.0.113.10",
+		},
+		{
+			name:         "Local client through an unlisted local proxy can't choose its address",
+			remoteAddr:   "192.168.1.9:54321",
+			xff:          "10.1.1.1, 192.168.1.50",
+			trustedNets:  nil,
+			trustedAddrs: trustedAddrs,
+			wantIP:       "192.168.1.9",
+		},
+		{
+			name:       "Address added by the proxy as another header is used",
+			remoteAddr: "172.18.0.2:54321",
+			xffLines:   []string{"127.0.0.1", "203.0.113.10"},
+			wantIP:     "203.0.113.10",
+		},
+		{
+			name:       "Request without the header",
+			remoteAddr: "192.168.1.50:54321",
+			wantIP:     "192.168.1.50",
 		},
 		{
 			name:         "Default (empty trusted_proxies) trusts local reverse proxy and walks right-to-left",
@@ -59,7 +111,7 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 		{
 			name:         "Trusted proxy walks right-to-left and ignores spoofed leftmost IP",
 			remoteAddr:   "127.0.0.1:54321",
-			xff:          "1.2.3.4, 100.64.1.5",
+			xff:          "10.1.1.1, 100.64.1.5",
 			trustedNets:  trustedNets,
 			trustedAddrs: trustedAddrs,
 			wantIP:       "100.64.1.5",
@@ -67,7 +119,7 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 		{
 			name:         "Multi-hop trusted proxies return first untrusted IP from right",
 			remoteAddr:   "127.0.0.1:54321",
-			xff:          "1.2.3.4, 192.168.1.50, 10.0.0.2",
+			xff:          "10.1.1.1, 192.168.1.50, 10.0.0.2",
 			trustedNets:  trustedNets,
 			trustedAddrs: trustedAddrs,
 			wantIP:       "192.168.1.50",
@@ -96,6 +148,9 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 			req.RemoteAddr = tc.remoteAddr
 			if tc.xff != "" {
 				req.Header.Set("X-Forwarded-For", tc.xff)
+			}
+			for _, line := range tc.xffLines {
+				req.Header.Add("X-Forwarded-For", line)
 			}
 
 			got, err := getRequestIP(req, tc.trustedNets, tc.trustedAddrs)
