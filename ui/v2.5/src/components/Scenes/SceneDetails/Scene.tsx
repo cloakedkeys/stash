@@ -918,9 +918,13 @@ const SceneLoader: React.FC<RouteComponentProps<ISceneParams>> = ({
   const [initialTimestamp, initialEndstamp] = useMemo(() => {
     const [start, end] = (queryParams.get("t") ?? "").split(",");
 
-    const s = Number(start);
+    // 0 is a time as well, so it isn't the same as none
+    const s = start ? Number(start) : Number.NaN;
     const e = end ? Number(end) : Number.NaN;
-    return [Number.isNaN(s) ? 0 : s, Number.isNaN(e) ? null : e] as const;
+    return [
+      Number.isNaN(s) ? undefined : s,
+      Number.isNaN(e) ? null : e,
+    ] as const;
   }, [queryParams]);
 
   const [queueTotal, setQueueTotal] = useState(0);
@@ -935,7 +939,7 @@ const SceneLoader: React.FC<RouteComponentProps<ISceneParams>> = ({
   const currentQueueIndex = useMemo(
     () =>
       queueScenes.findIndex((s) =>
-        isCurrentQueuedItem(s, id, initialTimestamp)
+        isCurrentQueuedItem(s, id, initialTimestamp ?? 0)
       ),
     [queueScenes, id, initialTimestamp]
   );
@@ -1311,7 +1315,7 @@ const SceneLoader: React.FC<RouteComponentProps<ISceneParams>> = ({
         setLoopQueue={setLoopQueue}
         loopScene={loopScene}
         setLoopScene={setLoopScene}
-        initialTimestamp={initialTimestamp}
+        initialTimestamp={initialTimestamp ?? 0}
         onRefreshScene={onRefreshScene}
         playedFileID={playedFileID}
         onPlayFile={playFile}
@@ -1324,8 +1328,12 @@ const SceneLoader: React.FC<RouteComponentProps<ISceneParams>> = ({
             hideScrubberOverride={hideScrubber}
             autoplay={autoplay || fileStartTime !== undefined}
             permitLoop={!continuePlaylist}
-            initialTimestamp={fileStartTime ?? initialTimestamp}
-            endTime={initialEndstamp}
+            // the scene before stays until the new one is loaded, and these
+            // times aren't for it
+            initialTimestamp={
+              scene.id === id ? (fileStartTime ?? initialTimestamp) : undefined
+            }
+            endTime={scene.id === id ? initialEndstamp : undefined}
             sendSetTimestamp={getSetTimestamp}
             onComplete={onComplete}
             onNext={() => queueNext(true)}

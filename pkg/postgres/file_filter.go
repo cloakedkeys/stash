@@ -379,7 +379,7 @@ func (qb *videoFileFilterHandler) captionCriterionHandler(captions *models.Strin
 		},
 	}
 
-	return h.handler(captions)
+	return captionHandler(h, captions, "files.id", "SELECT video_captions.file_id FROM video_captions")
 }
 
 // audio

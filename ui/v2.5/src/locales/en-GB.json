@@ -1,4 +1,12 @@
 {
+  "list": {
+    "all_results_selected": "All {count, number} results are selected.",
+    "page_selected": "All items on this page are selected.",
+    "results_changed": "The results have changed since you selected them.",
+    "results_changed_loading": "The results changed while they were selected. Nothing was selected, try again.",
+    "select_again": "Select again",
+    "too_many_results": "There are {count, number} results. Up to {max, number} can be selected at once."
+  },
   "scene_upload": {
     "title": "Upload videos",
     "library": "Video library",
@@ -164,7 +172,8 @@
     "scrape_scene_fragment": "Scrape by fragment",
     "scrape_with": "Scrape with…",
     "search": "Search",
-    "select_all": "Select All",
+    "select_all": "Select all on page",
+    "select_all_results": "Select all {count, number} results",
     "select_directory": "Select directory",
     "select_entity": "Select {entityType}",
     "select_folders": "Select folders",
@@ -248,6 +257,22 @@
     "UNCUT": "Uncut"
   },
   "component_tagger": {
+    "changes": {
+      "changed": "Changed on the stash-box on {remote}.",
+      "check": "Check for changes",
+      "deleted": "Deleted from the stash-box.",
+      "dismiss": "Dismiss",
+      "error": "Couldn't check: {error}",
+      "filter_all": "All scenes",
+      "filter_changed": "Only changed",
+      "filter_deleted": "Only deleted",
+      "matched": "Matched here on {date}.",
+      "matched_untracked": "It was matched before Stash kept track of changes.",
+      "not_found": "The stash-box doesn't have this entry.",
+      "open": "Open it",
+      "review": "Review",
+      "unchanged": "No changes on the stash-box."
+    },
     "config": {
       "active_instance": "Active stash-box instance:",
       "blacklist_desc": "Blacklist items are excluded from queries. Note that they are regular expressions and also case-insensitive. Certain characters must be escaped with a backslash: {chars_require_escape}",
@@ -363,6 +388,10 @@
       "video_sort_order_desc": "Order to sort videos by default."
     },
     "general": {
+      "flat_vr_previews": {
+        "description": "Generate previews, markers and covers of VR videos as a normal picture of what's in front, for files with VR details. If the wrong part is shown, set the projection and stereo mode of the file. Existing ones have to be generated again. Needs FFmpeg 4.3 or later with the v360 filter.",
+        "heading": "Flat previews of VR videos"
+      },
       "auth": {
         "accounts": {
           "access": "Access",
@@ -421,8 +450,16 @@
         "username": "Username",
         "username_desc": "Username to access Stash. Leave blank to disable user authentication"
       },
+      "automatic_backup_keep": {
+        "description": "Older backups are deleted. Scheduled backups and those before plugins are counted separately. Other backups are never deleted.",
+        "heading": "Number of automatic backups to keep"
+      },
+      "backup_before_plugins": {
+        "description": "Back up the database before plugins are installed or updated. If the backup fails, they aren't.",
+        "heading": "Backup before changing plugins"
+      },
       "backup_directory_path": {
-        "description": "Directory location for SQLite database file backups.",
+        "description": "Directory location for database backups.",
         "heading": "Backup directory path"
       },
       "delete_trash_path": {
@@ -432,6 +469,10 @@
       "blobs_path": {
         "description": "Where in the filesystem to store binary data. Applicable only when using the Filesystem blob storage type. WARNING: changing this requires manually moving existing data.",
         "heading": "Binary data filesystem path"
+      },
+      "scheduled_backup_hours": {
+        "description": "Back up the database every so many hours, to the backup directory. The blobs aren't included. 0 turns it off.",
+        "heading": "Hours between scheduled backups"
       },
       "blobs_storage": {
         "description": "Where covers and performer, studio and tag images are stored. After changing it, move the existing data with the Migrate blobs task on the Tasks page.",
@@ -647,9 +688,14 @@
           "description": "Disable the confirmation warning shown before running auto tag.",
           "heading": "Disable auto tag warning"
         },
+        "include_aliases": "Also look for the aliases of this performer",
         "longest_match_only": {
           "description": "Skip shorter performer names inside longer matches, such as Jane inside Jane Doe.",
           "heading": "Only match the longest performer names"
+        },
+        "use_performer_aliases": {
+          "description": "Also look for the aliases of performers. Names inside longer matches are always skipped then. If several performers have the same alias, all of them are added.",
+          "heading": "Use performer aliases"
         }
       },
       "auto_tag_based_on_filenames": "Auto tag content based on file paths.",
@@ -831,7 +877,8 @@
         "dialog_reload_note": "The page will reload automatically.",
         "enable": "Enable & Reload",
         "overlay_message": "Troubleshooting mode is active - all customizations are disabled",
-        "exit": "Exit"
+        "exit": "Exit",
+        "exit_overridden": "It was turned on by --disable-customizations or STASH_DISABLE_CUSTOMIZATIONS. Restart Stash without them, and click Exit if it's still on."
       },
       "custom_javascript": {
         "description": "Page must be reloaded for changes to take effect. There is no guarantee of compatibility between custom JavaScript and future releases of Stash.",
@@ -882,6 +929,11 @@
         }
       },
       "editing": {
+        "default_gender": {
+          "description": "Used for new performers if no gender is given.",
+          "heading": "Default gender",
+          "none": "None"
+        },
         "auto_save_confirmed_fields": {
           "description": "Save scene changes to tags, performers and other picked fields without pressing Save.",
           "heading": "Auto-save on selection"
@@ -1024,13 +1076,22 @@
             "description": "When deleting a scene from the scene player, play the next scene in the queue instead of returning to the previous page.",
             "heading": "Play next scene after deleting"
           },
+          "loop_markers": {
+            "description": "Repeat a marker that has an end time when it's opened, until the loop is turned off. Needs the AB loop controls.",
+            "heading": "Loop markers"
+          },
           "show_ab_loop_controls": "Show AB loop controls",
           "show_scrubber": "Show scrubber",
           "show_range_markers": "Show range markers",
           "track_activity": "Enable scene play history",
           "vr_tag": {
-            "description": "The VR button will only be displayed for scenes with this tag.",
-            "heading": "VR tag"
+            "description": "The VR button is shown for scenes with one of these tags or their sub-tags, and for files with VR details.",
+            "heading": "VR tags"
+          },
+          "vr_auto_type": {
+            "description": "Opens VR scenes in the VR player. The details of the file decide the mode. Without them, scenes with a VR tag use the mode chosen here.",
+            "heading": "Open VR scenes in VR",
+            "off": "Off"
           },
           "default_streaming_resolution": {
             "heading": "Default streaming resolution",
@@ -1200,6 +1261,11 @@
     "delete_galleries_extra": "…plus any image files not attached to any other gallery.",
     "delete_gallery_files": "Delete gallery folder/zip file and any images not attached to any other gallery.",
     "delete_object_desc": "Are you sure you want to delete {count, plural, one {this {singularEntity}} other {these {pluralEntity}}}?",
+    "delete_primary_file": {
+      "last": "The scene stays, without a file. Its details, markers and history are kept. If it has no title, it gets the name of the file.",
+      "next": "The scene stays. {file} becomes its primary file.",
+      "shared": "{count, plural, one {Another scene is a part of this file and loses it too.} other {# other scenes are parts of this file and lose it too.}}"
+    },
     "delete_object_overflow": "…and {count} other {count, plural, one {{singularEntity}} other {{pluralEntity}}}.",
     "delete_object_title": "Delete {count, plural, one {{singularEntity}} other {{pluralEntity}}}",
     "dont_show_again": "Don't show this warning again",
@@ -1254,7 +1320,8 @@
       "destination_help": "Target scene where source will be merged into",
       "empty_results": "Destination field values will be unchanged.",
       "source": "Source",
-      "source_help": "Scene to merge"
+      "source_help": "Scene to merge",
+      "studios_help": "Everything from the source studios moves to the destination, and the sources are deleted. Their names become aliases. Details, picture and parent studio are only taken if the destination has none."
     },
     "overwrite_filter_warning": "Saved filter \"{entityName}\" will be overwritten.",
     "performers_found": "{count} performers found",
@@ -1346,6 +1413,7 @@
     },
     "found_sets": "{setCount, plural, one{# set of duplicates found.} other {# sets of duplicates found.}}",
     "match_stash_id": "Match by Stash ID",
+    "only_scene": "Only showing the groups with {scene}.",
     "only_select_matching_codecs": "Only select if all codecs match in the duplicate group",
     "options": {
       "exact": "Exact",
@@ -1364,6 +1432,8 @@
     "select_oldest": "Select the oldest file in the duplicate group",
     "select_options": "Select Options…",
     "select_youngest": "Select the youngest file in the duplicate group",
+    "show_all": "Show all duplicates",
+    "similar_scenes": "Similar scenes",
     "title": "Duplicate Scenes"
   },
   "duplicated": "Duplicated",
@@ -1406,6 +1476,7 @@
     "invalid_javascript_string": "Invalid javascript code: {error}",
     "invalid_json_string": "Invalid JSON string: {error}",
     "lazy_component_error_help": "If you recently upgraded Stash, please reload the page or clear your browser cache.",
+    "plugin_patch": "These plugins have an error and were skipped: {plugins}. The browser's console has the details.",
     "loading_type": "Error loading {type}",
     "something_went_wrong": "Something went wrong."
   },
@@ -2055,6 +2126,7 @@
     "merged_audios": "Merged audio",
     "merged_performers": "Merged performers",
     "merged_scenes": "Merged scenes",
+    "merged_studios": "Merged studios",
     "merged_tags": "Merged tags",
     "performer_picture_saved": "Picture saved for {performer}",
     "reassign_past_tense": "File reassigned",
@@ -2088,6 +2160,7 @@
   "video_codec": "Video Codec",
   "videos": "Videos",
   "view_all": "View All",
+  "watch_history": "Watch history",
   "weight": "Weight",
   "weight_kg": "Weight (kg)",
   "years_old": "years old",

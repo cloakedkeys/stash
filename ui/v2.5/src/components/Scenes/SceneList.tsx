@@ -71,6 +71,7 @@ import {
 } from "../List/FilteredListToolbar";
 import { FilterTags } from "../List/FilterTags";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 function renderMetadataByline(result: GQL.FindScenesQueryResult) {
   const duration = result?.data?.findScenes?.duration;
@@ -240,6 +241,7 @@ const SceneList: React.FC<{
           selectedIds={selectedIds}
           onSelectChange={onSelectChange}
           fromGroupId={fromGroupId}
+          showLastPlayed={filter.sortBy === "last_played_at"}
           onMove={canModify ? onMove : undefined}
         />
       );
@@ -401,6 +403,7 @@ interface IFilteredScenes {
   extraOperations?: IItemListOperation<GQL.FindScenesQueryResult>[];
   filterHook?: (filter: ListFilterModel) => ListFilterModel;
   defaultSort?: string;
+  defaultSortDir?: GQL.SortDirectionEnum;
   view?: View;
   alterQuery?: boolean;
   fromGroupId?: string;
@@ -420,6 +423,7 @@ export const FilteredSceneList = PatchComponent(
     const {
       filterHook,
       defaultSort,
+      defaultSortDir,
       view,
       alterQuery,
       fromGroupId,
@@ -442,6 +446,7 @@ export const FilteredSceneList = PatchComponent(
         filterStateProps: {
           filterMode: GQL.FilterMode.Scenes,
           defaultSort,
+          defaultSortDir,
           view,
           useURL: alterQuery,
         },
@@ -651,6 +656,7 @@ export const FilteredSceneList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),

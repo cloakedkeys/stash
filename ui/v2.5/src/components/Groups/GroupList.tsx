@@ -49,6 +49,7 @@ import { SidebarStudiosFilter } from "../List/Filters/StudiosFilter";
 import { SidebarTagsFilter } from "../List/Filters/TagsFilter";
 import { SidebarRatingFilter } from "../List/Filters/RatingFilter";
 import { Button } from "react-bootstrap";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 const GroupList: React.FC<{
   groups: GQL.ListGroupDataFragment[];
@@ -335,6 +336,7 @@ export const FilteredGroupList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
