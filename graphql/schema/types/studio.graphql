@@ -93,6 +93,12 @@ input BulkStudioUpdateInput {
   organized: Boolean @hasRole(role: ADMIN)
 }
 
+input StudioMergeInput {
+  "studios that are merged into the destination, and deleted"
+  source: [ID!]!
+  destination: ID!
+}
+
 input StudioDestroyInput {
   id: ID!
 }

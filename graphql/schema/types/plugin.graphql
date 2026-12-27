@@ -73,3 +73,12 @@ type PluginSetting {
   "Whether accounts that aren't administrators can read this setting"
   public: Boolean!
 }
+
+type PluginError {
+  plugin_id: ID!
+  plugin_name: String!
+  "The message of the latest error"
+  message: String!
+  "Number of errors since the last update for this plugin"
+  count: Int!
+}

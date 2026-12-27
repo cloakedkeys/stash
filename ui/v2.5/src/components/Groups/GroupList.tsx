@@ -49,6 +49,7 @@ import { SidebarStudiosFilter } from "../List/Filters/StudiosFilter";
 import { SidebarTagsFilter } from "../List/Filters/TagsFilter";
 import { SidebarRatingFilter } from "../List/Filters/RatingFilter";
 import { Button } from "react-bootstrap";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 const GroupList: React.FC<{
   groups: GQL.ListGroupDataFragment[];
@@ -297,6 +298,7 @@ export const FilteredGroupList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditGroupsDialog
           selected={selectedItems}
@@ -335,6 +337,7 @@ export const FilteredGroupList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -375,6 +378,7 @@ export const FilteredGroupList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="group-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

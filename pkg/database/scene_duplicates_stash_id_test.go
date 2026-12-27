@@ -45,7 +45,7 @@ func TestSceneStore_FindDuplicatesByStashID(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				filter := &models.SceneFilterType{Title: &models.StringCriterionInput{Value: "stash-id-duplicates-1272", Modifier: models.CriterionModifierEquals}, Organized: tc.organized}
 				// Stash ID mode ignores even restrictive phash distance and duration settings.
-				groups, err := db.Scene().FindDuplicates(ctx, 0, 0, filter, tc.stashID)
+				groups, err := db.Scene().FindDuplicates(ctx, 0, 0, filter, tc.stashID, nil)
 				require.NoError(t, err)
 				if len(tc.want) == 0 {
 					require.Empty(t, groups)
