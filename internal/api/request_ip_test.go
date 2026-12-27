@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/stashapp/stash/internal/manager/config"
 )
 
 func TestGetRequestIPTrustedProxies(t *testing.T) {
@@ -153,7 +155,7 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 				req.Header.Add("X-Forwarded-For", line)
 			}
 
-			got, err := getRequestIP(req, tc.trustedNets, tc.trustedAddrs)
+			got, _, err := getRequestIPs(req, tc.trustedNets, tc.trustedAddrs)
 			if tc.wantErr {
 				require.Error(t, err)
 				return
@@ -161,5 +163,41 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, tc.wantIP, got.String())
 		})
+	}
+}
+
+// A client that isn't a trusted proxy can send any address. It may make itself
+// external, but not get a new limit for its login attempts with each one.
+func TestMadeUpAddressDoesNotAvoidLimit(t *testing.T) {
+	c := config.GetInstance()
+	c.SetInterface(config.TrustedProxies, []string{"127.0.0.1"})
+	defer c.SetInterface(config.TrustedProxies, []string{})
+
+	for _, tt := range []struct{ remote, forwarded, access, limit string }{
+		// a device in the local network, directly and through the proxy
+		{"192.168.1.50:1", "1.2.3.4", "1.2.3.4", "192.168.1.50"},
+		{"192.168.1.50:1", "5.6.7.8", "5.6.7.8", "192.168.1.50"},
+		{"127.0.0.1:1", "5.6.7.8, 192.168.1.50", "5.6.7.8", "192.168.1.50"},
+		// what the trusted proxy says is true
+		{"127.0.0.1:1", "9.9.9.9, 1.2.3.4", "1.2.3.4", "1.2.3.4"},
+		{"192.168.1.50:1", "", "192.168.1.50", "192.168.1.50"},
+	} {
+		var access net.IP
+		var limit string
+		handler := RequestIPMiddleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			var err error
+			access, err = getRequestIPFromCtx(r.Context())
+			require.NoError(t, err)
+			limit, err = keyByIP(r)
+			require.NoError(t, err)
+		}))
+		r := httptest.NewRequest(http.MethodPost, "/login", nil)
+		r.RemoteAddr = tt.remote
+		if tt.forwarded != "" {
+			r.Header.Set("X-Forwarded-For", tt.forwarded)
+		}
+		handler.ServeHTTP(httptest.NewRecorder(), r)
+		require.Equal(t, tt.access, access.String(), tt)
+		require.Equal(t, tt.limit, limit, tt)
 	}
 }

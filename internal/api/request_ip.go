@@ -38,7 +38,7 @@ func RequestIPMiddleware(next http.Handler) http.Handler {
 	}
 
 	fn := func(w http.ResponseWriter, r *http.Request) {
-		requestIP, err := getRequestIP(r, trustedNets, trustedAddrs)
+		requestIP, limitIP, err := getRequestIPs(r, trustedNets, trustedAddrs)
 		if err != nil {
 			// reject requests with invalid IPs
 			logger.Warnf("Rejecting request with invalid IP: %v", err)
@@ -46,7 +46,8 @@ func RequestIPMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		r = r.WithContext(context.WithValue(r.Context(), IPCtxKey, requestIP))
+		ctx := context.WithValue(r.Context(), IPCtxKey, requestIP)
+		r = r.WithContext(context.WithValue(ctx, limitIPCtxKey, limitIP))
 
 		next.ServeHTTP(w, r)
 	}
@@ -89,10 +90,14 @@ func isTrustedProxy(requestIP net.IP, trustedNets []net.IPNet, trustedAddrs []ne
 	return false
 }
 
-func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.IP) (net.IP, error) {
+// getRequestIPs returns the address that decides whether the client is external,
+// and the one to limit its attempts by. They only differ if the first one could
+// be made up by the client: it would get around the limit with another one for
+// each request.
+func getRequestIPs(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.IP) (requestIP net.IP, limitIP net.IP, err error) {
 	requestIPString, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return nil, fmt.Errorf("error parsing remote host (%s): %v", r.RemoteAddr, err)
+		return nil, nil, fmt.Errorf("error parsing remote host (%s): %v", r.RemoteAddr, err)
 	}
 
 	// presence of scope ID in IPv6 addresses prevents parsing. Remove if present
@@ -101,10 +106,11 @@ func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.I
 		requestIPString = requestIPString[0:scopeIDIndex]
 	}
 
-	requestIP := net.ParseIP(requestIPString)
+	requestIP = net.ParseIP(requestIPString)
 	if requestIP == nil {
-		return nil, fmt.Errorf("unable to parse remote host (%s)", requestIPString)
+		return nil, nil, fmt.Errorf("unable to parse remote host (%s)", requestIPString)
 	}
+	limitIP = requestIP
 
 	// Without trusted_proxies, local addresses are trusted, so that a reverse proxy
 	// on the network or in Docker works by default.
@@ -126,12 +132,12 @@ func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.I
 	// possibly made up, but this can only take away access.
 	trusted := isTrustedHop(requestIP)
 	if !trusted && !isLocalIP(requestIP) {
-		return requestIP, nil
+		return requestIP, limitIP, nil
 	}
 
 	forwarded := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
 	if strings.TrimSpace(forwarded) == "" {
-		return requestIP, nil
+		return requestIP, limitIP, nil
 	}
 
 	proxyChain := strings.Split(forwarded, ",")
@@ -139,10 +145,13 @@ func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.I
 		entry := strings.TrimSpace(proxyChain[i])
 		ip := net.ParseIP(entry)
 		if ip == nil {
-			return nil, fmt.Errorf("unable to parse client IP from X-Forwarded-For header: %s", entry)
+			return nil, nil, fmt.Errorf("unable to parse client IP from X-Forwarded-For header: %s", entry)
 		}
 
 		external := !isTrustedHop(ip) && !isLocalIP(ip)
+		if trusted {
+			limitIP = ip
+		}
 		if trusted || external {
 			requestIP = ip
 		}
@@ -152,5 +161,5 @@ func getRequestIP(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.I
 		trusted = trusted && isTrustedHop(ip)
 	}
 
-	return requestIP, nil
+	return requestIP, limitIP, nil
 }

@@ -827,6 +827,7 @@ type contextKey struct {
 var (
 	BaseURLCtxKey = &contextKey{"BaseURL"}
 	IPCtxKey      = &contextKey{"requestIP"}
+	limitIPCtxKey = &contextKey{"limitIP"}
 )
 
 func BaseURLMiddleware(next http.Handler) http.Handler {
