@@ -14,7 +14,8 @@ import (
 // A request through a proxy on the same computer isn't from localhost.
 func SetLocalRequest(r *http.Request) *http.Request {
 	for _, header := range []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded"} {
-		if r.Header.Get(header) != "" {
+		// not Get, which only has the first of several, and that can be empty
+		if len(r.Header.Values(header)) > 0 {
 			return r
 		}
 	}

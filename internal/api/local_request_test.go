@@ -37,6 +37,8 @@ func TestLocalRequest(t *testing.T) {
 			{"127.0.0.1:1234", "X-Forwarded-For", "127.0.0.1", false},
 			{"127.0.0.1:1234", "X-Real-IP", "192.168.1.20", false},
 			{"127.0.0.1:1234", "Forwarded", "for=192.168.1.20", false},
+			// a second header, after an empty one from the visitor
+			{"127.0.0.1:1234", "Forwarded", "", false},
 		} {
 			called, local := false, false
 			h := RequestIPMiddleware(authenticateHandlerWithServices(tx, cfg, func() UserAuthenticator { return users }, sessions)(
@@ -45,9 +47,14 @@ func TestLocalRequest(t *testing.T) {
 				})))
 			r := httptest.NewRequest(http.MethodPost, "/graphql", nil)
 			r.RemoteAddr = tt.remote
-			r.Header.Set("ApiKey", "admin-key")
+			if !single {
+				r.Header.Set("ApiKey", "admin-key")
+			}
 			if tt.header != "" {
 				r.Header.Set(tt.header, tt.value)
+				if tt.value == "" {
+					r.Header.Add(tt.header, "for=192.168.1.20")
+				}
 			}
 			h.ServeHTTP(httptest.NewRecorder(), r)
 			assert.True(t, called, tt)
