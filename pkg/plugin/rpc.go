@@ -169,8 +169,13 @@ func (t *rpcPluginTask) Start() error {
 func (t *rpcPluginTask) waitToFinish(result *common.PluginOutput) {
 	defer t.client.Close()
 	defer t.waitGroup.Done()
-	<-t.done
+	call := <-t.done
 
+	// such as a plugin that crashed
+	if call.Error != nil && result.Error == nil {
+		message := call.Error.Error()
+		result.Error = &message
+	}
 	t.result = result
 }
 

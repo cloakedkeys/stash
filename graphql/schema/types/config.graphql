@@ -1,5 +1,5 @@
 input SetupInput {
-  "Empty to indicate $HOME/.stash/config.yml default"
+  "Empty for the default: $XDG_CONFIG_HOME/stash/config.yml if this variable is set, otherwise $HOME/.stash/config.yml"
   configLocation: String!
   stashes: [StashConfigInput!]!
   "True if SFW content mode is enabled"
@@ -80,6 +80,12 @@ input ConfigGeneralInput {
   databasePath: String
   "Path to backup directory"
   backupDirectoryPath: String
+  "Hours between automatic backups of the database, without the blobs. 0 for none"
+  scheduledBackupHours: Int
+  "Back up the database before installing or updating plugins"
+  backupBeforePlugins: Boolean
+  "Number of automatic backups of each kind to keep. At least 1"
+  automaticBackupKeep: Int
   "Path to trash directory - if set, deleted files will be moved here instead of being permanently deleted"
   deleteTrashPath: String
   "Path to generated files"
@@ -163,6 +169,10 @@ input ConfigGeneralInput {
 
   "whether to include range in generated funscript heatmaps"
   drawFunscriptHeatmapRange: Boolean
+  "Generate a marker when it's created or its time changes, with the default options of the Generate task"
+  generateMarkersOnSave: Boolean
+  "Generate previews, markers and covers of VR videos as a normal picture"
+  flatVRPreviews: Boolean
 
   "Write image thumbnails to disk when generating on the fly"
   writeImageThumbnails: Boolean
@@ -242,6 +252,12 @@ type ConfigGeneralResult {
   databasePath: String!
   "Path to backup directory"
   backupDirectoryPath: String!
+  "Hours between automatic backups of the database, without the blobs. 0 for none"
+  scheduledBackupHours: Int!
+  "Back up the database before installing or updating plugins"
+  backupBeforePlugins: Boolean!
+  "Number of automatic backups of each kind to keep. At least 1"
+  automaticBackupKeep: Int!
   "Path to trash directory - if set, deleted files will be moved here instead of being permanently deleted"
   deleteTrashPath: String!
   "Path to generated files"
@@ -329,6 +345,10 @@ type ConfigGeneralResult {
 
   "whether to include range in generated funscript heatmaps"
   drawFunscriptHeatmapRange: Boolean!
+  "Generate a marker when it's created or its time changes, with the default options of the Generate task"
+  generateMarkersOnSave: Boolean!
+  "Generate previews, markers and covers of VR videos as a normal picture"
+  flatVRPreviews: Boolean!
 
   "Write image thumbnails to disk when generating on the fly"
   writeImageThumbnails: Boolean!
@@ -565,6 +585,8 @@ type ConfigInterfaceResult {
 
   "When true, disables all customizations (plugins, CSS, JavaScript, locales) for troubleshooting"
   disableCustomizations: Boolean
+  "True if disableCustomizations was set when starting stash, by the command line or the environment. It can't be changed then"
+  disableCustomizationsOverridden: Boolean!
 
   "Interface language"
   language: String

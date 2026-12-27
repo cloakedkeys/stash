@@ -1223,6 +1223,16 @@ ul.selectable-list {
   justify-content: flex-end;
 }
 
+.disabled-with-reason {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.select-all-results {
+  margin-bottom: 0.5rem;
+  text-align: center;
+}
+
 .scene-list-toolbar .selected-items-info,
 .gallery-list-toolbar .selected-items-info {
   justify-content: flex-start;

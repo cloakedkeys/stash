@@ -402,6 +402,10 @@ func (t *stashBoxBatchStudioTagTask) processMatchedStudio(ctx context.Context, s
 		err = r.WithTxn(ctx, func(ctx context.Context) error {
 			qb := r.Studio
 
+			// otherwise IDs that a merge adds in the meantime would be removed
+			if err := qb.LockForMerge(ctx, []int{storedID}); err != nil {
+				return err
+			}
 			existingStashIDs, err := qb.GetStashIDs(ctx, storedID)
 			if err != nil {
 				return err
@@ -521,6 +525,10 @@ func (t *stashBoxBatchStudioTagTask) processParentStudio(ctx context.Context, pa
 		err = r.WithTxn(ctx, func(ctx context.Context) error {
 			qb := r.Studio
 
+			// otherwise IDs that a merge adds in the meantime would be removed
+			if err := qb.LockForMerge(ctx, []int{storedID}); err != nil {
+				return err
+			}
 			existingStashIDs, err := qb.GetStashIDs(ctx, storedID)
 			if err != nil {
 				return err

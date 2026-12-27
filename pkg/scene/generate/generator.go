@@ -73,6 +73,9 @@ type Generator struct {
 
 	// SampleAspectRatio is the source pixel ratio after automatic rotation.
 	SampleAspectRatio float64
+
+	// FlatVR makes a normal picture from a VR video. See FlatVRFilter.
+	FlatVR ffmpeg.VideoFilter
 }
 
 type generateFn func(lockCtx *fsutil.LockContext, tmpFn string) error
@@ -100,6 +103,16 @@ func (g *Generator) DetermineCodecAndHW(ctx context.Context, path string, width,
 // previewVideoFilter scales using display dimensions. Anamorphic sources use
 // software decoding so square-pixel normalization runs before hardware upload.
 func (g Generator) previewVideoFilter(codec ffmpeg.VideoCodec, width, height, targetWidth int, fullhw bool) (ffmpeg.VideoFilter, bool) {
+	if g.FlatVR != "" {
+		// this only runs in software, so decoding has to as well
+		targetHeight := ffmpeg.ScaledShortSide(flatVRWidth, flatVRHeight, targetWidth)
+		filter := g.Encoder.HWMaxResFilter(codec, flatVRWidth, flatVRHeight, targetHeight, false)
+		if filter == "" {
+			return g.FlatVR, false
+		}
+		return g.FlatVR.Append(string(filter)), false
+	}
+
 	width, height = ffmpeg.SquarePixelDimensions(width, height, g.SampleAspectRatio)
 	targetHeight := ffmpeg.ScaledShortSide(width, height, targetWidth)
 	var normalize ffmpeg.VideoFilter

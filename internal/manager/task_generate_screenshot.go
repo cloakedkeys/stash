@@ -58,6 +58,7 @@ func (t *GenerateCoverTask) Start(ctx context.Context) {
 
 	g := generate.Generator{
 		SampleAspectRatio: probe.SampleAspectRatio(),
+		FlatVR:            flatVRFilter(videoFile),
 		Encoder:           instance.FFMpeg,
 		FFMpegConfig:      instance.Config,
 		LockManager:       instance.ReadLockManager,

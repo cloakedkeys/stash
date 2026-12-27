@@ -118,6 +118,7 @@ export const PluginApi = {
     PerformerMergeDialog: () =>
       import("./components/Performers/PerformerMergeDialog"),
     TagMergeDialog: () => import("./components/Tags/TagMergeDialog"),
+    StudioMergeDialog: () => import("./components/Studios/StudioMergeDialog"),
     SceneList: () => import("./components/Scenes/SceneList"),
     SceneMarkerList: () => import("./components/Scenes/SceneMarkerList"),
     Scene: () => import("./components/Scenes/SceneDetails/Scene"),
