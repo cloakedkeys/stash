@@ -276,7 +276,8 @@ interface IScenePlayerProps {
   hideScrubberOverride: boolean;
   autoplay?: boolean;
   permitLoop?: boolean;
-  initialTimestamp: number;
+  /** From the link, undefined if it has none */
+  initialTimestamp?: number;
   forceLoop?: boolean;
   endTime?: number | null;
   sendSetTimestamp: (setTimestamp: (value: number) => void) => void;
@@ -917,10 +918,9 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         uiConfig?.alwaysStartFromBeginning ?? false;
       const resumeTime = scene.resume_time ?? 0;
 
-      let startPosition = _initialTimestamp;
+      let startPosition = _initialTimestamp ?? 0;
       if (
-        !startPosition &&
-        !endTime && // a marker at the start of the scene
+        _initialTimestamp === undefined &&
         !alwaysStartFromBeginning &&
         duration > resumeTime
       ) {
@@ -942,8 +942,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         autoplay ||
         buttonEnabled ||
         (interfaceConfig?.autostartVideo ?? false) ||
-        _initialTimestamp > 0 ||
-        !!endTime;
+        _initialTimestamp !== undefined;
       autostartIntent.current = auto.current;
 
       // let the source selector know whether playback is intended, so it doesn't
@@ -977,7 +976,6 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       uiConfig?.defaultStreamType,
       uiConfig?.defaultStreamingResolution,
       _initialTimestamp,
-      endTime,
       duration,
       isPart,
     ]);

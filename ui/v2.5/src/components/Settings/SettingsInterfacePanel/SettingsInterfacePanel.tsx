@@ -569,7 +569,7 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
           <BooleanSetting
             id="show-range-markers"
             headingID="config.ui.scene_player.options.show_range_markers"
-            checked={ui.showRangeMarkers ?? undefined}
+            checked={ui.showRangeMarkers ?? true}
             onChange={(v) => saveUI({ showRangeMarkers: v })}
           />
           <BooleanSetting
