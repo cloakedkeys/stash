@@ -101,6 +101,8 @@ export interface IUIConfig {
   minimumPlayPercent?: number;
 
   showAbLoopControls?: boolean;
+  // if true, opening a marker with an end time loops it. Needs showAbLoopControls
+  loopMarkers?: boolean;
 
   // resolution and stream type automatically selected when streaming a scene.
   defaultStreamingResolution?: string;
@@ -115,12 +117,19 @@ export interface IUIConfig {
   maxOptionsShown?: number;
   // if true, tag pickers list the favourite tags first
   favoriteTagsFirst?: boolean;
+  // the gender of new performers if none is given, one of GenderEnum
+  defaultGender?: string;
 
   imageWallOptions?: ImageWallOptions;
 
   lastNoteSeen?: number;
 
+  // the name of the first tag of vrTagIds, for older versions
   vrTag?: string;
+  // the VR button is shown for scenes with these tags or their sub-tags
+  vrTagIds?: string[];
+  // if set, VR scenes open in the VR player. The mode if the file doesn't say
+  vrAutoType?: string;
 
   recentImageGalleries?: string[];
   pinnedScrapers?: string[];

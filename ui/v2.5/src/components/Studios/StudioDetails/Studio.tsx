@@ -3,7 +3,7 @@ import {
   usePageListShortcuts,
 } from "../../List/keyboardShortcuts";
 import { useCanModify } from "src/hooks/CurrentUser";
-import { Tabs, Tab, Form } from "react-bootstrap";
+import { Button, Tabs, Tab, Form } from "react-bootstrap";
 import React, { useEffect, useMemo, useState } from "react";
 import { useHistory, Redirect, RouteComponentProps } from "react-router-dom";
 import { FormattedMessage, useIntl } from "react-intl";
@@ -19,6 +19,7 @@ import {
   useStudioDestroy,
   mutateMetadataAutoTag,
 } from "src/core/StashService";
+import { StudioMergeModal } from "../StudioMergeDialog";
 import { DetailsEditNavbar } from "src/components/Shared/DetailsEditNavbar";
 import { ModalComponent } from "src/components/Shared/Modal";
 import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
@@ -312,6 +313,8 @@ const StudioPage: React.FC<IProps> = PatchComponent(
 
     // Editing state
     const [isEditing, setIsEditing] = useState<boolean>(false);
+    const [isMerging, setIsMerging] = useState(false);
+    const mergeStudios = useMemo(() => [studio], [studio]);
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState<boolean>(false);
 
     // Editing studio state
@@ -580,6 +583,15 @@ const StudioPage: React.FC<IProps> = PatchComponent(
                     onAutoTag={onAutoTag}
                     autoTagDisabled={studio.ignore_auto_tag}
                     onDelete={onDelete}
+                    customButtons={
+                      <Button
+                        variant="secondary"
+                        onClick={() => setIsMerging(true)}
+                      >
+                        <FormattedMessage id="actions.merge" />
+                        ...
+                      </Button>
+                    }
                   />
                 )}
               </div>
@@ -608,6 +620,19 @@ const StudioPage: React.FC<IProps> = PatchComponent(
           </div>
         </div>
         {renderDeleteAlert()}
+        {isMerging && (
+          <StudioMergeModal
+            show
+            studios={mergeStudios}
+            onClose={(mergedID) => {
+              setIsMerging(false);
+              // the user can change which one is kept
+              if (mergedID !== undefined && mergedID !== studio.id) {
+                history.replace(`/studios/${mergedID}`);
+              }
+            }}
+          />
+        )}
       </div>
     );
   }

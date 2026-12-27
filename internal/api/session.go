@@ -197,7 +197,7 @@ func handleLoginPost(s *session.Store, cfg authenticationConfig) http.HandlerFun
 
 		if err != nil {
 			// always log the error
-			logger.Errorf("Error logging in: %v from IP: %s", err, r.RemoteAddr)
+			logger.Errorf("Error logging in: %v from IP: %s", err, clientAddr(r))
 		}
 
 		var invalidCredentialsError *session.InvalidCredentialsError
