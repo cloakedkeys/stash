@@ -466,6 +466,8 @@ func (s *Manager) Shutdown() {
 
 	if s.stopBackups != nil {
 		s.stopBackups()
+		// one that's running needs the database
+		waitForAutomaticBackup()
 	}
 
 	// Closing the database under a running migration would leave it half

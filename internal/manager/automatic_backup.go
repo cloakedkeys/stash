@@ -30,12 +30,18 @@ const (
 	// after a failure, such as a full disk
 	backupRetryInterval = time.Hour
 
-	backupTimeFormat = "20060102_150405"
+	// In UTC, unlike the names that the databases use. Otherwise one hour is there
+	// twice at the end of daylight saving time.
+	backupTimeFormat = "20060102_150405Z"
 )
 
-// backupNameRegexp matches the end of the names that the databases use: the
-// version of the database, the time, and the ending for PostgreSQL.
-var backupNameRegexp = regexp.MustCompile(`^(.+)\.\d+\.(\d{8}_\d{6})(\.dump)?$`)
+var (
+	// databaseNameRegexp matches the names that the databases use: the name and the
+	// version of the database, the time, and the ending for PostgreSQL.
+	databaseNameRegexp = regexp.MustCompile(`^(.+)\.(\d+)\.\d{8}_\d{6}(\.dump)?$`)
+	// backupNameRegexp matches the names of automatic backups.
+	backupNameRegexp = regexp.MustCompile(`^(.+)\.\d+\.(\d{8}_\d{6}Z)(\.dump)?$`)
+)
 
 // Several requests can change plugins at the same time.
 var automaticBackupMutex sync.Mutex
@@ -50,16 +56,26 @@ type backupFile struct {
 	time time.Time
 }
 
+// nameAt returns the name of a backup of this kind. example is a name that the
+// database would use now.
+func (k automaticBackup) nameAt(example string, now time.Time) (string, error) {
+	m := databaseNameRegexp.FindStringSubmatch(example)
+	if m == nil {
+		return "", fmt.Errorf("unexpected backup name %q", example)
+	}
+	return fmt.Sprintf("%s.%s.%s.%s%s", k, m[1], m[2], now.UTC().Format(backupTimeFormat), m[3]), nil
+}
+
 // timeOf returns the time in the name of a backup of this kind for a database,
 // or false if it isn't one. example is a name that the database would use now.
 func (k automaticBackup) timeOf(name, example string) (time.Time, bool) {
-	want := backupNameRegexp.FindStringSubmatch(example)
+	want := databaseNameRegexp.FindStringSubmatch(example)
 	m := backupNameRegexp.FindStringSubmatch(name)
 	if want == nil || m == nil || m[1] != string(k)+"."+want[1] || m[3] != want[3] {
 		return time.Time{}, false
 	}
 
-	t, err := time.ParseInLocation(backupTimeFormat, m[2], time.Local)
+	t, err := time.Parse(backupTimeFormat, m[2])
 	return t, err == nil
 }
 
@@ -85,16 +101,13 @@ func (k automaticBackup) find(dir, example string, now time.Time) ([]backupFile,
 	return ret, nil
 }
 
-// deleteOldBackups deletes all but the newest backups. The one at made was just
-// made, so it's always kept: at the end of daylight saving time, its name can
-// look older than the one before it.
-func deleteOldBackups(files []backupFile, made string, keep int) {
-	files = slices.DeleteFunc(files, func(f backupFile) bool { return f.path == made })
-	if keep < 1 || len(files) < keep {
+// deleteOldBackups deletes all but the newest backups.
+func deleteOldBackups(files []backupFile, keep int) {
+	if keep < 1 || len(files) <= keep {
 		return
 	}
 
-	for _, f := range files[keep-1:] {
+	for _, f := range files[keep:] {
 		if err := os.Remove(f.path); err != nil {
 			logger.Warnf("could not delete old backup: %v", err)
 			continue
@@ -133,11 +146,21 @@ func (s *Manager) automaticBackupDirectory() (string, error) {
 	return dir, nil
 }
 
-// backupAutomatically makes a backup of the database, without the blobs, then
-// deletes older ones of the same kind.
-func (s *Manager) backupAutomatically(kind automaticBackup) error {
+// waitForAutomaticBackup returns when no automatic backup is running.
+func waitForAutomaticBackup() {
 	automaticBackupMutex.Lock()
 	defer automaticBackupMutex.Unlock()
+}
+
+// backupAutomatically makes a backup of the database, without the blobs, then
+// deletes older ones of the same kind. It does nothing once ctx is done, since
+// the database is closed then: see Shutdown.
+func (s *Manager) backupAutomatically(ctx context.Context, kind automaticBackup) error {
+	automaticBackupMutex.Lock()
+	defer automaticBackupMutex.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	dir, err := s.automaticBackupDirectory()
 	if err != nil {
@@ -145,12 +168,17 @@ func (s *Manager) backupAutomatically(kind automaticBackup) error {
 	}
 
 	name := s.Database.DatabaseBackupPath("")
-	path := filepath.Join(dir, string(kind)+"."+name)
+	path := ""
 	// the names only have seconds
-	for isRegularFile(path) {
-		time.Sleep(100 * time.Millisecond)
-		name = s.Database.DatabaseBackupPath("")
-		path = filepath.Join(dir, string(kind)+"."+name)
+	for path == "" || isRegularFile(path) {
+		if path != "" {
+			time.Sleep(100 * time.Millisecond)
+		}
+		file, err := kind.nameAt(name, time.Now())
+		if err != nil {
+			return err
+		}
+		path = filepath.Join(dir, file)
 	}
 	kind.deleteUnfinished(dir, name)
 	// SQLite makes it beside the database first
@@ -167,7 +195,7 @@ func (s *Manager) backupAutomatically(kind automaticBackup) error {
 	if err != nil {
 		return err
 	}
-	deleteOldBackups(files, path, s.Config.GetAutomaticBackupKeep())
+	deleteOldBackups(files, s.Config.GetAutomaticBackupKeep())
 	return nil
 }
 
@@ -179,7 +207,7 @@ func (s *Manager) BackupBeforePlugins() error {
 	}
 
 	logger.Info("Backing up the database before changing plugins")
-	return s.backupAutomatically(pluginBackup)
+	return s.backupAutomatically(context.Background(), pluginBackup)
 }
 
 // scheduledBackupDue returns true if the last scheduled backup is older than the
@@ -226,7 +254,7 @@ func (s *Manager) runScheduledBackups(ctx context.Context) {
 					if due, err := s.scheduledBackupDue(time.Now()); err != nil || !due {
 						return err
 					}
-					return s.backupAutomatically(scheduledBackup)
+					return s.backupAutomatically(ctx, scheduledBackup)
 				}))
 			}
 			if err != nil && ctx.Err() == nil {
