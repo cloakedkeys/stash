@@ -10,6 +10,7 @@ import { MultiSet } from "../Shared/MultiSet";
 import {
   getAggregateState,
   getAggregateStateObject,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import { IndeterminateCheckbox } from "../Shared/IndeterminateCheckbox";
 import { BulkUpdateFormGroup, BulkUpdateTextInput } from "../Shared/BulkUpdate";
@@ -60,7 +61,7 @@ interface IListOperationProps {
   onClose: (applied: boolean) => void;
 }
 
-const tagFields = ["favorite", "description", "ignore_auto_tag"];
+const tagFields = ["favorite", "description", "ignore_auto_tag", "organized"];
 
 export const EditTagsDialog: React.FC<IListOperationProps> = (
   props: IListOperationProps
@@ -85,6 +86,9 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
   });
   const [existingChildTagIds, setExistingChildTagIds] = useState<string[]>();
 
+  const [aggregateState, setAggregateState] = useState<GQL.BulkTagUpdateInput>(
+    {}
+  );
   const [updateInput, setUpdateInput] = useState<GQL.BulkTagUpdateInput>({});
 
   const unsetDisabled = props.selected.length < 2;
@@ -103,14 +107,15 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
       ids: props.selected.map((tag) => {
         return tag.id;
       }),
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState, tagFields),
       parent_ids: parentTagIDs,
       child_ids: childTagIDs,
     };
 
-    // ignore_auto_tag may only be changed by administrators
+    // organized and ignore_auto_tag may only be changed by administrators
     if (!isAdmin) {
       tagInput.ignore_auto_tag = undefined;
+      tagInput.organized = undefined;
     }
 
     return tagInput;
@@ -159,6 +164,7 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
 
     setExistingParentTagIds(updateParentTagIds);
     setExistingChildTagIds(updateChildTagIds);
+    setAggregateState(updateState);
     setUpdateInput(updateState);
   }, [props.selected]);
 
@@ -232,6 +238,16 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
                 setUpdateField({ ignore_auto_tag: checked })
               }
               checked={updateInput.ignore_auto_tag ?? undefined}
+            />
+          </Form.Group>
+        )}
+
+        {isAdmin && (
+          <Form.Group controlId="organized">
+            <IndeterminateCheckbox
+              label={intl.formatMessage({ id: "organized" })}
+              setChecked={(checked) => setUpdateField({ organized: checked })}
+              checked={updateInput.organized ?? undefined}
             />
           </Form.Group>
         )}

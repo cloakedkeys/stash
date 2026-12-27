@@ -289,7 +289,15 @@ func (qb *StudioStore) UpdatePartial(ctx context.Context, input models.StudioPar
 		}
 	}
 
-	if err := studioUserData.upsert(ctx, input.ID, studioUserDataPartialRecord(input)); err != nil {
+	userData := studioUserDataPartialRecord(input)
+	if len(userData) > 0 {
+		// Before the insert, which would only do it afterwards. A merge locks the
+		// studio first as well, so neither waits for the other.
+		if _, err := dbWrapper.Exec(ctx, "SELECT 1 FROM "+studioTable+" WHERE id = ? FOR KEY SHARE", input.ID); err != nil {
+			return nil, fmt.Errorf("locking studio: %w", err)
+		}
+	}
+	if err := studioUserData.upsert(ctx, input.ID, userData); err != nil {
 		return nil, err
 	}
 

@@ -22,6 +22,7 @@ import {
   isQueuedMarker,
 } from "src/models/sceneQueue";
 import { markerTitle } from "src/core/markers";
+import NavUtils from "src/utils/navigation";
 import TextUtils from "src/utils/text";
 
 export interface IPlaylistViewer {
@@ -156,7 +157,7 @@ export const QueueViewer: React.FC<IPlaylistViewer> = ({
         key={marker.id}
       >
         <Link
-          to={`/scenes/${marker.scene.id}?t=${marker.seconds}`}
+          to={NavUtils.makeSceneMarkerUrl(marker)}
           onClick={(e) => handleSceneClick(e, marker)}
         >
           <div className="ml-1 d-flex align-items-center">

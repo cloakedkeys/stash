@@ -208,7 +208,9 @@ func authenticateHandlerWithServices(txnMgr models.TxnManager, cfg authenticatio
 				}
 			}
 
-			r = session.SetLocalRequest(r)
+			// ctx replaces the context of the request below, so it needs this too
+			r = session.SetLocalRequest(r.WithContext(ctx))
+			ctx = r.Context()
 
 			if singleUserMode {
 				if apiKey := session.GetRequestApiKey(r); apiKey != "" {

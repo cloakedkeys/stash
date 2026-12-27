@@ -134,6 +134,11 @@ class SourceMenuButton extends (videojs.getComponent(
   }
 }
 
+type ITextTrackDisplay = Component & {
+  preselectTrack(): void;
+  prefersFirstTrack?: boolean;
+};
+
 class SourceSelectorPlugin extends (videojs.getPlugin(
   "plugin"
 ) as typeof Plugin) {
@@ -181,6 +186,9 @@ class SourceSelectorPlugin extends (videojs.getPlugin(
     });
 
     player.on("ready", () => {
+      const display = player.getChild("textTrackDisplay");
+      if (display) this.preferFirstTextTrack(display as ITextTrackDisplay);
+
       const { controlBar } = player;
       const fullscreenToggle = controlBar.getChild("fullscreenToggle")!.el();
       controlBar.addChild(this.menu);
@@ -339,10 +347,46 @@ class SourceSelectorPlugin extends (videojs.getPlugin(
     const cache = this.player.getCache() as { selectedLanguage?: unknown };
     const preference = cache.selectedLanguage;
     const display = this.player.getChild("textTrackDisplay") as
-      | (Component & { preselectTrack(): void })
+      | ITextTrackDisplay
       | undefined;
+    if (display) this.preferFirstTextTrack(display);
     display?.preselectTrack();
     if (preference) cache.selectedLanguage = preference;
+  }
+
+  // Video.js chooses the last track in the language that was chosen before, and
+  // leaves on the default one as well. This keeps the one that's on, or chooses
+  // the first, which is the best kind of file.
+  private preferFirstTextTrack(display: ITextTrackDisplay) {
+    if (display.prefersFirstTrack) return;
+    display.prefersFirstTrack = true;
+
+    const { player } = this;
+    const preselectTrack = display.preselectTrack.bind(display);
+    display.preselectTrack = () => {
+      const { selectedLanguage } = player.getCache() as {
+        selectedLanguage?: { enabled?: boolean; language?: string };
+      };
+      const all = player.textTracks() as unknown as ArrayLike<TextTrack>;
+      const captions = Array.from({ length: all.length }, (_, i) => all[i]);
+      const matching = captions.filter(
+        (t) =>
+          selectedLanguage?.enabled &&
+          t.language === selectedLanguage.language &&
+          (t.kind === "captions" || t.kind === "subtitles")
+      );
+      const isOn = (t: TextTrack) => t.mode === "showing";
+      const chosen = matching.find(isOn) ?? matching[0];
+      if (!chosen) {
+        preselectTrack();
+        return;
+      }
+
+      chosen.mode = "showing";
+      for (const track of captions) {
+        if (track !== chosen && isOn(track)) track.mode = "disabled";
+      }
+    };
   }
 
   removeTextTrack(track: HtmlTrackElement) {

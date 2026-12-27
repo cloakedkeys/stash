@@ -89,6 +89,10 @@
     width: 100%;
   }
 
+  .vr-tag-select {
+    width: min(300px, 45vw);
+  }
+
   .setting {
     align-items: center;
     display: flex;
