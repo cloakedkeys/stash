@@ -152,7 +152,9 @@ func getRequestIPs(r *http.Request, trustedNets []net.IPNet, trustedAddrs []net.
 		if trusted {
 			limitIP = ip
 		}
-		if trusted || external {
+		// A trusted proxy with a public address isn't the visitor, but it means
+		// that the request came from outside. Keep looking for the visitor.
+		if trusted || !isLocalIP(ip) {
 			requestIP = ip
 		}
 		if external {

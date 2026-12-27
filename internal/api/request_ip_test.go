@@ -142,6 +142,27 @@ func TestGetRequestIPTrustedProxies(t *testing.T) {
 			trustedAddrs: trustedAddrs,
 			wantErr:      true,
 		},
+		{
+			name:         "Trusted public proxy behind an unlisted local one, without the visitor",
+			remoteAddr:   "172.18.0.2:54321",
+			xff:          "198.51.100.9",
+			trustedAddrs: []net.IP{net.ParseIP("198.51.100.9")},
+			wantIP:       "198.51.100.9",
+		},
+		{
+			name:         "Trusted public proxy behind an unlisted local one, with the visitor",
+			remoteAddr:   "172.18.0.2:54321",
+			xff:          "1.2.3.4, 198.51.100.9",
+			trustedAddrs: []net.IP{net.ParseIP("198.51.100.9")},
+			wantIP:       "1.2.3.4",
+		},
+		{
+			name:         "A made-up local address before them doesn't make it local",
+			remoteAddr:   "172.18.0.2:54321",
+			xff:          "192.168.1.1, 198.51.100.9",
+			trustedAddrs: []net.IP{net.ParseIP("198.51.100.9")},
+			wantIP:       "198.51.100.9",
+		},
 	}
 
 	for _, tc := range tests {
