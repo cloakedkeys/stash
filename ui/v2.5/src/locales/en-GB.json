@@ -1,11 +1,12 @@
 {
   "list": {
     "all_results_selected": "All {count, number} results are selected.",
+    "many_results": "Actions on so many items take a while.",
+    "needs_fewer_items": "This only works when up to {max, number} results were selected together.",
     "page_selected": "All items on this page are selected.",
     "results_changed": "The results have changed since you selected them.",
     "results_changed_loading": "The results changed while they were selected. Nothing was selected, try again.",
-    "select_again": "Select again",
-    "too_many_results": "There are {count, number} results. Up to {max, number} can be selected at once."
+    "select_again": "Select again"
   },
   "scene_upload": {
     "title": "Upload videos",
@@ -155,6 +156,7 @@
     "remove_from_group": "Remove from group",
     "rename": "Rename",
     "rename_gen_files": "Rename generated files",
+    "restore": "Restore",
     "reveal_in_file_manager": "Reveal in File Manager",
     "rescan": "Rescan",
     "reset_play_duration": "Reset play duration",
@@ -216,6 +218,7 @@
     },
     "temp_disable": "Disable temporarily…",
     "temp_enable": "Enable temporarily…",
+    "undo": "Undo",
     "unlock_field": "Unlock {field}",
     "unpin_scraper": "Unpin scraper",
     "unset": "Unset",
@@ -260,13 +263,18 @@
     "changes": {
       "changed": "Changed on the stash-box on {remote}.",
       "check": "Check for changes",
+      "check_bulk": "Check stash-box for changes",
       "deleted": "Deleted from the stash-box.",
+      "keep_open": "Keep this open to see the results. The task goes on if you close it.",
+      "start": "Ask the stash-box whether the entries of {count, plural, one {this scene} other {these # scenes}} have changed since they were matched. This takes about {minutes, plural, one {# minute} other {# minutes}}, once the tasks before it are done.",
+      "summary": "{checked, plural, one {# match was} other {# matches were}} checked, and {found, plural, one {# needs} other {# need}} attention.",
       "dismiss": "Dismiss",
       "error": "Couldn't check: {error}",
       "filter_all": "All scenes",
       "filter_changed": "Only changed",
       "filter_deleted": "Only deleted",
       "matched": "Matched here on {date}.",
+      "results_gone": "The results aren't known anymore: newer checks replaced them, or Stash was restarted.",
       "matched_untracked": "It was matched before Stash kept track of changes.",
       "not_found": "The stash-box doesn't have this entry.",
       "open": "Open it",
@@ -388,6 +396,10 @@
       "video_sort_order_desc": "Order to sort videos by default."
     },
     "general": {
+      "generate_markers_on_save": {
+        "description": "Generate a marker as soon as it's created or its time changes. Uses the default options of the Generate task, or a video if they have none for markers.",
+        "heading": "Generate markers when saving them"
+      },
       "flat_vr_previews": {
         "description": "Generate previews, markers and covers of VR videos as a normal picture of what's in front, for files with VR details. If the wrong part is shown, set the projection and stereo mode of the file. Existing ones have to be generated again. Needs FFmpeg 4.3 or later with the v360 filter.",
         "heading": "Flat previews of VR videos"
@@ -693,6 +705,10 @@
           "description": "Skip shorter performer names inside longer matches, such as Jane inside Jane Doe.",
           "heading": "Only match the longest performer names"
         },
+        "set_date": {
+          "description": "Set the date of files with a date in their name, if they have none yet. Only dates starting with the full year are used, such as 2020-01-05, 2020.01.05 or 20200105.",
+          "heading": "Dates"
+        },
         "use_performer_aliases": {
           "description": "Also look for the aliases of performers. Names inside longer matches are always skipped then. If several performers have the same alias, all of them are added.",
           "heading": "Use performer aliases"
@@ -943,6 +959,10 @@
           "heading": "Disable dropdown create"
         },
         "heading": "Editing",
+        "favorite_tags_first": {
+          "description": "List favourite tags at the top when choosing tags.",
+          "heading": "Favourite tags first"
+        },
         "max_options_shown": {
           "label": "Maximum number of items to show in select dropdowns"
         },
@@ -1075,6 +1095,12 @@
           "play_next_on_delete": {
             "description": "When deleting a scene from the scene player, play the next scene in the queue instead of returning to the previous page.",
             "heading": "Play next scene after deleting"
+          },
+          "caption_language": {
+            "browser": "Language of the browser",
+            "description": "The captions to turn on when a scene opens, if it has any in this language.",
+            "heading": "Caption language",
+            "off": "Off"
           },
           "loop_markers": {
             "description": "Repeat a marker that has an end time when it's opened, until the loop is turned off. Needs the AB loop controls.",
@@ -1414,6 +1440,8 @@
     "found_sets": "{setCount, plural, one{# set of duplicates found.} other {# sets of duplicates found.}}",
     "match_stash_id": "Match by Stash ID",
     "only_scene": "Only showing the groups with {scene}.",
+    "not_duplicate_of": "Not a duplicate of:",
+    "not_duplicates": "Not duplicates",
     "only_select_matching_codecs": "Only select if all codecs match in the duplicate group",
     "options": {
       "exact": "Exact",
@@ -1434,6 +1462,7 @@
     "select_youngest": "Select the youngest file in the duplicate group",
     "show_all": "Show all duplicates",
     "similar_scenes": "Similar scenes",
+    "show_hidden": "Show scenes that were marked as not duplicates",
     "title": "Duplicate Scenes"
   },
   "duplicated": "Duplicated",
@@ -1478,6 +1507,7 @@
     "lazy_component_error_help": "If you recently upgraded Stash, please reload the page or clear your browser cache.",
     "plugin_patch": "These plugins have an error and were skipped: {plugins}. The browser's console has the details.",
     "loading_type": "Error loading {type}",
+    "plugin": "Plugin {plugin}: {message}{count, plural, one {} other { (# errors)}}",
     "something_went_wrong": "Something went wrong."
   },
   "eta": "ETA",
@@ -2108,6 +2138,8 @@
   "time_end": "End Time",
   "title": "Title",
   "toast": {
+    "not_duplicates": "Marked as not duplicates.",
+    "not_duplicates_undone": "They can be duplicates again.",
     "story_not_found": "No story details found at that URL",
     "added_entity": "Added {count, plural, one {{singularEntity}} other {{pluralEntity}}}",
     "added_generation_job_to_queue": "Added generation job to queue",
@@ -2138,6 +2170,7 @@
     "started_auto_tagging": "Started auto tagging",
     "started_generating": "Started generating",
     "started_importing": "Started importing",
+    "undone": "Undone",
     "updated_entity": "Updated {entity}",
     "video_clip_picture": "Video clips can't be used as a picture"
   },

@@ -36,6 +36,7 @@ func (s *StringOrStringList) UnmarshalJSON(data []byte) error {
 type Performer struct {
 	Name           string   `json:"name,omitempty"`
 	Disambiguation string   `json:"disambiguation,omitempty"`
+	SortName       string   `json:"sort_name,omitempty"`
 	Gender         string   `json:"gender,omitempty"`
 	URLs           []string `json:"urls,omitempty"`
 	Birthdate      string   `json:"birthdate,omitempty"`

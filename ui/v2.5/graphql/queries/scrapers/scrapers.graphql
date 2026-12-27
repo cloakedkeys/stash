@@ -208,13 +208,35 @@ query ScrapeStoryURL($url: String!) {
   }
 }
 
+fragment StashBoxSceneChangeData on StashBoxSceneChangeResult {
+  scene_id
+  stash_id
+  change
+  remote_updated_at
+  matched_at
+  error
+}
+
 query StashBoxSceneChanges($input: StashBoxSceneChangeInput!) {
   stashBoxSceneChanges(input: $input) {
-    scene_id
-    stash_id
-    change
-    remote_updated_at
-    matched_at
-    error
+    ...StashBoxSceneChangeData
   }
+}
+
+query StashBoxSceneChangesJobResult($job_id: ID!) {
+  stashBoxSceneChangesJobResult(job_id: $job_id) {
+    total
+    checked
+    results {
+      ...StashBoxSceneChangeData
+    }
+  }
+}
+
+mutation StashBoxSceneChangesJob($input: StashBoxSceneChangeInput!) {
+  stashBoxSceneChangesJob(input: $input)
+}
+
+mutation StopStashBoxSceneChangesJob($job_id: ID!) {
+  stopStashBoxSceneChangesJob(job_id: $job_id)
 }

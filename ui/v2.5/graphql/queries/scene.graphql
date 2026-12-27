@@ -33,14 +33,32 @@ query FindDuplicateScenes(
   $duration_diff: Float
   $stash_id: Boolean
   $scene_filter: SceneFilterType
+  $include_rejected: Boolean
 ) {
   findDuplicateScenes(
     distance: $distance
     duration_diff: $duration_diff
     stash_id: $stash_id
     scene_filter: $scene_filter
+    include_rejected: $include_rejected
   ) {
     ...SlimSceneData
+    not_duplicate_of {
+      id
+    }
+  }
+}
+
+query SceneNotDuplicateOf($id: ID!) {
+  findScene(id: $id) {
+    id
+    not_duplicate_of {
+      id
+      title
+      files {
+        path
+      }
+    }
   }
 }
 

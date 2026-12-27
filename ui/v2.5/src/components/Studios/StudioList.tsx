@@ -348,6 +348,7 @@ export const FilteredStudioList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditStudiosDialog
           selected={selectedItems}
@@ -369,6 +370,7 @@ export const FilteredStudioList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <StudioMergeModal
           studios={selectedItems}
@@ -415,6 +417,7 @@ export const FilteredStudioList = PatchComponent(
         text: `${intl.formatMessage({ id: "actions.merge" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: onMerge,
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {
@@ -441,6 +444,7 @@ export const FilteredStudioList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="studio-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 
