@@ -1,6 +1,7 @@
 package fsutil
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -51,33 +52,21 @@ func WriteCopy(original, path string, data []byte, perm fs.FileMode) error {
 
 // WriteNewCopy is like WriteCopy, but fails if there's anything at path.
 func WriteNewCopy(original, path string, data []byte, perm fs.FileMode) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	f, err := createLike(original, path, perm)
 	if err != nil {
 		return err
 	}
-	return writeAs(original, f, data, perm)
+	return writeAndClose(f, data)
 }
 
-// writeAs writes data to the new file f, with the owner and permissions of the
-// file original, and closes it. The file is removed if it fails.
-func writeAs(original string, f *os.File, data []byte, perm fs.FileMode) (err error) {
+// writeAndClose writes data to the new file f. The file is removed if it fails.
+func writeAndClose(f *os.File, data []byte) (err error) {
 	defer func() {
 		if err != nil {
 			_ = f.Close()
 			_ = os.Remove(f.Name())
 		}
 	}()
-
-	// before there's something to read in it
-	if err := copyAccess(original, f); err != nil {
-		if errors.Is(err, fs.ErrPermission) {
-			err = fmt.Errorf("%w: %w", ErrNotReplaceable, err)
-		}
-		return fmt.Errorf("keeping the owner and permissions of the file: %w", err)
-	}
-
-	// some filesystems don't have permissions, such as network mounts
-	_ = f.Chmod(perm)
 
 	if _, err := f.Write(data); err != nil {
 		return fmt.Errorf("writing file: %w", err)
@@ -96,7 +85,8 @@ func writeAs(original string, f *os.File, data []byte, perm fs.FileMode) (err er
 }
 
 func replaceWith(original, path string, data []byte, perm fs.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
+	tmpName := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp-"+rand.Text())
+	tmp, err := createLike(original, tmpName, perm)
 	if err != nil {
 		if errors.Is(err, fs.ErrPermission) || isReadOnly(err) {
 			err = fmt.Errorf("%w: %w", ErrNotReplaceable, err)
@@ -104,12 +94,12 @@ func replaceWith(original, path string, data []byte, perm fs.FileMode) error {
 		return fmt.Errorf("creating temporary file: %w", err)
 	}
 
-	if err := writeAs(original, tmp, data, perm); err != nil {
+	if err := writeAndClose(tmp, data); err != nil {
 		return err
 	}
 
-	if err := replaceFile(tmp.Name(), path); err != nil {
-		_ = os.Remove(tmp.Name())
+	if err := replaceFile(tmpName, path); err != nil {
+		_ = os.Remove(tmpName)
 		if canWriteInstead(err) {
 			err = fmt.Errorf("%w: %w", ErrNotReplaceable, err)
 		}

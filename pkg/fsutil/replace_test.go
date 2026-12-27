@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -63,15 +64,15 @@ func TestReplaceFileFailureChangesNothing(t *testing.T) {
 }
 
 // Someone who reads the file at any moment gets one of the versions.
-func TestReplaceFileIsNeverIncomplete(t *testing.T) {
+func TestReplaceFileWhileReading(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yml")
 	versions := [][]byte{bytes.Repeat([]byte("a"), 300_000), bytes.Repeat([]byte("b"), 500_000)}
 	require.NoError(t, ReplaceFile(path, versions[0], 0600))
 
 	stop := make(chan struct{})
-	done := make(chan int)
+	done := make(chan [2]int)
 	go func() {
-		reads := 0
+		var reads [2]int
 		defer func() { done <- reads }()
 		for {
 			select {
@@ -81,11 +82,18 @@ func TestReplaceFileIsNeverIncomplete(t *testing.T) {
 			}
 			got, err := os.ReadFile(path)
 			if err != nil {
-				// being replaced right now
+				// Windows doesn't let anyone open a file while it's replaced
+				if runtime.GOOS != "windows" {
+					t.Errorf("reading: %v", err)
+				}
 				continue
 			}
-			reads++
-			if !bytes.Equal(got, versions[0]) && !bytes.Equal(got, versions[1]) {
+			switch {
+			case bytes.Equal(got, versions[0]):
+				reads[0]++
+			case bytes.Equal(got, versions[1]):
+				reads[1]++
+			default:
 				t.Errorf("read %d bytes", len(got))
 				return
 			}
@@ -94,13 +102,17 @@ func TestReplaceFileIsNeverIncomplete(t *testing.T) {
 
 	replaced := 0
 	for i := 0; i < 60; i++ {
-		if err := ReplaceFile(path, versions[i%2], 0600); err == nil {
+		if err := ReplaceFile(path, versions[(i+1)%2], 0600); err == nil {
 			replaced++
+		} else if runtime.GOOS != "windows" {
+			t.Errorf("replacing: %v", err)
 		}
 	}
 	close(stop)
-	assert.NotZero(t, <-done)
-	assert.NotZero(t, replaced)
+	reads := <-done
+	assert.NotZero(t, reads[0])
+	assert.NotZero(t, reads[1])
+	assert.Greater(t, replaced, 1)
 }
 
 func TestCopiesReplaceNothingElse(t *testing.T) {

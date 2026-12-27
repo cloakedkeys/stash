@@ -33,14 +33,16 @@ func (c rawConfig) Read() (map[string]interface{}, error) {
 	return nil, errors.New("rawConfig needs a parser")
 }
 
-// isCompleteConfig returns true if data has the settings that are needed to
-// start, together with the ones from the environment. A file that wasn't written
-// completely is often empty, has only zeros, or ends too early.
-func (i *Config) isCompleteConfig(data []byte) bool {
-	c := &Config{main: koanf.New("."), overrides: i.overrides}
-	if err := c.main.Load(rawConfig(data), yaml.Parser()); err != nil {
+// isCompleteConfig returns true if data has settings, and all that are needed to
+// start, together with the environment and the defaults. A file that wasn't
+// written completely is often empty, has only zeros, or ends too early. One that
+// ends between two settings that aren't needed can't be told from a changed one.
+func (i *Config) isCompleteConfig(path string, data []byte) bool {
+	c := &Config{main: koanf.New("."), overrides: i.overrides, filePath: path}
+	if err := c.main.Load(rawConfig(data), yaml.Parser()); err != nil || len(c.main.Keys()) == 0 {
 		return false
 	}
+	c.setDefaultValues()
 	return c.Validate() == nil
 }
 
@@ -53,7 +55,7 @@ func (i *Config) writeConfigFile(path string, data []byte) error {
 	}
 
 	// never replace a good previous version with a damaged one
-	if err == nil && i.isCompleteConfig(current) {
+	if err == nil && i.isCompleteConfig(path, current) {
 		if err := fsutil.WriteCopy(path, path+previousConfigSuffix, current, configFilePerm); err != nil {
 			logger.Warnf("could not keep the previous version of the config file: %v", err)
 		}
@@ -92,19 +94,24 @@ func restrictPermissions(path string) {
 // if there's nothing to restore.
 func (i *Config) recoverConfigFile(path string) (string, error) {
 	current, err := os.ReadFile(path)
-	if err != nil || i.isCompleteConfig(current) {
+	if err != nil || i.isCompleteConfig(path, current) {
 		// reading it again reports the error
 		return "", nil
 	}
 
+	// it's never a link, unless somebody else made it
+	if info, err := os.Lstat(path + previousConfigSuffix); err != nil || !info.Mode().IsRegular() {
+		return "", nil
+	}
+
 	previous, err := os.ReadFile(path + previousConfigSuffix)
-	if err != nil || !i.isCompleteConfig(previous) {
+	if err != nil || !i.isCompleteConfig(path, previous) {
 		return "", nil
 	}
 
 	message := fmt.Sprintf("The config file %s was empty.", path)
 	if len(current) > 0 {
-		damaged := path + damagedConfigSuffix + time.Now().Format("20060102-150405")
+		damaged := path + damagedConfigSuffix + time.Now().Format("20060102-150405.000")
 		if err := fsutil.WriteNewCopy(path, damaged, current, configFilePerm); err != nil {
 			return "", fmt.Errorf("keeping the damaged config file: %w", err)
 		}

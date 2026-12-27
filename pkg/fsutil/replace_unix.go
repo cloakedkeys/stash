@@ -4,6 +4,7 @@ package fsutil
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -35,8 +36,24 @@ func canWriteInstead(err error) bool {
 	return false
 }
 
-// copyAccess gives f the owner and group of the file at path, if there is one.
-func copyAccess(path string, f *os.File) error {
+// createLike creates a file, with the owner and group of the file original if
+// there is one.
+func createLike(original, path string, perm fs.FileMode) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := copyOwner(original, f); err != nil {
+		_ = f.Close()
+		_ = os.Remove(path)
+		return nil, fmt.Errorf("keeping the owner of the file: %w", err)
+	}
+
+	return f, nil
+}
+
+func copyOwner(path string, f *os.File) error {
 	old, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {

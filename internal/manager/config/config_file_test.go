@@ -71,7 +71,10 @@ func TestLoadRecoversConfig(t *testing.T) {
 		{"only zeros", bytes.Repeat([]byte{0}, 4096), good, "here", 1, false},
 		{"cut off", []byte("database: db\ngenerated: he\nstash:\n  - path: \"/vid"), good, "here", 1, false},
 		{"cut off between two settings", []byte("database: db\n"), good, "here", 1, false},
-		{"incomplete, like its previous version", []byte("generated: new\n"), "database: db\n", "new", 0, false},
+		{"incomplete, like its previous version", []byte("database: db\n"), "database: other\n", "", 0, false},
+		// the default is used for the first, and metadata for the second
+		{"database removed", []byte("generated: new\n"), good, "new", 0, false},
+		{"from a very old version", []byte("database: db\nmetadata: old\n"), good, "", 0, false},
 		{"empty without a previous version", nil, "", "", 0, false},
 		{"damaged without a previous version", []byte("a: \"b"), "", "", 0, true},
 		{"damaged with a damaged previous version", []byte("a: \"b"), "c: \"d", "", 0, true},
@@ -153,6 +156,37 @@ func TestStartWithCutOffConfig(t *testing.T) {
 	_, err = initializeWith(t, path)
 	assert.ErrorAs(t, err, &MissingConfigError{})
 	assert.Equal(t, cutOff, read(t, path))
+}
+
+// The environment can have everything that's needed, but not the other settings.
+func TestStartWithEmptyConfigAndEnvironment(t *testing.T) {
+	t.Setenv("STASH_DATABASE", "env.sqlite")
+	t.Setenv("STASH_GENERATED", "env")
+	path := filepath.Join(t.TempDir(), "config.yml")
+	const good = "stash:\n  - path: /videos\n"
+	for _, damaged := range []string{"", "\n \n", "{}\n", "# comment\n"} {
+		require.NoError(t, os.WriteFile(path, []byte(damaged), 0600))
+		require.NoError(t, os.WriteFile(path+previousConfigSuffix, []byte(good), 0600))
+		cfg, err := initializeWith(t, path)
+		require.NoError(t, err)
+		assert.Len(t, cfg.GetStashPaths(), 1, "%q", damaged)
+		assert.Equal(t, good, read(t, path+previousConfigSuffix), "%q", damaged)
+	}
+}
+
+func TestRecoveryDoesNotFollowLink(t *testing.T) {
+	dir := t.TempDir()
+	path, other := filepath.Join(dir, "config.yml"), filepath.Join(dir, "other")
+	require.NoError(t, os.WriteFile(path, nil, 0600))
+	require.NoError(t, os.WriteFile(other, []byte("database: x\ngenerated: other\n"), 0600))
+	if err := os.Symlink(other, path+previousConfigSuffix); err != nil {
+		t.Skipf("links aren't available: %v", err)
+	}
+
+	cfg := newTestConfig("")
+	require.NoError(t, cfg.load(path))
+	assert.Empty(t, cfg.getString(Generated))
+	assert.Empty(t, cfg.GetRecoveryMessage())
 }
 
 func TestConfigPathIsDirectory(t *testing.T) {

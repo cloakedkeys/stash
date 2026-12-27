@@ -187,12 +187,12 @@ func (i *Config) initConfig() error {
 			i.SetConfigFile(configFile)
 
 			// ensure we can write to the file
-			if err := fsutil.Touch(configFile); err != nil {
+			f, err := os.OpenFile(configFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, configFilePerm)
+			if err != nil {
 				return fmt.Errorf(`could not write to provided config path "%s": %v`, configFile, err)
-			} else {
-				// remove the file
-				os.Remove(configFile)
 			}
+			f.Close()
+			os.Remove(configFile)
 
 			return nil
 		} else {
@@ -218,7 +218,12 @@ func (i *Config) initConfig() error {
 
 func (i *Config) loadFirstFromFiles(f []string) error {
 	for _, ff := range f {
-		if exists, _ := fsutil.FileExists(ff); exists {
+		exists, err := fsutil.FileExists(ff)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			// it may exist, so this must not become a new system
+			return fmt.Errorf("could not read config file %q: %w", ff, err)
+		}
+		if exists {
 			return i.load(ff)
 		}
 	}
