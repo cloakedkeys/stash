@@ -85,6 +85,8 @@ func TestSceneFilterRefusesUnknown(t *testing.T) {
 		`{"ALL_OF": [{"NOT": {"details": {"value": "a", "modifier": "GREATER_THAN"}}}]}`,
 		`{"rating100": {"value": 60, "modifier": "INCLUDES"}}`,
 		`{"resolution": {"value": "1080p", "modifier": "BETWEEN"}}`,
+		`{"stash_id_endpoint": {"value": "x", "modifier": "BETWEEN"}}`,
+		`{"phash_distance": {"value": {"value": "abc", "distance": 0}, "modifier": "INCLUDES"}}`,
 	} {
 		var in map[string]interface{}
 		require.NoError(t, json.Unmarshal([]byte(saved), &in))

@@ -30,12 +30,14 @@ var (
 	// what the databases can filter with, for each kind of condition. With
 	// another one, they would leave the condition out, or stop.
 	supportedModifiers = map[reflect.Type]map[models.CriterionModifier]bool{
-		reflect.TypeFor[models.StringCriterionInput]():     stringModifiers,
-		reflect.TypeFor[models.IntCriterionInput]():        rangeModifiers,
-		reflect.TypeFor[models.FloatCriterionInput]():      rangeModifiers,
-		reflect.TypeFor[models.DateCriterionInput]():       rangeModifiers,
-		reflect.TypeFor[models.TimestampCriterionInput]():  rangeModifiers,
-		reflect.TypeFor[models.ResolutionCriterionInput](): resolutionModifiers,
+		reflect.TypeFor[models.StringCriterionInput]():        stringModifiers,
+		reflect.TypeFor[models.IntCriterionInput]():           rangeModifiers,
+		reflect.TypeFor[models.FloatCriterionInput]():         rangeModifiers,
+		reflect.TypeFor[models.DateCriterionInput]():          rangeModifiers,
+		reflect.TypeFor[models.TimestampCriterionInput]():     rangeModifiers,
+		reflect.TypeFor[models.ResolutionCriterionInput]():    resolutionModifiers,
+		reflect.TypeFor[models.StashIDCriterionInput]():       stringModifiers,
+		reflect.TypeFor[models.PhashDistanceCriterionInput](): rangeModifiers,
 	}
 	modifierType = reflect.TypeFor[models.CriterionModifier]()
 )
