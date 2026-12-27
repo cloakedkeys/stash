@@ -70,6 +70,7 @@ import { OrganizedCriterionOption } from "src/models/list-filter/criteria/organi
 import { SidebarAgeFilter } from "../List/Filters/SidebarAgeFilter";
 import { PerformerAgeCriterionOption } from "src/models/list-filter/images";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 interface IImageWallProps {
   images: GQL.SlimImageDataFragment[];
@@ -624,22 +625,24 @@ export const FilteredImageList = PatchComponent(
     }
 
     const onEdit = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditImagesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     const onDelete = useCallback(() => {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteImagesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete]);
+    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
 
     useListOperationShortcuts({ hasSelection, onEdit, onDelete });
 
@@ -673,6 +676,7 @@ export const FilteredImageList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -725,6 +729,8 @@ export const FilteredImageList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="image-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
+        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

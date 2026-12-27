@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/remeh/sizedwaitgroup"
@@ -80,8 +81,26 @@ type GenerateJob struct {
 	transcodeCodec models.GeneratedVideoCodec
 	// set when ffmpeg can't encode previewCodec; image previews still run where a video preview already exists
 	skipVideoPreviews bool
+	// set for a job that runs beside the tasks in the queue. It generates one
+	// thing at a time, and leaves the temporary files of the other tasks alone.
+	besideQueue bool
+	// the markers of the input, as they were generated
+	markers []*models.SceneMarker
 
 	totals totalsGenerate
+}
+
+// besideQueueMutex is locked for reading by running jobs with besideQueue, and
+// for writing while a job from the queue deletes temporary files.
+var besideQueueMutex sync.RWMutex
+
+// emptyTmpDir deletes temporary files, unless they can be of another job.
+func (j *GenerateJob) emptyTmpDir(empty func() error) error {
+	if j.besideQueue || !besideQueueMutex.TryLock() {
+		return nil
+	}
+	defer besideQueueMutex.Unlock()
+	return empty()
 }
 
 type totalsGenerate struct {
@@ -108,6 +127,11 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 
 	config := config.GetInstance()
 	parallelTasks := config.GetParallelTasksWithAutoDetection()
+	if j.besideQueue {
+		parallelTasks = 1
+		besideQueueMutex.RLock()
+		defer besideQueueMutex.RUnlock()
+	}
 
 	logger.Infof("Generate started with %d parallel tasks", parallelTasks)
 
@@ -151,6 +175,7 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 					j.queueSceneJobs(ctx, g, s, queue)
 				}
 
+				j.markers = t.markers
 				for _, m := range t.markers {
 					j.queueMarkerJob(g, m, queue)
 				}
@@ -227,7 +252,7 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 	}
 
 	defer func() {
-		if err := instance.Paths.Generated.EmptyTmpDir(); err != nil {
+		if err := j.emptyTmpDir(instance.Paths.Generated.EmptyTmpDir); err != nil {
 			logger.Warnf("failure emptying temporary directory: %v", err)
 		}
 	}()
@@ -244,8 +269,8 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 		// where f is changed when the goroutine runs
 		localTask := f
 		go progress.ExecuteTask(localTask.GetDescription(), func() {
+			defer wg.Done()
 			localTask.Start(ctx)
-			wg.Done()
 			progress.Increment()
 		})
 	}

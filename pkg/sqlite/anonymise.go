@@ -700,6 +700,7 @@ func (db *Anonymiser) anonymisePerformers(ctx context.Context) error {
 				table.Col(idColumn),
 				table.Col("name"),
 				table.Col("disambiguation"),
+				table.Col("sort_name"),
 				table.Col("details"),
 				table.Col("tattoos"),
 				table.Col("piercings"),
@@ -713,6 +714,7 @@ func (db *Anonymiser) anonymisePerformers(ctx context.Context) error {
 					id             int
 					name           sql.NullString
 					disambiguation sql.NullString
+					sortName       sql.NullString
 					details        sql.NullString
 					tattoos        sql.NullString
 					piercings      sql.NullString
@@ -722,6 +724,7 @@ func (db *Anonymiser) anonymisePerformers(ctx context.Context) error {
 					&id,
 					&name,
 					&disambiguation,
+					&sortName,
 					&details,
 					&tattoos,
 					&piercings,
@@ -732,6 +735,7 @@ func (db *Anonymiser) anonymisePerformers(ctx context.Context) error {
 				set := goqu.Record{}
 				db.obfuscateNullString(set, "name", name)
 				db.obfuscateNullString(set, "disambiguation", disambiguation)
+				db.obfuscateNullString(set, "sort_name", sortName)
 				db.obfuscateNullString(set, "details", details)
 				db.obfuscateNullString(set, "tattoos", tattoos)
 				db.obfuscateNullString(set, "piercings", piercings)

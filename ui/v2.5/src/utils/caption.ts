@@ -151,6 +151,33 @@ export const valueToCode = (value?: string | null) => {
   return known?.[0] ?? oldLanguageNames.get(value) ?? value;
 };
 
+/** The value of the caption language setting which turns captions off */
+export const captionsOff = "off";
+
+/**
+ * The language of the captions to turn on when a scene opens, or undefined for
+ * none.
+ * @param setting a language code, captionsOff, or empty for the browser's
+ */
+export const getDefaultCaptionLanguage = (
+  setting: string | undefined,
+  browserLanguage: string
+) => {
+  if (setting === captionsOff) return undefined;
+  return canonicalLanguageCode(setting || browserLanguage.split(/[-_]/)[0]);
+};
+
+/** Returns true if the user has saved a style in the player's own dialog. */
+export const hasSavedCaptionStyle = () => {
+  try {
+    // the key that Video.js uses
+    return localStorage.getItem("vjs-text-track-settings") !== null;
+  } catch {
+    // storage is blocked
+    return false;
+  }
+};
+
 // ass and ssa files lose their styles, so any other kind is better
 const captionTypes = ["vtt", "srt", "ass", "ssa"];
 

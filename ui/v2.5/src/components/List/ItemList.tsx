@@ -15,6 +15,7 @@ import {
   useScrollToTopOnPageChange,
 } from "./util";
 import { useConfigurationContext } from "src/hooks/Config";
+import { useSelectAllResults } from "./selectAllResults";
 
 interface IFilteredItemList<
   T extends QueryResult,
@@ -47,8 +48,38 @@ export function useFilteredItemList<
   });
   const { result, items, totalCount, pages, metadataInfo } = queryResult;
 
-  const listSelect = useListSelect(items);
-  const { onSelectAll, onSelectNone, onInvertSelection } = listSelect;
+  const { onSelectItems, ...pageSelect } = useListSelect(items);
+  const { allResults, forget } = useSelectAllResults({
+    result,
+    getItems: props.queryResultProps.getItems,
+    items,
+    totalCount,
+    selectedIds: pageSelect.selectedIds,
+    selectItems: onSelectItems,
+    selectNone: pageSelect.onSelectNone,
+  });
+
+  // these replace a selection of all results with one of this page
+  function onSelectAll() {
+    forget();
+    pageSelect.onSelectAll();
+  }
+  function onSelectNone() {
+    forget();
+    pageSelect.onSelectNone();
+  }
+  function onInvertSelection() {
+    forget();
+    pageSelect.onInvertSelection();
+  }
+
+  const listSelect = {
+    ...pageSelect,
+    onSelectAll,
+    onSelectNone,
+    onInvertSelection,
+    allResults,
+  };
 
   const modalState = useModal();
   const { showModal, closeModal } = modalState;

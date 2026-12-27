@@ -160,6 +160,10 @@ type SceneWriter interface {
 
 	QueueFingerprintSubmissions(ctx context.Context, endpoint string, sceneIDs []int) error
 	ClearFingerprintSubmissions(ctx context.Context, endpoint string, stashIDs map[int]string) error
+	// MarkStashIDSeen sets the time of the scene's match on the endpoint to
+	// seenAt, unless it's later already. It returns false if the scene isn't
+	// matched with stashID there.
+	MarkStashIDSeen(ctx context.Context, sceneID int, endpoint string, stashID string, seenAt time.Time) (bool, error)
 }
 
 // SceneReaderWriter provides all scene methods.
