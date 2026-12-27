@@ -14,6 +14,10 @@ import (
 // directory that can't be written to, and one with several names (hard links).
 var ErrNotReplaceable = errors.New("file can't be replaced")
 
+// ErrNoNewFiles is returned if no file can be created in a directory, because of
+// its permissions or a filesystem that's read-only.
+var ErrNoNewFiles = errors.New("can't create files in the directory")
+
 // ReplaceFile replaces the contents of a file, or creates it. If it's
 // interrupted, by a crash or a power cut, the file has either its old or its
 // new contents, and never a part of them. If it fails, nothing is changed.
@@ -26,6 +30,11 @@ func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
 	} else if _, err := os.Lstat(path); err == nil {
 		// writing it creates the file that the link points to
 		return fmt.Errorf("%w: it's a link to a file that doesn't exist", ErrNotReplaceable)
+	}
+
+	// such as a device
+	if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: it isn't a regular file", ErrNotReplaceable)
 	}
 
 	// replacing it would leave the old contents under its other names
@@ -47,7 +56,7 @@ func WriteCopy(original, path string, data []byte, perm fs.FileMode) error {
 		return err
 	}
 	if err == nil && !info.Mode().IsRegular() {
-		return fmt.Errorf("%w: %s isn't a regular file", ErrNotReplaceable, path)
+		return fmt.Errorf("%s isn't a regular file", path)
 	}
 
 	return replaceWith(original, path, data, perm)
@@ -92,7 +101,7 @@ func replaceWith(original, path string, data []byte, perm fs.FileMode) error {
 	tmp, err := createLike(original, tmpName, perm)
 	if err != nil {
 		if errors.Is(err, fs.ErrPermission) || isReadOnly(err) {
-			err = fmt.Errorf("%w: %w", ErrNotReplaceable, err)
+			err = fmt.Errorf("%w: %w: %w", ErrNotReplaceable, ErrNoNewFiles, err)
 		}
 		return fmt.Errorf("creating temporary file: %w", err)
 	}
@@ -101,7 +110,12 @@ func replaceWith(original, path string, data []byte, perm fs.FileMode) error {
 		return err
 	}
 
-	if err := replaceFile(tmpName, path); err != nil {
+	// a copy gets the permissions of the original, and not of the copy before
+	replace := os.Rename
+	if original == path {
+		replace = replaceFile
+	}
+	if err := replace(tmpName, path); err != nil {
 		_ = os.Remove(tmpName)
 		if canWriteInstead(err) {
 			err = fmt.Errorf("%w: %w", ErrNotReplaceable, err)

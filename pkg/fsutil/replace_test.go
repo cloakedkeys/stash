@@ -151,3 +151,13 @@ func TestReplaceFileWithSeveralNames(t *testing.T) {
 	require.NoError(t, os.Link(path, filepath.Join(dir, "two")))
 	assert.ErrorIs(t, ReplaceFile(path, []byte("new"), 0600), ErrNotReplaceable)
 }
+
+func TestCopyIsNotADirectory(t *testing.T) {
+	dir := t.TempDir()
+	original := filepath.Join(dir, "original")
+	require.NoError(t, os.WriteFile(original, nil, 0600))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "copy"), 0755))
+	err := WriteCopy(original, filepath.Join(dir, "copy"), []byte("x"), 0600)
+	assert.Error(t, err)
+	assert.NotErrorIs(t, err, ErrNoNewFiles)
+}

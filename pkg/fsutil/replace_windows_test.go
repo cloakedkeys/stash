@@ -49,6 +49,9 @@ func TestCopiesKeepPermissions(t *testing.T) {
 	require.NoError(t, os.WriteFile(other, nil, 0600))
 	require.Contains(t, access(other), "S-1-1-0", "the test needs a directory that gives access")
 
+	// the copy from before is readable for everyone
+	require.NoError(t, os.WriteFile(path+".previous", []byte("older"), 0600))
+	require.Contains(t, access(path+".previous"), "S-1-1-0")
 	require.NoError(t, WriteCopy(path, path+".previous", []byte("old"), 0600))
 	assert.Equal(t, only, access(path+".previous"))
 	require.NoError(t, WriteCopy(path, path+".previous", []byte("newer"), 0600))

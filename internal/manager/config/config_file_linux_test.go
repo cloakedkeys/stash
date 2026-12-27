@@ -42,6 +42,20 @@ func TestFailedWriteKeepsConfigWithSeveralNames(t *testing.T) {
 	assert.Equal(t, old, read(t, path))
 }
 
+// There's room, but something else is where the copy belongs.
+func TestNoDirectWriteWithoutCopy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yml")
+	const old = "database: db\ngenerated: old\n"
+	require.NoError(t, os.WriteFile(path, []byte(old), 0600))
+	require.NoError(t, os.Link(path, path+".second"))
+	require.NoError(t, os.Mkdir(path+previousConfigSuffix, 0755))
+
+	cfg := newTestConfig(path)
+	cfg.SetString(Generated, "new")
+	require.Error(t, cfg.Write())
+	assert.Equal(t, old, read(t, path))
+}
+
 // A file that can't be written completely, as with a full disk, must not cost
 // the old one.
 func TestFailedWriteKeepsConfig(t *testing.T) {

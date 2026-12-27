@@ -62,9 +62,10 @@ func (i *Config) writeConfigFile(path string, data []byte) error {
 		}
 	}
 
-	if copyErr != nil && !errors.Is(copyErr, fsutil.ErrNotReplaceable) {
+	if copyErr != nil && !errors.Is(copyErr, fsutil.ErrNoNewFiles) {
 		// Such as with a full disk. Writing directly could then destroy the only
-		// good version.
+		// good version. Where there can't be a copy at all, like next to a file
+		// that's mounted into a container, saving still has to work.
 		return fsutil.ReplaceFile(path, data, configFilePerm)
 	}
 	return writeFilePrivate(path, data)

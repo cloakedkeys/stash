@@ -241,3 +241,23 @@ func TestStartWithInvalidWhitelist(t *testing.T) {
 	assert.NotEmpty(t, cfg.GetRecoveryMessage())
 	assert.Equal(t, good, read(t, path+previousConfigSuffix))
 }
+
+func TestConfigPathIsLinkToMissingFile(t *testing.T) {
+	dir := t.TempDir()
+	path, target := filepath.Join(dir, "config.yml"), filepath.Join(dir, "real.yml")
+	if err := os.Symlink(target, path); err != nil {
+		t.Skipf("links aren't available: %v", err)
+	}
+
+	cfg, err := initializeWith(t, path)
+	require.NoError(t, err)
+	assert.True(t, cfg.IsNewSystem())
+	assert.NoFileExists(t, target)
+
+	cfg.SetString(Generated, "here")
+	require.NoError(t, cfg.Write())
+	info, err := os.Lstat(path)
+	require.NoError(t, err)
+	assert.NotZero(t, info.Mode()&os.ModeSymlink, "still a link")
+	assert.Contains(t, read(t, target), "generated: here")
+}

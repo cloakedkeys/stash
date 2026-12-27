@@ -507,6 +507,8 @@ type ipWhitelist struct {
 }
 
 func (i *Config) initialisePublicWhitelist() error {
+	i.publicIPWhitelist.nets, i.publicIPWhitelist.addrs = nil, nil
+
 	// ensure ip whitelist entries are valid
 	for _, ip := range i.getStringSlice(PublicWhitelist) {
 		if ip == "*" {

@@ -189,13 +189,9 @@ func (i *Config) initConfig() error {
 			i.isNewSystem = true
 			i.SetConfigFile(configFile)
 
-			// ensure we can write to the file
-			f, err := os.OpenFile(configFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, configFilePerm)
-			if err != nil {
+			if err := checkNewConfigPath(configFile); err != nil {
 				return fmt.Errorf(`could not write to provided config path "%s": %v`, configFile, err)
 			}
-			f.Close()
-			os.Remove(configFile)
 
 			return nil
 		} else {
@@ -217,6 +213,32 @@ func (i *Config) initConfig() error {
 	}
 
 	return nil
+}
+
+// checkNewConfigPath returns an error if a file can't be created at path. It only
+// removes a file that it has created itself.
+func checkNewConfigPath(path string) error {
+	mode := os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	_, err := os.Lstat(path)
+	isLink := err == nil
+	if isLink {
+		// the link exists, but not the file that it points to
+		mode &^= os.O_EXCL
+	}
+
+	f, err := os.OpenFile(path, mode, configFilePerm)
+	if err != nil {
+		return err
+	}
+	f.Close()
+
+	if isLink {
+		// not the link
+		if path, err = filepath.EvalSymlinks(path); err != nil {
+			return err
+		}
+	}
+	return os.Remove(path)
 }
 
 func (i *Config) loadFirstFromFiles(f []string) error {
