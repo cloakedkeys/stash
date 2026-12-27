@@ -22,6 +22,7 @@ type SceneService interface {
 	Destroy(ctx context.Context, scene *models.Scene, fileDeleter *scene.FileDeleter, deleteGenerated, deleteFile, destroyFileEntry bool) error
 	DestroyMarker(ctx context.Context, scene *models.Scene, sceneMarker *models.SceneMarker, fileDeleter *scene.FileDeleter) error
 	MarkMarkerFiles(ctx context.Context, scene *models.Scene, sceneMarker *models.SceneMarker, fileDeleter *scene.FileDeleter) error
+	MarkerFilesShared(ctx context.Context, scene *models.Scene, sceneMarker *models.SceneMarker, algo models.HashAlgorithm) (bool, error)
 
 	FindByIDs(ctx context.Context, ids []int, load ...scene.LoadRelationshipOption) ([]*models.Scene, error)
 	sceneFingerprintGetter

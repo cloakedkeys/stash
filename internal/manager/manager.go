@@ -90,6 +90,8 @@ type Manager struct {
 	generateSlots     chan struct{}
 	generateSlotsOnce sync.Once
 
+	savedMarkers markerQueue
+
 	// stops the scheduled backups
 	stopBackups    context.CancelFunc
 	backupsStopped bool

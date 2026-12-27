@@ -169,6 +169,8 @@ input ConfigGeneralInput {
 
   "whether to include range in generated funscript heatmaps"
   drawFunscriptHeatmapRange: Boolean
+  "Generate a marker when it's created or its time changes, with the default options of the Generate task"
+  generateMarkersOnSave: Boolean
   "Generate previews, markers and covers of VR videos as a normal picture"
   flatVRPreviews: Boolean
 
@@ -343,6 +345,8 @@ type ConfigGeneralResult {
 
   "whether to include range in generated funscript heatmaps"
   drawFunscriptHeatmapRange: Boolean!
+  "Generate a marker when it's created or its time changes, with the default options of the Generate task"
+  generateMarkersOnSave: Boolean!
   "Generate previews, markers and covers of VR videos as a normal picture"
   flatVRPreviews: Boolean!
 
