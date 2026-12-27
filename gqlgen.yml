@@ -152,6 +152,8 @@ models:
     model: github.com/stashapp/stash/pkg/scraper.Source
   FindSortInput:
     model: github.com/stashapp/stash/pkg/models.FindSort
+  SceneStashBoxRejection:
+    model: github.com/stashapp/stash/pkg/models.StashBoxRejection
   SavedFindFilterType:
     model: github.com/stashapp/stash/pkg/models.FindFilterType
   # force resolvers

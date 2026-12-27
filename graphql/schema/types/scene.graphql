@@ -112,6 +112,9 @@ type Scene {
 
   "Scenes that were marked as not duplicates of this one"
   not_duplicate_of: [Scene!]!
+
+  "Stash-box scenes that were marked as a wrong match for this one"
+  rejected_stash_box_matches: [SceneStashBoxRejection!]!
 }
 
 input SceneMovieInput {
@@ -378,4 +381,26 @@ input SceneDuplicatePairsInput {
   "Every pair of these scenes. With other_scene_ids: each of these with each of those."
   scene_ids: [ID!]!
   other_scene_ids: [ID!]
+}
+
+type SceneStashBoxRejection {
+  endpoint: String!
+  stash_id: String!
+  created_at: Time!
+}
+
+input SceneStashBoxRejectInput {
+  scene_id: ID!
+  stash_box_endpoint: String!
+  stash_id: String!
+}
+
+type SceneStashBoxRejectResult {
+  rejection: SceneStashBoxRejection!
+}
+
+input SceneStashBoxRestoreInput {
+  scene_id: ID!
+  stash_box_endpoint: String!
+  stash_id: String!
 }
