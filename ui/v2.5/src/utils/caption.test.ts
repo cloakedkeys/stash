@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CriterionModifier } from "src/core/generated-graphql";
 import { CaptionCriterion } from "src/models/list-filter/criteria/captions";
 import {
+  allLanguages,
   canonicalLanguageCode,
   currentLanguageName,
   languageMap,
   languageName,
+  languageSearchText,
   valueToCode,
 } from "./caption";
 
@@ -99,5 +101,75 @@ describe("caption language codes", () => {
     expect(canonicalLanguageCode("ger")).toBe("de");
     expect(canonicalLanguageCode("en")).toBe("en");
     expect(canonicalLanguageCode("not a code")).toBe("not a code");
+  });
+});
+
+describe("all languages", () => {
+  const names = [...allLanguages().values()];
+
+  it("has every language once, with unknown at the end", () => {
+    expect(names).toContain("Čeština");
+    expect(names).toContain("Polski");
+    expect(names).toContain("Deutsch");
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.length).toBe(184);
+    expect(names.at(-1)).toBe("Unknown");
+  });
+
+  it("lists a language by its code if the browser has no name for it", async () => {
+    vi.resetModules();
+    const { of } = Intl.DisplayNames.prototype;
+    vi.spyOn(Intl.DisplayNames.prototype, "of").mockImplementation(function (
+      this: Intl.DisplayNames,
+      code
+    ) {
+      return code === "cs" ? undefined : of.call(this, code);
+    });
+    const fresh = await import("./caption");
+    expect(fresh.allLanguages().get("cs")).toBe("cs");
+    expect(fresh.allLanguages().get("pl")).toBe("Polski");
+    expect(fresh.valueToCode("cs")).toBe("cs");
+    vi.restoreAllMocks();
+  });
+
+  it("finds the code for every name", () => {
+    for (const [code, name] of allLanguages()) {
+      expect(valueToCode(name)).toBe(code);
+    }
+  });
+
+  function save(name: string) {
+    const c = new CaptionCriterion();
+    c.value = name;
+    const saved: { captions?: { value: string } } = {};
+    c.applyToSavedCriterion(saved);
+    return { saved: saved.captions!, query: c.toQueryParams() };
+  }
+
+  it("saves the languages from before by name, and the others by code", () => {
+    expect(save("Nederlands").saved.value).toBe("Nederlands");
+    expect(save("Nederlands").query.value).toBe("Nederlands");
+    expect(save("Čeština").saved.value).toBe("cs");
+    expect(save("Čeština").query.value).toBe("cs");
+  });
+
+  it("is found by its code and its name in the user's language", () => {
+    expect(languageSearchText("Čeština", "en-GB")).toBe("cs Czech");
+    expect(languageSearchText("Čeština", "de-DE")).toBe("cs Tschechisch");
+    expect(languageSearchText("Unknown", "en-GB")).toBe("00");
+  });
+
+  it("shows the name of a language saved by code", () => {
+    const loaded = new CaptionCriterion();
+    loaded.setFromSavedCriterion({
+      modifier: CriterionModifier.Includes,
+      value: "cs",
+    });
+    expect(loaded.value).toBe("Čeština");
+    expect(loaded.toCriterionInput().value).toBe("cs");
+
+    const linked = new CaptionCriterion();
+    linked.fromDecodedParams({ value: "cs" });
+    expect(linked.value).toBe("Čeština");
   });
 });
