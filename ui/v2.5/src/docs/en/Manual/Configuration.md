@@ -221,6 +221,7 @@ These options are typically not exposed in the UI and must be changed manually i
 | `theme_color` | Sets the `theme-color` property in the UI. |
 | `gallery_cover_regex` | The regex responsible for selecting images as gallery covers |
 | `guest_account_enabled` | If true, allows read-only access to the system without authentication. Cannot be enabled when running in single-user mode. |
+| `strict_transport_security` | If `true`, browsers that opened Stash with its own certificate only use HTTPS for this host name for a year, on all ports. This also affects other services on the same host name, so it's off by default. |
 | `proxy` | The URL of an HTTP(S) or SOCKS5 proxy used when Stash calls online services, including scrapers, scraped images and stash-box. Examples: `https://user:password@my.proxy:8080` or `socks5://127.0.0.1:1080`. Go HTTP clients also accept `socks5h://` and resolve target hostnames through the proxy for both SOCKS5 schemes. Restart Stash after changing this setting. |
 | `no_proxy` | A list of domains for which the proxy must not be used. Default is all local LAN: localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 |
 | `sequential_scanning` | Modifies behaviour of the scanning functionality to generate support files (previews/sprites/phash) at the same time as fingerprinting/screenshotting. Useful when scanning cached remote files. |
