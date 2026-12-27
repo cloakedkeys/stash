@@ -74,3 +74,37 @@ func TestPartGeneratedKeyRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestStreamFileCtx(t *testing.T) {
+	file := func(id models.FileID, name string) *models.VideoFile {
+		return &models.VideoFile{BaseFile: &models.BaseFile{ID: id, Basename: name, Path: "/" + name}}
+	}
+	for query, want := range map[string]struct {
+		code int
+		path string
+	}{
+		"":           {http.StatusOK, "/primary.mp4"},
+		"?file_id=1": {http.StatusOK, "/primary.mp4"},
+		"?file_id=2": {http.StatusOK, "/other.mp4"},
+		// not a file of this scene
+		"?file_id=3": {http.StatusNotFound, ""},
+		"?file_id=x": {http.StatusBadRequest, ""},
+	} {
+		t.Run(query, func(t *testing.T) {
+			db := mocks.NewDatabase()
+			db.Scene.On("GetFiles", mock.Anything, 5).Return([]*models.VideoFile{file(1, "primary.mp4"), file(2, "other.mp4")}, nil).Maybe()
+			rs := sceneRoutes{routes: routes{txnManager: db}, sceneFinder: db.Scene}
+
+			path := ""
+			handler := rs.StreamFileCtx(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path = r.Context().Value(sceneKey).(*models.Scene).Path
+			}))
+			r := httptest.NewRequest(http.MethodGet, "/5/stream"+query, nil)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sceneKey, &models.Scene{ID: 5, Path: "/primary.mp4"})))
+
+			require.Equal(t, want.code, w.Code)
+			require.Equal(t, want.path, path)
+		})
+	}
+}
