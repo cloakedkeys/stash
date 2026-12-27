@@ -1,12 +1,13 @@
 import React from "react";
-import { TagIDSelect } from "src/components/Tags/TagSelect";
+import { TagSelect } from "src/components/Tags/TagSelect";
+import { useExistingTags } from "src/hooks/useExistingTags";
 import { useVRTagIDs } from "src/hooks/useVRTags";
 import { Setting } from "../Inputs";
 import { useSettings } from "../context";
 
 export const VRTagSetting: React.FC = () => {
   const { ui, saveUI } = useSettings();
-  const ids = useVRTagIDs(ui);
+  const tags = useExistingTags(useVRTagIDs(ui));
 
   return (
     <Setting
@@ -14,15 +15,17 @@ export const VRTagSetting: React.FC = () => {
       headingID="config.ui.scene_player.options.vr_tag.heading"
       subHeadingID="config.ui.scene_player.options.vr_tag.description"
     >
-      <TagIDSelect
+      <TagSelect
         className="vr-tag-select"
         isMulti
         creatable={false}
-        ids={ids}
-        onSelect={(tags) =>
+        // choosing one before the others are known would drop them
+        isDisabled={!tags}
+        values={tags}
+        onSelect={(selected) =>
           saveUI({
-            vrTagIds: tags.map((t) => t.id),
-            vrTag: tags[0]?.name ?? "",
+            vrTagIds: selected.map((t) => t.id),
+            vrTag: selected[0]?.name ?? "",
           })
         }
       />

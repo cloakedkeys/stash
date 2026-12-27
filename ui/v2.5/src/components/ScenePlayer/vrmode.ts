@@ -26,6 +26,9 @@ const vrTypeProjection: Record<VRType, ProjectionType> = {
   [VRType.LR360]: "360_LR",
   [VRType.TB360]: "360_TB",
   [VRType.Mono360]: "360",
+  [VRType.FisheyeLR180]: "FISHEYE_180_LR",
+  [VRType.FisheyeLR200]: "FISHEYE_200_LR",
+  [VRType.FisheyeLR220]: "FISHEYE_220_LR",
   [VRType.Off]: "NONE",
 };
 
@@ -156,8 +159,12 @@ class VRMenuPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
 
     // init recreates the video texture. Its XR source-change path returns before
     // initialized, so also run after the plugin's loadedmetadata handler.
-    this.vr.on("initialized", () => this.fixTextureColorSpace());
-    player.on("loadedmetadata", () => this.fixTextureColorSpace());
+    const fix = () => {
+      this.fixTextureColorSpace();
+      this.fixMirroredFisheye();
+    };
+    this.vr.on("initialized", fix);
+    player.on("loadedmetadata", fix);
 
     this.menu.on("typeselected", (_: Event, type: VRType) => {
       this.loadVR(type);
@@ -182,6 +189,16 @@ class VRMenuPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
       texture.colorSpace = "srgb";
       texture.needsUpdate = true;
     }
+  }
+
+  // Another workaround for videojs-vr (3.3.0): it mirrors its screens, since they
+  // are seen from inside. But its fisheye modes already take the direction of
+  // the view into account, so they show left and right swapped.
+  private fixMirroredFisheye() {
+    if (!this.vr?.currentProjection_?.startsWith("FISHEYE")) return;
+
+    this.vr.movieScreenLeft?.scale.setX(1);
+    this.vr.movieScreenRight?.scale.setX(1);
   }
 
   private addButton() {
