@@ -1,5 +1,5 @@
-import React from "react";
-import { TagSelect } from "src/components/Tags/TagSelect";
+import React, { useState } from "react";
+import { type Tag, TagSelect } from "src/components/Tags/TagSelect";
 import { useExistingTags } from "src/hooks/useExistingTags";
 import { useVRTagIDs } from "src/hooks/useVRTags";
 import { Setting } from "../Inputs";
@@ -7,7 +7,10 @@ import { useSettings } from "../context";
 
 export const VRTagSetting: React.FC = () => {
   const { ui, saveUI } = useSettings();
-  const tags = useExistingTags(useVRTagIDs(ui));
+  const saved = useExistingTags(useVRTagIDs(ui));
+  // choosing another one before the last is saved must not drop it
+  const [chosen, setChosen] = useState<Tag[]>();
+  const tags = chosen ?? saved;
 
   return (
     <Setting
@@ -22,12 +25,13 @@ export const VRTagSetting: React.FC = () => {
         // choosing one before the others are known would drop them
         isDisabled={!tags}
         values={tags}
-        onSelect={(selected) =>
+        onSelect={(selected) => {
+          setChosen(selected);
           saveUI({
             vrTagIds: selected.map((t) => t.id),
             vrTag: selected[0]?.name ?? "",
-          })
-        }
+          });
+        }}
       />
     </Setting>
   );
