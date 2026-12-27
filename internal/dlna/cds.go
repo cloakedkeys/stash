@@ -268,47 +268,18 @@ func (me *contentDirectoryService) handleBrowseDirectChildren(obj object, host s
 		}
 	}
 
-	// Saved searches
-	// if obj.Path == "saved-searches" {
-	// 	var savedPlaylists []models.Playlist
-	// 	db, _ := models.GetDB()
-	// 	db.Where("is_deo_enabled = ?", true).Order("ordering asc").Find(&savedPlaylists)
-	// 	db.Close()
-
-	// 	for _, playlist := range savedPlaylists {
-	// 		objs = append(objs, upnpav.Container{Object: upnpav.Object{
-	// 			ID:         "saved-searches/" + strconv.Itoa(int(playlist.ID)),
-	// 			Restricted: 1,
-	// 			ParentID:   "saved-searches",
-	// 			Class:      "object.container.storageFolder",
-	// 			Title:      playlist.Name,
-	// 		}})
-	// 	}
-	// }
-
-	// if strings.HasPrefix(obj.Path, "saved-searches/") {
-	// 	id := strings.Split(obj.Path, "/")
-
-	// 	var savedPlaylist models.Playlist
-	// 	db, _ := models.GetDB()
-	// 	db.Where("id = ?", id[1]).First(&savedPlaylist)
-	// 	db.Close()
-
-	// 	var r models.RequestSceneList
-	// 	if err := json.Unmarshal([]byte(savedPlaylist.SearchParams), &r); err == nil {
-	// 		r.IsAccessible = optional.NewBool(true)
-	// 		r.IsAvailable = optional.NewBool(true)
-	// 		data := models.QueryScenesFull(r)
-
-	// 		for i := range data.Scenes {
-	// 			objs = append(objs, me.sceneToContainer(data.Scenes[i], "sites/"+id[1], host))
-	// 		}
-	// 	}
-	// }
-
 	// Lists with their own sorting
 	if l, ok := getSceneList(paths[0]); ok {
 		objs = me.getSceneListScenes(l, paths, host)
+	}
+
+	// Saved filters
+	if obj.Path == savedFiltersID {
+		objs = me.getSavedFilters()
+	}
+
+	if strings.HasPrefix(obj.Path, savedFiltersID+"/") {
+		objs = me.getSavedFilterScenes(childPath(paths), host)
 	}
 
 	// Studios
@@ -477,6 +448,9 @@ func (me *contentDirectoryService) getRootObjects() []interface{} {
 			objs = append(objs, makeStorageFolder(l.id, l.title, rootID))
 		}
 	}
+	if hasUser {
+		objs = append(objs, makeStorageFolder(savedFiltersID, "saved filters", rootID))
+	}
 	objs = append(objs, makeStorageFolder(audioFolderID, audioFolderID, rootID))
 	objs = append(objs, makeStorageFolder("performers", "performers", rootID))
 	objs = append(objs, makeStorageFolder("tags", "tags", rootID))
@@ -487,47 +461,31 @@ func (me *contentDirectoryService) getRootObjects() []interface{} {
 	return objs
 }
 
-func getSortDirection(sceneFilter *models.SceneFilterType, sort string) models.SortDirectionEnum {
-	direction := models.SortDirectionEnumDesc
-	if sort == "title" {
-		direction = models.SortDirectionEnumAsc
-	}
-
-	return direction
-}
-
 func (me *contentDirectoryService) getVideos(sceneFilter *models.SceneFilterType, parentID string, host string) []interface{} {
-	return me.getSortedVideos(sceneFilter, me.VideoSortOrder, parentID, host)
+	return me.getQueryVideos(sceneQuery{filter: sceneFilter, sort: me.VideoSortOrder}, parentID, host)
 }
 
-func (me *contentDirectoryService) getSortedVideos(sceneFilter *models.SceneFilterType, sort string, parentID string, host string) []interface{} {
+func (me *contentDirectoryService) getQueryVideos(q sceneQuery, parentID string, host string) []interface{} {
 	var objs []interface{}
 
 	r := me.repository
 	if err := me.withReadTxn(func(ctx context.Context) error {
-		if lacksUser(ctx, sceneFilter) {
+		if lacksUser(ctx, q.filter) || q.otherUser(ctx) {
 			return nil
 		}
 
-		direction := getSortDirection(sceneFilter, sort)
-		findFilter := &models.FindFilterType{
-			PerPage:   &pageSize,
-			Sort:      &sort,
-			Direction: &direction,
-		}
-
-		scenes, total, err := scene.QueryWithCount(ctx, r.SceneFinder, sceneFilter, findFilter)
+		scenes, total, err := scene.QueryWithCount(ctx, r.SceneFinder, q.filter, q.findFilter(1, pageSize))
 		if err != nil {
 			return err
 		}
 
 		if total > pageSize {
 			pager := scenePager{
-				sceneFilter: sceneFilter,
-				parentID:    parentID,
+				query:    q,
+				parentID: parentID,
 			}
 
-			objs, err = pager.getPages(ctx, r.SceneFinder, total, sort)
+			objs, err = pager.getPages(ctx, r.SceneFinder, total)
 			if err != nil {
 				return err
 			}
@@ -550,31 +508,26 @@ func (me *contentDirectoryService) getSortedVideos(sceneFilter *models.SceneFilt
 }
 
 func (me *contentDirectoryService) getPageVideos(sceneFilter *models.SceneFilterType, parentID string, page int, host string) []interface{} {
-	return me.getSortedPageVideos(sceneFilter, me.VideoSortOrder, parentID, page, host)
+	return me.getQueryPageVideos(sceneQuery{filter: sceneFilter, sort: me.VideoSortOrder}, parentID, page, host)
 }
 
-func (me *contentDirectoryService) getSortedPageVideos(sceneFilter *models.SceneFilterType, sort string, parentID string, page int, host string) []interface{} {
+func (me *contentDirectoryService) getQueryPageVideos(q sceneQuery, parentID string, page int, host string) []interface{} {
 	var objs []interface{}
 
 	r := me.repository
 	if err := me.withReadTxn(func(ctx context.Context) error {
-		if lacksUser(ctx, sceneFilter) {
+		if lacksUser(ctx, q.filter) || q.otherUser(ctx) {
 			return nil
 		}
 
 		pager := scenePager{
-			sceneFilter: sceneFilter,
-			parentID:    parentID,
+			query:    q,
+			parentID: parentID,
 		}
 
-		direction := getSortDirection(sceneFilter, sort)
 		var err error
-		objs, err = pager.getPageVideos(ctx, r.SceneFinder, r.FileGetter, page, host, sort, direction)
-		if err != nil {
-			return err
-		}
-
-		return nil
+		objs, err = pager.getPageVideos(ctx, r.SceneFinder, r.FileGetter, page, host)
+		return err
 	}); err != nil {
 		logger.Error(err.Error())
 	}
