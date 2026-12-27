@@ -210,6 +210,7 @@ func makeConfigGeneralResult() *ConfigGeneralResult {
 		LiveTranscodeInputArgs:         config.GetLiveTranscodeInputArgs(),
 		LiveTranscodeOutputArgs:        config.GetLiveTranscodeOutputArgs(),
 		DrawFunscriptHeatmapRange:      config.GetDrawFunscriptHeatmapRange(),
+		GenerateMarkersOnSave:          config.GetGenerateMarkersOnSave(),
 		ScraperPackageSources:          config.GetScraperPackageSources(),
 		PluginPackageSources:           config.GetPluginPackageSources(),
 	}

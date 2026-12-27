@@ -289,6 +289,9 @@ const (
 	DrawFunscriptHeatmapRange        = "draw_funscript_heatmap_range"
 	drawFunscriptHeatmapRangeDefault = true
 
+	// if true, a marker is generated when it's created or its time changes
+	GenerateMarkersOnSave = "generate_markers_on_save"
+
 	ThemeColor        = "theme_color"
 	DefaultThemeColor = "#202b33"
 
@@ -1388,6 +1391,12 @@ func (i *Config) GetLiveTranscodeInputArgs() []string {
 
 func (i *Config) GetLiveTranscodeOutputArgs() []string {
 	return i.getStringSlice(LiveTranscodeOutputArgs)
+}
+
+// GetGenerateMarkersOnSave returns true if a marker is generated when it's
+// created or its time changes.
+func (i *Config) GetGenerateMarkersOnSave() bool {
+	return i.getBool(GenerateMarkersOnSave)
 }
 
 func (i *Config) GetDrawFunscriptHeatmapRange() bool {

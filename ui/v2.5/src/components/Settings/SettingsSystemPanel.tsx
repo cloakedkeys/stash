@@ -580,6 +580,14 @@ export const SettingsConfigurationPanel: React.FC = () => {
           onChange={(v) => saveGeneral({ previewAudio: v })}
         />
 
+        <BooleanSetting
+          id="generate-markers-on-save"
+          headingID="config.general.generate_markers_on_save.heading"
+          subHeadingID="config.general.generate_markers_on_save.description"
+          checked={general.generateMarkersOnSave ?? false}
+          onChange={(v) => saveGeneral({ generateMarkersOnSave: v })}
+        />
+
         <ModalSetting<VideoPreviewSettingsInput>
           id="video-preview-settings"
           headingID="dialogs.scene_gen.preview_generation_options"

@@ -89,6 +89,8 @@ type Manager struct {
 	// Shared across all generation jobs started by scans.
 	generateSlots     chan struct{}
 	generateSlotsOnce sync.Once
+
+	savedMarkers markerQueue
 }
 
 var instance *Manager
