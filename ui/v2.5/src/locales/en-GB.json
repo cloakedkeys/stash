@@ -2138,6 +2138,8 @@
   "time_end": "End Time",
   "title": "Title",
   "toast": {
+    "merged_images": "Merged {count, plural, one {the images} other {# groups of images}}",
+    "merged_images_failed": "Merged {count} of {total} groups, then stopped: {message}",
     "not_duplicates": "Marked as not duplicates.",
     "not_duplicates_undone": "They can be duplicates again.",
     "story_not_found": "No story details found at that URL",
@@ -2199,6 +2201,17 @@
   "years_old": "years old",
   "zip_file_count": "Zip File Count",
   "image_dupe_check": {
+    "add_o_counts": "Add the O-counts of the others",
+    "delete_selected": "Delete selected ({count})",
+    "delete_source_files": "Delete the files of the other images",
+    "files_deleted": "The files of the other images are deleted. Images in a zip are removed from the zip.",
+    "files_move": "Files and details move into the image that's kept. No file is deleted.",
+    "select_all_but_oldest": "Select every file in each duplicate group, except the oldest",
+    "select_all_but_youngest": "Select every file in each duplicate group, except the newest",
+    "merge_into_this": "Merge others into this",
+    "merge_page": "Merge all on this page…",
+    "merge_progress": "Merged {done} of {total}",
+    "merge_summary": "{kept, plural, one {This image is kept} other {These # images are kept}}, and {removed, plural, one {# other is} other {# others are}} merged into {kept, plural, one {it} other {them}}.",
     "description": "Find images with similar generated perceptual hashes (phashes) on any attached file, including images in ZIP galleries. MD5 and oshash are not compared. Images without phashes are excluded; run the image phash generation task first."
   }
 }
