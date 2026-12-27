@@ -378,13 +378,15 @@ const makeTagGroupsUrl = (tag: INamedObject) => {
   return `/groups?${makeTagFilter(GQL.FilterMode.Groups, tag)}`;
 };
 
-type SceneMarkerDataFragment = Pick<GQL.SceneMarker, "id" | "seconds"> & {
-  scene: Pick<GQL.Scene, "id">;
-};
+type SceneMarkerDataFragment = Pick<GQL.SceneMarker, "id" | "seconds"> &
+  Partial<Pick<GQL.SceneMarker, "end_seconds">> & {
+    scene: Pick<GQL.Scene, "id">;
+  };
 
 const makeSceneMarkerUrl = (sceneMarker: SceneMarkerDataFragment) => {
   if (!sceneMarker.id || !sceneMarker.scene) return "#";
-  return `/scenes/${sceneMarker.scene.id}?t=${sceneMarker.seconds}`;
+  const { seconds, end_seconds: end } = sceneMarker;
+  return `/scenes/${sceneMarker.scene.id}?t=${seconds}${end ? `,${end}` : ""}`;
 };
 
 const makeScenesPHashMatchUrl = (phash: GQL.Maybe<string> | undefined) => {
@@ -395,6 +397,10 @@ const makeScenesPHashMatchUrl = (phash: GQL.Maybe<string> | undefined) => {
   filter.criteria.push(criterion);
   return `/scenes?${filter.makeQueryParameters()}`;
 };
+
+// Also finds scenes that were encoded differently, unlike the same phash
+const makeSimilarScenesUrl = (sceneID: string) =>
+  `/sceneDuplicateChecker?scene=${sceneID}&distance=4`;
 
 const makeImagesPHashMatchUrl = (phash: GQL.Maybe<string> | undefined) => {
   if (!phash) return "#";
@@ -578,6 +584,7 @@ const NavUtils = {
   makeTagImagesUrl,
   makeTagGroupsUrl,
   makeScenesPHashMatchUrl,
+  makeSimilarScenesUrl,
   makeSceneMarkerUrl,
   makeImagesPHashMatchUrl,
   makeGroupScenesUrl,
