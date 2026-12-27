@@ -19,14 +19,13 @@ func (p *scenePager) getPageID(page int) string {
 	return p.parentID + "/page/" + strconv.Itoa(page)
 }
 
-func (p *scenePager) getPages(ctx context.Context, r models.SceneQueryer, total int) ([]interface{}, error) {
+func (p *scenePager) getPages(ctx context.Context, r models.SceneQueryer, total int, sort string) ([]interface{}, error) {
 	var objs []interface{}
 
 	// get the first scene of each page to set an appropriate title
 	pages := int(math.Ceil(float64(total) / float64(pageSize)))
 
 	singlePageSize := 1
-	sort := "title"
 	findFilter := &models.FindFilterType{
 		PerPage: &singlePageSize,
 		Sort:    &sort,
@@ -35,7 +34,8 @@ func (p *scenePager) getPages(ctx context.Context, r models.SceneQueryer, total 
 	for page := 1; page <= pages; page++ {
 		// TODO - this is really slow. Not sure if there's a better way
 		title := fmt.Sprintf("Page %d", page)
-		if pages <= 10 || (page-1)%(pages/10) == 0 {
+		// the first letters only help if the scenes are sorted by them
+		if sort == "title" && (pages <= 10 || (page-1)%(pages/10) == 0) {
 			thisPage := ((page - 1) * pageSize) + 1
 			findFilter.Page = &thisPage
 			scenes, err := scene.Query(ctx, r, p.sceneFilter, findFilter)

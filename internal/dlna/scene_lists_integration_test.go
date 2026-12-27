@@ -1,0 +1,172 @@
+//go:build integration
+
+package dlna
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/anacrolix/dms/upnpav"
+	"github.com/jmoiron/sqlx"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/stashapp/stash/internal/manager/config"
+	"github.com/stashapp/stash/pkg/database"
+	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/postgres"
+	"github.com/stashapp/stash/pkg/sqlite"
+	"github.com/stashapp/stash/pkg/txn"
+
+	// registers the SQLite post-migrations
+	_ "github.com/stashapp/stash/pkg/sqlite/migrations"
+)
+
+// openTestDatabase opens a new SQLite database, or a throwaway PostgreSQL
+// database when PGSQL_TEST is set.
+func openTestDatabase(ctx context.Context, t *testing.T) database.Database {
+	t.Helper()
+	config.InitializeEmpty()
+
+	dsn := os.Getenv("PGSQL_TEST")
+	if dsn == "" {
+		db := sqlite.NewDatabase()
+		require.NoError(t, db.Open(ctx, filepath.Join(t.TempDir(), "stash.sqlite")))
+		t.Cleanup(func() { require.NoError(t, db.Close()) })
+		return db
+	}
+
+	admin, err := sqlx.ConnectContext(ctx, "pgx", dsn)
+	require.NoError(t, err)
+	name := fmt.Sprintf("dlna_%d", time.Now().UnixNano())
+	_, err = admin.ExecContext(ctx, "CREATE DATABASE "+name)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, err := admin.Exec("DROP DATABASE " + name)
+		require.NoError(t, err)
+		require.NoError(t, admin.Close())
+	})
+	u, err := url.Parse(dsn)
+	require.NoError(t, err)
+	u.Path = "/" + name
+
+	db := postgres.NewDatabase()
+	require.NoError(t, db.Open(ctx, u.String()))
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	return db
+}
+
+type testUserResolver struct{ id int }
+
+func (r testUserResolver) DLNAActivityUserID(context.Context) (int, bool, error) {
+	return r.id, r.id != 0, nil
+}
+
+func titles(objs []interface{}) []string {
+	ret := []string{}
+	for _, o := range objs {
+		switch o := o.(type) {
+		case upnpav.Item:
+			ret = append(ret, o.Title)
+		case upnpav.Container:
+			ret = append(ret, o.Title)
+		}
+	}
+	return ret
+}
+
+func TestSceneListsOnDatabase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := openTestDatabase(ctx, t)
+
+	user := models.User{Username: "viewer", Roles: models.Roles{models.RoleEnumAdmin}}
+	other := models.User{Username: "other", Roles: models.Roles{models.RoleEnumRead}}
+	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
+	// the oldest first
+	scenes := []struct {
+		title  string
+		rating int
+		played int // hours after start, 0 if never played
+	}{
+		{"five", 100, 0},
+		{"four and a half", 90, 3},
+		{"four", 80, 5},
+		{"three point nine", 79, 0},
+		{"half", 10, 4},
+		{"none", 0, 0},
+	}
+
+	require.NoError(t, txn.WithTxn(ctx, db, func(ctx context.Context) error {
+		require.NoError(t, db.User().Create(ctx, &user, ""))
+		require.NoError(t, db.User().Create(ctx, &other, ""))
+		asUser := models.WithUserID(ctx, user.ID)
+
+		for i, s := range scenes {
+			scene := models.NewScene()
+			scene.Title = s.title
+			scene.CreatedAt = start.Add(time.Duration(i) * time.Minute)
+			if s.rating > 0 {
+				scene.Rating = &s.rating
+			}
+			require.NoError(t, db.Scene().Create(asUser, &scene, nil))
+
+			if s.played > 0 {
+				_, err := db.Scene().AddViews(asUser, scene.ID, []time.Time{start.Add(time.Duration(s.played) * time.Hour)})
+				require.NoError(t, err)
+			}
+			// must not be used
+			_, err := db.Scene().AddViews(models.WithUserID(ctx, other.ID), scene.ID, []time.Time{start})
+			require.NoError(t, err)
+		}
+		return nil
+	}))
+
+	service := func(userID int) *contentDirectoryService {
+		return &contentDirectoryService{Server: &Server{
+			repository:      NewRepository(db.Repository()),
+			activityTracker: &ActivityTracker{userResolver: testUserResolver{userID}},
+			VideoSortOrder:  "title",
+		}}
+	}
+	browse := func(me *contentDirectoryService, path string) []string {
+		if l, ok := getSceneList(path); ok {
+			return titles(me.getSceneListScenes(l, []string{path}, ""))
+		}
+		return titles(me.getRatingScenes([]string{path}, ""))
+	}
+
+	me := service(user.ID)
+	assert.Equal(t, []string{"half"}, browse(me, "1"))
+	assert.Empty(t, browse(me, "2"))
+	assert.Equal(t, []string{"three point nine"}, browse(me, "3"))
+	assert.Equal(t, []string{"four", "four and a half"}, browse(me, "4"))
+	assert.Equal(t, []string{"five"}, browse(me, "5"))
+
+	assert.Equal(t, []string{"none", "half", "three point nine", "four", "four and a half", "five"}, browse(me, "recently-added"))
+	assert.Equal(t, []string{"four", "half", "four and a half"}, browse(me, "recently-viewed"))
+	assert.Equal(t, []string{"none", "three point nine", "five"}, browse(me, "unplayed"))
+	assert.Subset(t, titles(me.getRootObjects()), []string{"all", "recently added", "recently viewed", "unplayed", "rating"})
+
+	// too many for one page
+	defer func(size int) { pageSize = size }(pageSize)
+	pageSize = 2
+	assert.Equal(t, []string{"none", "half"}, browse(me, "recently-added"))
+	assert.Equal(t, []string{"Page 1", "Page 2"}, browse(me, "unplayed"))
+	unplayed, _ := getSceneList("unplayed")
+	assert.Equal(t, []string{"five"}, titles(me.getSceneListScenes(unplayed, []string{"unplayed", "page", "2"}, "")))
+
+	// DLNA can't know who is watching, if there are several users
+	me = service(0)
+	root := titles(me.getRootObjects())
+	assert.Contains(t, root, "recently added")
+	assert.NotContains(t, root, "recently viewed")
+	assert.NotContains(t, root, "unplayed")
+	assert.Empty(t, browse(me, "5"))
+}
