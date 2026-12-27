@@ -447,6 +447,8 @@ type SystemStatus {
   os: String!
   workingDir: String!
   homeDir: String!
+  "Directory of the config file of a new installation, unless another one is chosen"
+  defaultConfigDir: String!
   ffmpegPath: String
   ffprobePath: String
   "Whether either FFmpeg binary is present in Stash's download directory."

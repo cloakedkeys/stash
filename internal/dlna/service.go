@@ -25,6 +25,8 @@ type Repository struct {
 	TagFinder       TagFinder
 	PerformerFinder PerformerFinder
 	GroupFinder     GroupFinder
+
+	SavedFilterFinder models.SavedFilterReader
 }
 
 func NewRepository(repo models.Repository) Repository {
@@ -37,6 +39,8 @@ func NewRepository(repo models.Repository) Repository {
 		TagFinder:       repo.Tag,
 		PerformerFinder: repo.Performer,
 		GroupFinder:     repo.Group,
+
+		SavedFilterFinder: repo.SavedFilter,
 	}
 }
 

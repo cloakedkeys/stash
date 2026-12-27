@@ -208,6 +208,17 @@ Stash saves login credentials in the config.yml file. You must reset both login 
 
 Stash authentication should now be reset with no authentication credentials.
 
+## Location of the config file
+
+Stash uses the first `config.yml` it finds:
+
+1. the file given with `--config` or the `STASH_CONFIG_FILE` environment variable
+2. in the working directory
+3. in `$HOME/.stash`
+4. in `$XDG_CONFIG_HOME/stash`, if the `XDG_CONFIG_HOME` environment variable is set
+
+If there's none, the setup offers `$XDG_CONFIG_HOME/stash` if the variable is set, and `$HOME/.stash` otherwise.
+
 ## Advanced configuration options
 
 These options are typically not exposed in the UI and must be changed manually in the `config.yml` file.

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -208,4 +209,113 @@ func TestSceneListsOnDatabase(t *testing.T) {
 	assert.Empty(t, browse(me, "unplayed"))
 	assert.Empty(t, me.getSceneListScenes(unplayed, []string{"unplayed", "page", "1"}, ""))
 	assert.Empty(t, browse(me, "5"))
+}
+
+func TestSavedFiltersOnDatabase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := openTestDatabase(ctx, t)
+
+	user := models.User{Username: "viewer", Roles: models.Roles{models.RoleEnumAdmin}}
+	other := models.User{Username: "other", Roles: models.Roles{models.RoleEnumRead}}
+	ids := map[string]int{}
+	str := func(s string) *string { return &s }
+
+	require.NoError(t, txn.WithTxn(ctx, db, func(ctx context.Context) error {
+		require.NoError(t, db.User().Create(ctx, &user, ""))
+		require.NoError(t, db.User().Create(ctx, &other, ""))
+		asUser := models.WithUserID(ctx, user.ID)
+
+		parent := models.NewTag()
+		parent.Name = "parent"
+		require.NoError(t, db.Tag().Create(ctx, &models.CreateTagInput{Tag: &parent}))
+		child := models.NewTag()
+		child.Name = "child"
+		child.ParentIDs = models.NewRelatedIDs([]int{parent.ID})
+		require.NoError(t, db.Tag().Create(ctx, &models.CreateTagInput{Tag: &child}))
+
+		for i, title := range []string{"a one", "a two", "a three", "b four"} {
+			scene := models.NewScene()
+			scene.Title = title
+			rating := (i + 1) * 20
+			scene.Rating = &rating
+			if title != "a three" {
+				scene.TagIDs = models.NewRelatedIDs([]int{child.ID})
+			}
+			require.NoError(t, db.Scene().Create(asUser, &scene, nil))
+		}
+
+		desc := models.SortDirectionEnumDesc
+		tagged := map[string]interface{}{"tags": map[string]interface{}{
+			"modifier": "INCLUDES",
+			"value": map[string]interface{}{
+				"items": []interface{}{map[string]interface{}{"id": strconv.Itoa(parent.ID), "label": "parent"}},
+				"depth": -1,
+			},
+		}}
+		for _, f := range []struct {
+			as models.SavedFilter
+			by int
+		}{
+			{models.SavedFilter{Name: "tagged", ObjectFilter: tagged, FindFilter: &models.FindFilterType{Sort: str("rating"), Direction: &desc}}, user.ID},
+			{models.SavedFilter{Name: "search", ObjectFilter: tagged, FindFilter: &models.FindFilterType{Q: str("a"), Sort: str("title")}}, user.ID},
+			{models.SavedFilter{Name: "random", FindFilter: &models.FindFilterType{Sort: str("random")}}, user.ID},
+			{models.SavedFilter{Name: "unknown", ObjectFilter: map[string]interface{}{"future": map[string]interface{}{"value": "x"}}}, user.ID},
+			{models.SavedFilter{Name: "images", Mode: models.FilterModeImages}, user.ID},
+			{models.SavedFilter{Name: "private"}, other.ID},
+		} {
+			if f.as.Mode == "" {
+				f.as.Mode = models.FilterModeScenes
+			}
+			require.NoError(t, db.SavedFilter().Create(models.WithUserID(ctx, f.by), &f.as))
+			ids[f.as.Name] = f.as.ID
+		}
+		return nil
+	}))
+
+	service := func(userID int) *contentDirectoryService {
+		return &contentDirectoryService{Server: &Server{
+			repository:      NewRepository(db.Repository()),
+			activityTracker: &ActivityTracker{userResolver: testUserResolver{userID}},
+			VideoSortOrder:  "title",
+		}}
+	}
+	me := service(user.ID)
+	browse := func(name string, more ...string) []string {
+		return titles(me.getSavedFilterScenes(append([]string{strconv.Itoa(ids[name])}, more...), ""))
+	}
+
+	assert.Contains(t, titles(me.getRootObjects()), "saved filters")
+	assert.Equal(t, []string{"random", "search", "tagged"}, titles(me.getSavedFilters()))
+	assert.Equal(t, []string{"b four", "a two", "a one"}, browse("tagged"), "by rating, with the sub-tag")
+	assert.Equal(t, []string{"a one", "a two"}, browse("search"))
+	assert.ElementsMatch(t, []string{"a one", "a two", "a three", "b four"}, browse("random"))
+	for _, name := range []string{"unknown", "images", "private"} {
+		assert.Empty(t, browse(name), name)
+	}
+
+	// too many for one page
+	defer func(size int) { pageSize = size }(pageSize)
+	pageSize = 3
+	assert.Equal(t, []string{"b four", "a two", "a one"}, browse("tagged"))
+	assert.Equal(t, []string{"Page 1", "Page 2"}, browse("random"))
+	assert.ElementsMatch(t, []string{"a one", "a two", "a three", "b four"}, append(browse("random", "page", "1"), browse("random", "page", "2")...))
+
+	// a random order saved by the interface is shuffled again each day
+	q, err := me.savedFilterQuery(&models.SavedFilter{FindFilter: &models.FindFilterType{Sort: str("random_12345678")}})
+	require.NoError(t, err)
+	assert.Equal(t, "random_"+time.Now().Format("20060102"), q.sort)
+
+	// a password is set while a player opens a filter, or one of its pages
+	for _, more := range [][]string{nil, {"page", "1"}} {
+		me = service(0)
+		me.activityTracker.userResolver = leavingUserResolver{user.ID, new(int)}
+		assert.Empty(t, browse("tagged", more...), more)
+	}
+
+	// filters belong to an account
+	me = service(0)
+	assert.NotContains(t, titles(me.getRootObjects()), "saved filters")
+	assert.Empty(t, me.getSavedFilters())
+	assert.Empty(t, browse("tagged"))
 }

@@ -747,6 +747,9 @@ export const useSceneUpdate = () =>
     },
   });
 
+// the scene in the cache gets the new time of its match
+export const useSceneStashIDSeen = () => GQL.useSceneStashIdSeenMutation();
+
 export const useSceneUserDataUpdate = () =>
   GQL.useSceneUserDataUpdateMutation({
     update(cache, result) {
@@ -3196,6 +3199,16 @@ export const mutateRevealFolderInFileManager = (id: string) =>
 /// Scrapers
 
 export const useListSceneScrapers = () => GQL.useListSceneScrapersQuery();
+
+export const queryStashBoxSceneChanges = (
+  stash_box_endpoint: string,
+  scene_ids: string[]
+) =>
+  client.query<GQL.StashBoxSceneChangesQuery>({
+    query: GQL.StashBoxSceneChangesDocument,
+    variables: { input: { stash_box_endpoint, scene_ids } },
+    fetchPolicy: "network-only",
+  });
 
 export const queryScrapeScene = (
   source: GQL.ScraperSourceInput,
