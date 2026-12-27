@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -36,7 +37,7 @@ func PerformersForPath(path string, performers []*models.Performer, cache *Cache
 	pm := newPathMatcher(path, cache)
 	var ret []PerformerMatch
 	for _, p := range performers {
-		ret = append(ret, pm.performerMatches(path, p, p.Name)...)
+		ret = append(ret, pm.performerMatches(path, p, p.Name, false)...)
 	}
 	return ret
 }
@@ -59,16 +60,32 @@ func performersForPathWithAliases(path string, performers []*models.Performer, c
 	pm := newPathMatcher(path, cache)
 	var ret []PerformerMatch
 	for _, p := range performers {
-		ret = append(ret, pm.performerMatches(path, p, p.Name)...)
+		// With overlapping ones, "Jo Jo" is found twice in "Jo Jo Jo". Otherwise,
+		// the last word would count for somebody called "Jo".
+		ret = append(ret, pm.performerMatches(path, p, p.Name, true)...)
 		for _, alias := range PerformerAliases(p) {
-			ret = append(ret, pm.performerMatches(path, p, alias)...)
+			ret = append(ret, pm.performerMatches(path, p, alias, true)...)
 		}
 	}
 	return ret
 }
 
-// performerMatches returns all occurrences of a name of the performer.
-func (m *pathMatcher) performerMatches(path string, p *models.Performer, name string) []PerformerMatch {
+var (
+	boundaryASCII   = regexp.MustCompile(`_|` + reNotLetterWord)
+	boundaryUnicode = regexp.MustCompile(`_|` + reNotLetterWordUnicode)
+)
+
+// boundaryRE matches what has to be around a name.
+func boundaryRE(useUnicode bool) *regexp.Regexp {
+	if useUnicode {
+		return boundaryUnicode
+	}
+	return boundaryASCII
+}
+
+// performerMatches returns the occurrences of a name of the performer, and
+// optionally the ones that start inside another.
+func (m *pathMatcher) performerMatches(path string, p *models.Performer, name string, overlapping bool) []PerformerMatch {
 	// Owner decision for TAG-1: both directions skip one-letter names.
 	if utf8.RuneCountInString(name) <= 1 {
 		return nil
@@ -99,6 +116,13 @@ func (m *pathMatcher) performerMatches(path string, p *models.Performer, name st
 			offset += size
 		} else {
 			offset = end
+			if overlapping {
+				// the next one can start at the first boundary inside this one
+				_, first := utf8.DecodeRuneInString(m.loweredPath[start:])
+				if i := boundaryRE(m.useUnicode).FindStringIndex(m.loweredPath[start+first : end]); i != nil {
+					offset = start + first + i[0]
+				}
+			}
 		}
 	}
 	return ret

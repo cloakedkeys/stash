@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/stashapp/stash/pkg/models"
@@ -220,7 +221,7 @@ func (c *Cache) PreloadPerformersWithAliases(ctx context.Context, reader models.
 		p.Aliases = models.NewRelatedStrings(append([]string{}, aliasesByID[p.ID]...))
 
 		aliases := PerformerAliases(p)
-		alwaysCheck := hasSingleFirstChar(p.Name, aliases)
+		alwaysCheck := false
 		seen := make(map[string]bool)
 		for _, name := range append([]string{p.Name}, aliases...) {
 			// Usernames often start with a character like @, which isn't part of
@@ -231,8 +232,8 @@ func (c *Cache) PreloadPerformersWithAliases(ctx context.Context, reader models.
 					c.performerByPrefix[prefix] = append(c.performerByPrefix[prefix], p)
 				}
 			}
-			// like @x, which isn't in the words of a path
-			if firstWordPrefix(name) == "" && utf8.RuneCountInString(name) > 1 {
+			// like @x, or @J Fox, which is @JFox in some paths
+			if utf8.RuneCountInString(name) > 1 && !startsWithWord(name) {
 				alwaysCheck = true
 			}
 		}
@@ -242,6 +243,19 @@ func (c *Cache) PreloadPerformersWithAliases(ctx context.Context, reader models.
 	}
 	c.performerAliasesLoaded = true
 	return nil
+}
+
+// startsWithWord returns true if there are at least two letters or digits at the
+// start of the name, after characters like @. A path with the name then has a
+// word that starts with them.
+func startsWithWord(name string) bool {
+	notInWord := func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
+	name = strings.TrimLeftFunc(name, notInWord)
+	end := strings.IndexFunc(name, notInWord)
+	if end == -1 {
+		end = len(name)
+	}
+	return utf8.RuneCountInString(name[:end]) > 1
 }
 
 // firstWordPrefix returns the first entry of getPathWords for the name.

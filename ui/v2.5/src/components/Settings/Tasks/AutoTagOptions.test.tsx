@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { AutoTagMetadataInput } from "src/core/generated-graphql";
-import { AutoTagOptions } from "./AutoTagOptions";
+import { AutoTagOptions, aliasesByDefault } from "./AutoTagOptions";
 
 const state = vi.hoisted(() => ({
   settings: [] as {
@@ -97,4 +97,21 @@ it("keeps the longest match choice when aliases are toggled", () => {
     longest_match_only: false,
     use_performer_aliases: true,
   });
+});
+
+it.each([
+  [undefined, undefined, false],
+  [undefined, true, true],
+  [true, undefined, true],
+  [true, false, true],
+  [false, true, false],
+])("uses the choice of the settings page (%s) before the server's (%s)", (ui, server, want) => {
+  const options = (use_performer_aliases?: boolean) =>
+    use_performer_aliases === undefined ? undefined : { use_performer_aliases };
+  expect(
+    aliasesByDefault({
+      ui: { taskDefaults: { autoTag: options(ui) } },
+      defaults: { autoTag: options(server) },
+    } as unknown as Parameters<typeof aliasesByDefault>[0])
+  ).toBe(want);
 });

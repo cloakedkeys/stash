@@ -51,6 +51,7 @@ import {
 import { DetailTitle } from "src/components/Shared/DetailsPage/DetailTitle";
 import { ExpandCollapseButton } from "src/components/Shared/CollapseButton";
 import { FavoriteIcon } from "src/components/Shared/FavoriteIcon";
+import { aliasesByDefault } from "src/components/Settings/Tasks/AutoTagOptions";
 import { AliasList } from "src/components/Shared/DetailsPage/AliasList";
 import { HeaderImage } from "src/components/Shared/DetailsPage/HeaderImage";
 import { LightboxLink } from "src/hooks/Lightbox/LightboxLink";
@@ -281,10 +282,7 @@ const PerformerPage: React.FC<IProps> = PatchComponent(
     const [isMerging, setIsMerging] = useState<boolean>(false);
     // starts with the choice in Settings, until it's changed for this performer
     const [includeAliases, setIncludeAliases] = useState<boolean>();
-    const autoTagAliases =
-      includeAliases ??
-      configuration?.defaults.autoTag?.use_performer_aliases ??
-      false;
+    const autoTagAliases = includeAliases ?? aliasesByDefault(configuration);
     const [image, setImage] = useState<string | null>();
     const [encodingImage, setEncodingImage] = useState<boolean>(false);
     const loadStickyHeader = useLoadStickyHeader();
