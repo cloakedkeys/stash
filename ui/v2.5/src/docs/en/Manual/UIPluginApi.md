@@ -185,6 +185,8 @@ This component also includes coarse-grained entries for every lazily loaded impo
 
 This namespace provides methods to patch components to change their behaviour.
 
+If a patch throws an error, it's skipped, and the component works as if this patch wasn't there. The error is in the browser's console, with the ID of the plugin.
+
 #### `PluginApi.patch.before`
 
 Registers a before function. A before function is called prior to calling a component's render function. It accepts the same parameters as the component's render function, and is expected to return a list of new arguments that will be passed to the render.
