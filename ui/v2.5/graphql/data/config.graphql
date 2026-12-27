@@ -8,6 +8,9 @@ fragment ConfigGeneralData on ConfigGeneralResult {
   }
   databasePath
   backupDirectoryPath
+  scheduledBackupHours
+  backupBeforePlugins
+  automaticBackupKeep
   deleteTrashPath
   generatedPath
   metadataPath

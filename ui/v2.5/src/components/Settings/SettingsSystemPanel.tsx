@@ -342,6 +342,30 @@ export const SettingsConfigurationPanel: React.FC = () => {
           onChange={(v) => saveGeneral({ backupDirectoryPath: v })}
         />
 
+        <NumberSetting
+          id="scheduled-backup-hours"
+          headingID="config.general.scheduled_backup_hours.heading"
+          subHeadingID="config.general.scheduled_backup_hours.description"
+          value={general.scheduledBackupHours ?? 0}
+          onChange={(v) => saveGeneral({ scheduledBackupHours: v })}
+        />
+
+        <BooleanSetting
+          id="backup-before-plugins"
+          headingID="config.general.backup_before_plugins.heading"
+          subHeadingID="config.general.backup_before_plugins.description"
+          checked={general.backupBeforePlugins ?? false}
+          onChange={(v) => saveGeneral({ backupBeforePlugins: v })}
+        />
+
+        <NumberSetting
+          id="automatic-backup-keep"
+          headingID="config.general.automatic_backup_keep.heading"
+          subHeadingID="config.general.automatic_backup_keep.description"
+          value={general.automaticBackupKeep ?? undefined}
+          onChange={(v) => saveGeneral({ automaticBackupKeep: v })}
+        />
+
         <StringSetting
           id="delete-trash-path"
           headingID="config.general.delete_trash_path.heading"

@@ -428,8 +428,16 @@
         "username": "Username",
         "username_desc": "Username to access Stash. Leave blank to disable user authentication"
       },
+      "automatic_backup_keep": {
+        "description": "Older backups are deleted. Scheduled backups and those before plugins are counted separately. Other backups are never deleted.",
+        "heading": "Number of automatic backups to keep"
+      },
+      "backup_before_plugins": {
+        "description": "Back up the database before plugins are installed or updated. If the backup fails, they aren't.",
+        "heading": "Backup before changing plugins"
+      },
       "backup_directory_path": {
-        "description": "Directory location for SQLite database file backups.",
+        "description": "Directory location for database backups.",
         "heading": "Backup directory path"
       },
       "delete_trash_path": {
@@ -439,6 +447,10 @@
       "blobs_path": {
         "description": "Where in the filesystem to store binary data. Applicable only when using the Filesystem blob storage type. WARNING: changing this requires manually moving existing data.",
         "heading": "Binary data filesystem path"
+      },
+      "scheduled_backup_hours": {
+        "description": "Back up the database every so many hours, to the backup directory. The blobs aren't included. 0 turns it off.",
+        "heading": "Hours between scheduled backups"
       },
       "blobs_storage": {
         "description": "Where covers and performer, studio and tag images are stored. After changing it, move the existing data with the Migrate blobs task on the Tasks page.",
@@ -1286,7 +1298,8 @@
       "destination_help": "Target scene where source will be merged into",
       "empty_results": "Destination field values will be unchanged.",
       "source": "Source",
-      "source_help": "Scene to merge"
+      "source_help": "Scene to merge",
+      "studios_help": "Everything from the source studios moves to the destination, and the sources are deleted. Their names become aliases. Details, picture and parent studio are only taken if the destination has none."
     },
     "overwrite_filter_warning": "Saved filter \"{entityName}\" will be overwritten.",
     "performers_found": "{count} performers found",
@@ -1378,6 +1391,7 @@
     },
     "found_sets": "{setCount, plural, one{# set of duplicates found.} other {# sets of duplicates found.}}",
     "match_stash_id": "Match by Stash ID",
+    "only_scene": "Only showing the groups with {scene}.",
     "only_select_matching_codecs": "Only select if all codecs match in the duplicate group",
     "options": {
       "exact": "Exact",
@@ -1396,6 +1410,8 @@
     "select_oldest": "Select the oldest file in the duplicate group",
     "select_options": "Select Options…",
     "select_youngest": "Select the youngest file in the duplicate group",
+    "show_all": "Show all duplicates",
+    "similar_scenes": "Similar scenes",
     "title": "Duplicate Scenes"
   },
   "duplicated": "Duplicated",
@@ -2087,6 +2103,7 @@
     "merged_audios": "Merged audio",
     "merged_performers": "Merged performers",
     "merged_scenes": "Merged scenes",
+    "merged_studios": "Merged studios",
     "merged_tags": "Merged tags",
     "performer_picture_saved": "Picture saved for {performer}",
     "reassign_past_tense": "File reassigned",
