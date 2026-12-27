@@ -4,7 +4,7 @@ import {
 } from "../../List/keyboardShortcuts";
 import { useCanModify } from "src/hooks/CurrentUser";
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Tabs, Tab, Col, Row } from "react-bootstrap";
+import { Button, Form, Tabs, Tab, Col, Row } from "react-bootstrap";
 import { FormattedMessage, useIntl } from "react-intl";
 import { useHistory, Redirect, RouteComponentProps } from "react-router-dom";
 import { Helmet } from "react-helmet";
@@ -52,6 +52,7 @@ import { DetailTitle } from "src/components/Shared/DetailsPage/DetailTitle";
 import { ExpandCollapseButton } from "src/components/Shared/CollapseButton";
 import { OrganizedButton } from "src/components/Scenes/SceneDetails/OrganizedButton";
 import { FavoriteIcon } from "src/components/Shared/FavoriteIcon";
+import { aliasesByDefault } from "src/components/Settings/Tasks/AutoTagOptions";
 import { AliasList } from "src/components/Shared/DetailsPage/AliasList";
 import { HeaderImage } from "src/components/Shared/DetailsPage/HeaderImage";
 import { LightboxLink } from "src/hooks/Lightbox/LightboxLink";
@@ -280,6 +281,9 @@ const PerformerPage: React.FC<IProps> = PatchComponent(
     const [collapsed, setCollapsed] = useState<boolean>(!showAllDetails);
     const [isEditing, setIsEditing] = useState<boolean>(false);
     const [isMerging, setIsMerging] = useState<boolean>(false);
+    // starts with the choice in Settings, until it's changed for this performer
+    const [includeAliases, setIncludeAliases] = useState<boolean>();
+    const autoTagAliases = includeAliases ?? aliasesByDefault(configuration);
     const [image, setImage] = useState<string | null>();
     const [encodingImage, setEncodingImage] = useState<boolean>(false);
     const loadStickyHeader = useLoadStickyHeader();
@@ -315,7 +319,10 @@ const PerformerPage: React.FC<IProps> = PatchComponent(
 
     async function onAutoTag() {
       try {
-        await mutateMetadataAutoTag({ performers: [performer.id] });
+        await mutateMetadataAutoTag({
+          performers: [performer.id],
+          use_performer_aliases: autoTagAliases,
+        });
         Toast.success(intl.formatMessage({ id: "toast.started_auto_tagging" }));
       } catch (e) {
         Toast.error(e);
@@ -557,6 +564,21 @@ const PerformerPage: React.FC<IProps> = PatchComponent(
                         onDelete={onDelete}
                         onAutoTag={onAutoTag}
                         autoTagDisabled={performer.ignore_auto_tag}
+                        autoTagOptions={
+                          performer.alias_list.length > 0 && (
+                            <Form.Check
+                              id="auto-tag-include-aliases"
+                              className="mb-2"
+                              checked={autoTagAliases}
+                              onChange={(e) =>
+                                setIncludeAliases(e.currentTarget.checked)
+                              }
+                              label={intl.formatMessage({
+                                id: "config.tasks.auto_tag.include_aliases",
+                              })}
+                            />
+                          )
+                        }
                         isNew={false}
                         isEditing={false}
                         onSave={() => {}}
