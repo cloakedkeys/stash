@@ -709,7 +709,10 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
 
       const onLoaded = () => setLoadedSceneID(scene.id);
       player.one("loadedmetadata", onLoaded);
-      return () => player.off("loadedmetadata", onLoaded);
+      return () => {
+        player.off("loadedmetadata", onLoaded);
+        setLoadedSceneID(undefined);
+      };
     }, [getPlayer, scene.id]);
 
     // Loop a marker when it's opened, if that's turned on. It has to wait for the
