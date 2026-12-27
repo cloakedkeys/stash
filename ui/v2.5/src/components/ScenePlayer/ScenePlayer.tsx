@@ -337,6 +337,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
 
     const [time, setTime] = useState(0);
     const [ready, setReady] = useState(false);
+    const [loadedSceneID, setLoadedSceneID] = useState<string>();
 
     const {
       interactive: interactiveClient,
@@ -691,7 +692,6 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
     }, [getPlayer, scene, vrTag]);
 
     // These controls belong to the scene, not to a source or queue entry.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: explicitly want to reset these whenever the scene changes
     useEffect(() => {
       const player = getPlayer();
       if (!player) return;
@@ -705,16 +705,20 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         end: false,
         enabled: false,
       });
+
+      const onLoaded = () => setLoadedSceneID(scene.id);
+      player.one("loadedmetadata", onLoaded);
+      return () => player.off("loadedmetadata", onLoaded);
     }, [getPlayer, scene.id]);
 
-    // Loop a marker when it's opened, if that's turned on. This comes after the
-    // reset above, and also runs when moving to another marker of the scene.
+    // Loop a marker when it's opened, if that's turned on. It has to wait for the
+    // video, since the loop is cut off at the end of the one that's loaded. This
+    // also runs when moving to another marker of the scene.
     const loopMarkers = uiConfig?.loopMarkers;
     const showAbLoopControls = uiConfig?.showAbLoopControls;
-    // biome-ignore lint/correctness/useExhaustiveDependencies: the scene can change without its marker times changing
     useEffect(() => {
       const player = getPlayer();
-      if (!player || !loopMarkers) return;
+      if (!player || !loopMarkers || loadedSceneID !== scene.id) return;
 
       const loop = getMarkerLoop(_initialTimestamp, endTime, {
         loopMarkers,
@@ -727,6 +731,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
     }, [
       getPlayer,
       scene.id,
+      loadedSceneID,
       _initialTimestamp,
       endTime,
       loopMarkers,
@@ -915,6 +920,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       let startPosition = _initialTimestamp;
       if (
         !startPosition &&
+        !endTime && // a marker at the start of the scene
         !alwaysStartFromBeginning &&
         duration > resumeTime
       ) {
@@ -936,7 +942,8 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         autoplay ||
         buttonEnabled ||
         (interfaceConfig?.autostartVideo ?? false) ||
-        _initialTimestamp > 0;
+        _initialTimestamp > 0 ||
+        !!endTime;
       autostartIntent.current = auto.current;
 
       // let the source selector know whether playback is intended, so it doesn't
@@ -970,6 +977,7 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       uiConfig?.defaultStreamType,
       uiConfig?.defaultStreamingResolution,
       _initialTimestamp,
+      endTime,
       duration,
       isPart,
     ]);

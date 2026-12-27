@@ -39,6 +39,7 @@ fragment SlimSceneData on Scene {
     id
     title
     seconds
+    end_seconds
     primary_tag {
       id
       name
