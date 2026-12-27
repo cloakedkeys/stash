@@ -475,14 +475,27 @@ input[type="range"].zoom-slider {
   .tag-item.unsupported {
     background-color: $warning;
   }
+}
 
-  // tags lay out their parts as flex items, which drops spaces at the edges
-  .filter-group-prefix {
-    margin-right: 0.25em;
-  }
+// Overflow badges are rendered in a popover outside .filter-tags.
+.tag-item {
+  .filter-tag-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
 
-  .or-empty-suffix {
-    margin-left: 0.25em;
+    .filter-group-prefix {
+      margin-right: 0.25em;
+    }
+
+    .or-empty-suffix {
+      margin-left: 0.25em;
+    }
+
+    // Cancel the badge's right padding, keeping the whole button inside.
+    & + .btn {
+      margin-right: -6px;
+    }
   }
 }
 
@@ -1162,8 +1175,12 @@ ul.selectable-list {
 
 #more-criteria-popover {
   box-shadow: 0 8px 10px 2px rgb(0 0 0 / 30%);
-  max-width: 400px;
+  max-width: min(400px, 100vw - 16px);
   padding: 0.25rem;
+
+  .tag-item {
+    margin-inline: 0;
+  }
 }
 
 // Duration slider styles
