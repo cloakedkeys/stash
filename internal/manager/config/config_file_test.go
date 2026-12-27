@@ -162,9 +162,9 @@ func TestStartWithCutOffConfig(t *testing.T) {
 func TestStartWithEmptyConfigAndEnvironment(t *testing.T) {
 	t.Setenv("STASH_DATABASE", "env.sqlite")
 	t.Setenv("STASH_GENERATED", "env")
-	path := filepath.Join(t.TempDir(), "config.yml")
 	const good = "stash:\n  - path: /videos\n"
 	for _, damaged := range []string{"", "\n \n", "{}\n", "# comment\n"} {
+		path := filepath.Join(t.TempDir(), "config.yml")
 		require.NoError(t, os.WriteFile(path, []byte(damaged), 0600))
 		require.NoError(t, os.WriteFile(path+previousConfigSuffix, []byte(good), 0600))
 		cfg, err := initializeWith(t, path)
