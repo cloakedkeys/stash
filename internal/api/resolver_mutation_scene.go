@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stashapp/stash/internal/api/loaders"
 	"github.com/stashapp/stash/internal/manager"
 	"github.com/stashapp/stash/pkg/file"
 	"github.com/stashapp/stash/pkg/logger"
@@ -616,6 +617,7 @@ func (r *mutationResolver) SceneDestroy(ctx context.Context, input models.SceneD
 
 	// perform the post-commit actions
 	fileDeleter.Commit()
+	loaders.InvalidateNotDuplicateOf(ctx)
 
 	// call post hook after performing the other actions
 	r.hookExecutor.ExecutePostHooks(ctx, s.ID, hook.SceneDestroyPost, plugin.SceneDestroyInput{
@@ -678,6 +680,7 @@ func (r *mutationResolver) ScenesDestroy(ctx context.Context, input models.Scene
 
 	// perform the post-commit actions
 	fileDeleter.Commit()
+	loaders.InvalidateNotDuplicateOf(ctx)
 
 	for _, scene := range scenes {
 		// call post hook after performing the other actions
@@ -817,6 +820,7 @@ func (r *mutationResolver) SceneMerge(ctx context.Context, input SceneMergeInput
 		return nil, err
 	}
 
+	loaders.InvalidateNotDuplicateOf(ctx)
 	return ret, nil
 }
 
