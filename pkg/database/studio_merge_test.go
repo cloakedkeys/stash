@@ -297,7 +297,8 @@ func TestStudioMergeWithBulkEdit(t *testing.T) {
 
 	done := make(chan error)
 	require.NoError(t, withTxn(func(ctx context.Context) error {
-		// what the bulk edit does first, with the higher ID first
+		// what the bulk edit does first. Without it, it locks a studio row before
+		// the merge and then waits for the merge, which waits for it: a deadlock
 		if err := db.Studio().LockForMerge(ctx, []int{dest.ID, src.ID}); err != nil {
 			return err
 		}
