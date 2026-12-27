@@ -6,6 +6,7 @@ import flattenMessages from "src/utils/flattenMessages";
 import {
   ISelectAllResults,
   loadAllResults,
+  loadIDsOnly,
   ResultsChangedError,
   resultsKey,
   SelectAllResultsBanner,
@@ -47,6 +48,31 @@ describe("loading all results", () => {
     ["there are more than the limit now", library(1001), 1000],
   ])("refuses the items if %s", async (_, items, expected) => {
     await expect(loadAllResults(load(items), expected)).rejects.toThrow(
+      ResultsChangedError
+    );
+  });
+});
+
+describe("loading only the ids of more", () => {
+  it("asks for all in one request", async () => {
+    const loadPage = vi.fn(async () => library(5000));
+    expect(await loadIDsOnly(loadPage, 5000)).toHaveLength(5000);
+    expect(loadPage).toHaveBeenCalledExactlyOnceWith(1, -1);
+  });
+
+  it("has each item once", async () => {
+    const loaded = await loadIDsOnly(
+      async () => [...library(1500), { id: "7" }],
+      1500
+    );
+    expect(loaded).toHaveLength(1500);
+  });
+
+  it.each([
+    ["one was added", library(1501), 1500],
+    ["one was removed", library(1499), 1500],
+  ])("refuses the items if %s", async (_, items, expected) => {
+    await expect(loadIDsOnly(async () => items, expected)).rejects.toThrow(
       ResultsChangedError
     );
   });

@@ -63,6 +63,20 @@ export async function loadAllResults<E extends IHasID>(
   return Array.from(items.values());
 }
 
+/**
+ * Loads the ids of all results at once, and only if none was added or removed
+ * meanwhile.
+ */
+export async function loadIDsOnly<E extends IHasID>(
+  loadPage: (page: number, perPage: number) => Promise<E[]>,
+  expected: number
+) {
+  const items = new Map<string, E>();
+  for (const item of await loadPage(1, -1)) items.set(item.id, item);
+  if (items.size !== expected) throw new ResultsChangedError();
+  return Array.from(items.values());
+}
+
 export interface ISelectAllResults {
   /** how many items the list finds */
   total: number;
@@ -146,10 +160,7 @@ export function useSelectAllResults<T extends QueryResult, E extends IHasID>({
       let loaded: E[];
       if (idsOnly) {
         // all at once, and also only if none was added or removed meanwhile
-        loaded = await loadPage(1, -1);
-        if (new Set(loaded.map((i) => i.id)).size !== totalCount) {
-          throw new ResultsChangedError();
-        }
+        loaded = await loadIDsOnly(loadPage, totalCount);
       } else {
         loaded = await loadAllResults(loadPage, totalCount);
       }

@@ -370,6 +370,7 @@ export const FilteredStudioList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <StudioMergeModal
           studios={selectedItems}
@@ -416,6 +417,7 @@ export const FilteredStudioList = PatchComponent(
         text: `${intl.formatMessage({ id: "actions.merge" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: onMerge,
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {

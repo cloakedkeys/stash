@@ -437,9 +437,14 @@ export const FilteredAudioList = PatchComponent(
 
       // if there are selected items, play those
       // so many ids don't fit into an address, but the filter does
+      // (all of them, as they are still)
       const playFilter =
-        listSelect.allResults?.idsOnly && listSelect.allResults.isAllSelected;
+        listSelect.allResults?.idsOnly &&
+        listSelect.allResults.isAllSelected &&
+        !listSelect.allResults.hasChanged;
       if (hasSelection && !playFilter) {
+        // nor do some of them, nor what changed meanwhile
+        if (listSelect.allResults?.blocks()) return;
         playSelected();
         return;
       }

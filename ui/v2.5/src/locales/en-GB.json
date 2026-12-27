@@ -2,7 +2,7 @@
   "list": {
     "all_results_selected": "All {count, number} results are selected.",
     "many_results": "Actions on so many items take a while.",
-    "needs_fewer_items": "This works with up to {max, number} selected items.",
+    "needs_fewer_items": "This only works when up to {max, number} results were selected together.",
     "page_selected": "All items on this page are selected.",
     "results_changed": "The results have changed since you selected them.",
     "results_changed_loading": "The results changed while they were selected. Nothing was selected, try again.",
