@@ -15,7 +15,9 @@ import (
 	"golang.org/x/text/language"
 )
 
-var CaptionExts = []string{"vtt", "srt"} // in a case where vtt and srt files are both provided prioritize vtt file due to native support
+// CaptionExts are the extensions of captions, the preferred ones first. vtt has
+// native support, and ass and ssa lose their styles.
+var CaptionExts = []string{"vtt", "srt", "ass", "ssa"}
 
 // to be used for captions without a language code in the filename
 // ISO 639-1 uses 2 or 3 a-z chars for codes so 00 is a safe non valid choise

@@ -68,6 +68,7 @@ func (g Generator) screenshot(input string, options screenshotOptions) generateF
 	return func(lockCtx *fsutil.LockContext, tmpFn string) error {
 		ssOptions := transcoder.ScreenshotOptions{
 			SampleAspectRatio: g.SampleAspectRatio,
+			Filter:            g.FlatVR,
 			OutputPath:        tmpFn,
 			OutputType:        transcoder.ScreenshotOutputTypeImage2,
 			Quality:           options.Quality,

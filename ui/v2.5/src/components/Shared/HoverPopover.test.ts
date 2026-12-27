@@ -22,6 +22,7 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
+import { renderPatched } from "src/utils/renderPatched";
 import { HoverPopover } from "./HoverPopover";
 
 interface ITrigger {
@@ -30,7 +31,7 @@ interface ITrigger {
 }
 
 function trigger() {
-  const tree = (HoverPopover as (p: object) => React.ReactElement)({
+  const tree = renderPatched(HoverPopover, {
     content: "Performers",
     children: "1",
   }) as React.ReactElement<{ children: React.ReactElement<ITrigger>[] }>;

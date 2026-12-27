@@ -53,6 +53,7 @@ func seedAnonymiserData(t *testing.T) func() {
 		audio models.Audio
 		story models.Story
 		voice models.VoiceActor
+		scene models.Scene
 	)
 
 	require.NoError(t, withTxn(func(ctx context.Context) error {
@@ -113,6 +114,13 @@ func seedAnonymiserData(t *testing.T) func() {
 			Aliases: []string{anonVoiceAlias},
 			URLs:    []string{anonVoiceURL},
 		}
+		scene = models.NewScene()
+		if err := db.Scene().Create(ctx, &scene, nil); err != nil {
+			return err
+		}
+		if err := db.Scene().RejectStashBoxMatch(ctx, scene.ID, "https://secret-box.example/", "secret-box-id"); err != nil {
+			return err
+		}
 		return db.VoiceActor().Create(ctx, &voice)
 	}))
 
@@ -125,6 +133,9 @@ func seedAnonymiserData(t *testing.T) func() {
 				return err
 			}
 			if err := db.Story().Destroy(ctx, story.ID); err != nil {
+				return err
+			}
+			if err := db.Scene().Destroy(ctx, scene.ID); err != nil {
 				return err
 			}
 			return db.User().Destroy(ctx, user.ID)
@@ -264,6 +275,7 @@ func TestAnonymiser_Anonymise(t *testing.T) {
 		anonVoiceName, anonVoiceDetail, anonVoiceAlias, anonVoiceURL,
 		"secret-story-title", "secret-story-author", "secret-story-website",
 		"secret-story-details", "secret-story-tagline", "https://secret-story.example/",
+		"https://secret-box.example/", "secret-box-id",
 	}))
 
 	// the structure must survive, or the result is no use for diagnosing anything
