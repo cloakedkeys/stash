@@ -12,7 +12,13 @@ const scene = {
   files: [{ id: "a" }, { id: "b" }, { id: "c" }],
   sceneStreams: [{ url: "primary" }],
   captions: [{ language_code: "en" }],
-  paths: { screenshot: "cover", vtt: "vtt", sprite: "sprite", caption: "c" },
+  paths: {
+    screenshot: "cover",
+    stream: "/scene/1/stream?apikey=k",
+    vtt: "vtt",
+    sprite: "sprite",
+    caption: "c",
+  },
 } as unknown as GQL.SceneDataFragment;
 
 it("plays another file without what belongs to the primary one", () => {
@@ -23,6 +29,8 @@ it("plays another file without what belongs to the primary one", () => {
   expect(ret.captions).toEqual([]);
   expect(ret.paths).toEqual({
     screenshot: "cover",
+    // whether the file is there is asked of this one
+    stream: "/scene/1/stream?apikey=k&file_id=b",
     vtt: null,
     sprite: null,
     caption: null,

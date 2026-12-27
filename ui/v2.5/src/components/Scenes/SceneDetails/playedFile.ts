@@ -16,12 +16,23 @@ export function sceneWithFile(
   const file = scene.files.find((f) => f.id === fileID);
   if (!file) return scene;
 
+  // the player asks this one whether the file is still there
+  const { stream } = scene.paths;
+  const fileStream =
+    stream && `${stream}${stream.includes("?") ? "&" : "?"}file_id=${fileID}`;
+
   return {
     ...scene,
     files: [file, ...scene.files.filter((f) => f !== file)],
     sceneStreams,
     captions: [],
-    paths: { ...scene.paths, vtt: null, sprite: null, caption: null },
+    paths: {
+      ...scene.paths,
+      stream: fileStream,
+      vtt: null,
+      sprite: null,
+      caption: null,
+    },
   };
 }
 
