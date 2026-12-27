@@ -219,6 +219,7 @@ func TestSavedFiltersOnDatabase(t *testing.T) {
 	user := models.User{Username: "viewer", Roles: models.Roles{models.RoleEnumAdmin}}
 	other := models.User{Username: "other", Roles: models.Roles{models.RoleEnumRead}}
 	ids := map[string]int{}
+	str := func(s string) *string { return &s }
 
 	require.NoError(t, txn.WithTxn(ctx, db, func(ctx context.Context) error {
 		require.NoError(t, db.User().Create(ctx, &user, ""))
@@ -244,7 +245,6 @@ func TestSavedFiltersOnDatabase(t *testing.T) {
 			require.NoError(t, db.Scene().Create(asUser, &scene, nil))
 		}
 
-		str := func(s string) *string { return &s }
 		desc := models.SortDirectionEnumDesc
 		tagged := map[string]interface{}{"tags": map[string]interface{}{
 			"modifier": "INCLUDES",
@@ -300,6 +300,18 @@ func TestSavedFiltersOnDatabase(t *testing.T) {
 	assert.Equal(t, []string{"b four", "a two", "a one"}, browse("tagged"))
 	assert.Equal(t, []string{"Page 1", "Page 2"}, browse("random"))
 	assert.ElementsMatch(t, []string{"a one", "a two", "a three", "b four"}, append(browse("random", "page", "1"), browse("random", "page", "2")...))
+
+	// a random order saved by the interface is shuffled again each day
+	q, err := me.savedFilterQuery(&models.SavedFilter{FindFilter: &models.FindFilterType{Sort: str("random_12345678")}})
+	require.NoError(t, err)
+	assert.Equal(t, "random_"+time.Now().Format("20060102"), q.sort)
+
+	// a password is set while a player opens a filter, or one of its pages
+	for _, more := range [][]string{nil, {"page", "1"}} {
+		me = service(0)
+		me.activityTracker.userResolver = leavingUserResolver{user.ID, new(int)}
+		assert.Empty(t, browse("tagged", more...), more)
+	}
 
 	// filters belong to an account
 	me = service(0)

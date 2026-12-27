@@ -35,6 +35,17 @@ func lacksUser(ctx context.Context, filter *models.SceneFilterType) bool {
 	return filter.PlayCount != nil && !ok
 }
 
+// otherUser returns true if the list is an account's own, such as a saved
+// filter, but the scenes would be found for another account or none, such as
+// when a password was set in the meantime.
+func (q sceneQuery) otherUser(ctx context.Context) bool {
+	if q.userID == 0 {
+		return false
+	}
+	id, ok := models.UserIDFromContext(ctx)
+	return !ok || id != q.userID
+}
+
 func (me *contentDirectoryService) hasUser() bool {
 	ret := false
 	if me.activityTracker == nil || me.activityTracker.userResolver == nil {
@@ -54,6 +65,8 @@ func (me *contentDirectoryService) hasUser() bool {
 // sceneQuery is what the scenes of a folder are.
 type sceneQuery struct {
 	filter *models.SceneFilterType
+	// the account whose list this is, if it's one's own
+	userID int
 	sort   string
 	// direction depends on sort if it's empty
 	direction models.SortDirectionEnum

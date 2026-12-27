@@ -470,7 +470,7 @@ func (me *contentDirectoryService) getQueryVideos(q sceneQuery, parentID string,
 
 	r := me.repository
 	if err := me.withReadTxn(func(ctx context.Context) error {
-		if lacksUser(ctx, q.filter) {
+		if lacksUser(ctx, q.filter) || q.otherUser(ctx) {
 			return nil
 		}
 
@@ -516,7 +516,7 @@ func (me *contentDirectoryService) getQueryPageVideos(q sceneQuery, parentID str
 
 	r := me.repository
 	if err := me.withReadTxn(func(ctx context.Context) error {
-		if lacksUser(ctx, q.filter) {
+		if lacksUser(ctx, q.filter) || q.otherUser(ctx) {
 			return nil
 		}
 

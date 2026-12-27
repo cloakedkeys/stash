@@ -34,14 +34,29 @@ func (me *contentDirectoryService) savedFilterQuery(f *models.SavedFilter) (*sce
 			ret.direction = *ff.Direction
 		}
 	}
-	if ret.sort == "random" {
-		// the same order for a day, so that every scene is on one of the pages
+	if isRandomSort(ret.sort) {
+		// the same order for a day, so that every scene is on one of the pages,
+		// and another one the next day
 		ret.sort = "random_" + time.Now().Format("20060102")
 	}
 	if ff.Q != nil {
 		ret.search = *ff.Q
 	}
 	return ret, nil
+}
+
+// isRandomSort returns true for a random order, which the interface saves with
+// the number it was shuffled with.
+func isRandomSort(sort string) bool {
+	if sort == "random" {
+		return true
+	}
+	seed, ok := strings.CutPrefix(sort, "random_")
+	if !ok || seed == "" {
+		return false
+	}
+	_, err := strconv.ParseUint(seed, 10, 64)
+	return err == nil
 }
 
 // getSavedFilters returns a folder for each filter for scenes that the user has
@@ -87,7 +102,12 @@ func (me *contentDirectoryService) getSavedFilterScenes(paths []string, host str
 		}
 
 		q, err = me.savedFilterQuery(f)
-		return err
+		if err != nil {
+			return err
+		}
+		// the filter is this account's, so its scenes are only for it as well
+		q.userID, _ = models.UserIDFromContext(ctx)
+		return nil
 	}); err != nil {
 		logger.Errorf("[DLNA] error getting saved filter: %v", err)
 		return nil

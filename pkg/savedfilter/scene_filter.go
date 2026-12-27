@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -53,6 +54,9 @@ func SceneFilter(saved map[string]interface{}) (*models.SceneFilterType, error) 
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(ret); err != nil {
+		return nil, err
+	}
+	if err := checkModifiers(reflect.ValueOf(ret)); err != nil {
 		return nil, err
 	}
 	return ret, nil
@@ -160,6 +164,16 @@ func convertCondition(key string, saved object) (interface{}, error) {
 			// from before there were several kinds of duplicates
 			return object{"phash": text == "true"}, nil
 		}
+		if _, ok := saved["value"]; !ok {
+			// saved as the value itself, as the interface also reads it
+			ret := object{}
+			for k, v := range saved {
+				if k != "modifier" {
+					ret[k] = v
+				}
+			}
+			return ret, nil
+		}
 		return value, nil
 	case "captions":
 		if code, ok := captionLanguages[text]; ok {
@@ -178,6 +192,11 @@ func convertCondition(key string, saved object) (interface{}, error) {
 	}
 
 	if isText {
+		switch key {
+		case "date", "production_date", "created_at", "updated_at", "last_played_at":
+			// from before there were ranges, with the second value beside it
+			return convertRange(key, object{"value": text, "value2": saved["value2"]}, modifier)
+		}
 		return object{"value": text, "modifier": modifier}, nil
 	}
 

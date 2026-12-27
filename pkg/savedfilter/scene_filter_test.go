@@ -42,13 +42,16 @@ func TestSceneFilterLikeInterface(t *testing.T) {
 
 func TestSceneFilterOldFormats(t *testing.T) {
 	for saved, sent := range map[string]string{
-		`{"rating100": {"value": 60, "modifier": "GREATER_THAN"}}`:                          `{"rating100": {"value": 60, "modifier": "GREATER_THAN"}}`,
-		`{"play_count": {"value": 1, "value2": 5, "modifier": "BETWEEN"}}`:                  `{"play_count": {"value": 1, "value2": 5, "modifier": "BETWEEN"}}`,
-		`{"duplicated": {"value": "true", "modifier": "EQUALS"}}`:                           `{"duplicated": {"phash": true}}`,
-		`{"captions": {"value": "Holandés", "modifier": "INCLUDES"}}`:                       `{"captions": {"value": "nl", "modifier": "INCLUDES"}}`,
-		`{"captions": {"value": "cs", "modifier": "INCLUDES"}}`:                             `{"captions": {"value": "cs", "modifier": "INCLUDES"}}`,
-		`{"stash_id_endpoint": {"value": "x-y", "modifier": "EQUALS"}}`:                     `{"stash_id_endpoint": {"endpoint": "", "stash_id": "x-y", "modifier": "EQUALS"}}`,
-		`{"tags": {"value": {"items": [{"id": 5, "label": "x"}]}, "modifier": "INCLUDES"}}`: `{"tags": {"value": ["5"], "excludes": [], "modifier": "INCLUDES"}}`,
+		`{"rating100": {"value": 60, "modifier": "GREATER_THAN"}}`:                               `{"rating100": {"value": 60, "modifier": "GREATER_THAN"}}`,
+		`{"play_count": {"value": 1, "value2": 5, "modifier": "BETWEEN"}}`:                       `{"play_count": {"value": 1, "value2": 5, "modifier": "BETWEEN"}}`,
+		`{"duplicated": {"value": "true", "modifier": "EQUALS"}}`:                                `{"duplicated": {"phash": true}}`,
+		`{"duplicated": {"phash": true}}`:                                                        `{"duplicated": {"phash": true}}`,
+		`{"created_at": {"value": "2020-01-01", "value2": "2021-01-01", "modifier": "BETWEEN"}}`: `{"created_at": {"value": "2020-01-01", "value2": "2021-01-01", "modifier": "BETWEEN"}}`,
+		`{"date": {"value": "2020-01-01", "value2": "2021-01-01", "modifier": "BETWEEN"}}`:       `{"date": {"value": "2020-01-01", "value2": "2021-01-01", "modifier": "BETWEEN"}}`,
+		`{"captions": {"value": "Holandés", "modifier": "INCLUDES"}}`:                            `{"captions": {"value": "nl", "modifier": "INCLUDES"}}`,
+		`{"captions": {"value": "cs", "modifier": "INCLUDES"}}`:                                  `{"captions": {"value": "cs", "modifier": "INCLUDES"}}`,
+		`{"stash_id_endpoint": {"value": "x-y", "modifier": "EQUALS"}}`:                          `{"stash_id_endpoint": {"endpoint": "", "stash_id": "x-y", "modifier": "EQUALS"}}`,
+		`{"tags": {"value": {"items": [{"id": 5, "label": "x"}]}, "modifier": "INCLUDES"}}`:      `{"tags": {"value": ["5"], "excludes": [], "modifier": "INCLUDES"}}`,
 		`{}`: `{}`,
 	} {
 		var in map[string]interface{}
@@ -74,6 +77,14 @@ func TestSceneFilterRefusesUnknown(t *testing.T) {
 		`{"title": "a"}`,
 		`{"tags": {"value": [1, 2], "modifier": "INCLUDES"}}`,
 		`{"file_count": {"value": {"value": 1.5}, "modifier": "EQUALS"}}`,
+		// modifiers that the databases can't use for it
+		`{"title": {"value": "a", "modifier": "STARTS_WITH"}}`,
+		`{"title": {"value": "a", "modifier": "BETWEEN"}}`,
+		`{"title": {"value": "a"}}`,
+		`{"OR": {"title": {"value": "a", "modifier": "BETWEEN"}}}`,
+		`{"ALL_OF": [{"NOT": {"details": {"value": "a", "modifier": "GREATER_THAN"}}}]}`,
+		`{"rating100": {"value": 60, "modifier": "INCLUDES"}}`,
+		`{"resolution": {"value": "1080p", "modifier": "BETWEEN"}}`,
 	} {
 		var in map[string]interface{}
 		require.NoError(t, json.Unmarshal([]byte(saved), &in))
