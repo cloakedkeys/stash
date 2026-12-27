@@ -45,7 +45,11 @@ import {
   InteractiveContext,
 } from "src/hooks/Interactive/context";
 import { SceneInteractiveStatus } from "src/hooks/Interactive/status";
-import { canonicalLanguageCode, languageName } from "src/utils/caption";
+import {
+  canonicalLanguageCode,
+  languageName,
+  sortCaptions,
+} from "src/utils/caption";
 import { isPartScene, scenePlaybackDuration } from "src/utils/scenePlayback";
 import { VIDEO_PLAYER_ID } from "./util";
 import { objectTitle } from "src/core/files";
@@ -1016,7 +1020,8 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
         const languageCode = getDefaultLanguageCode();
         let hasDefault = false;
 
-        for (const caption of scene.captions) {
+        // the first one in the user's language is the default
+        for (const caption of sortCaptions(scene.captions)) {
           const lang = caption.language_code;
           const label = languageName(lang) + " (" + caption.caption_type + ")";
           const setAsDefault =

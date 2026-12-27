@@ -265,6 +265,7 @@ test("part captions are not queried or installed and scripts are not uploaded; w
         location: { href: "https://stash/" },
       },
       URL,
+      sortCaptions: (c) => c,
       canonicalLanguageCode: (s) => s,
       languageName: (s) => s,
     };
