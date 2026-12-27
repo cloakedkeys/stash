@@ -153,6 +153,24 @@ func TestStudioMergeParents(t *testing.T) {
 	})
 }
 
+// waitUntilBlocked returns when another transaction waits for a lock. On SQLite
+// it can't even start.
+func waitUntilBlocked(t *testing.T) {
+	t.Helper()
+	if IsPostgresTest() == nil {
+		return
+	}
+	assert.Eventually(t, func() bool {
+		waiting := false
+		assert.NoError(t, withTxn(func(ctx context.Context) error {
+			_, rows, err := db.QuerySQL(ctx, "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'", nil)
+			waiting = len(rows) > 0
+			return err
+		}))
+		return waiting
+	}, 5*time.Second, 20*time.Millisecond, "the other transaction has to wait")
+}
+
 // Two merges into the same studio at the same time must both keep their details.
 func TestStudioMergeAtTheSameTime(t *testing.T) {
 	var dest, first, second *models.Studio
@@ -176,8 +194,7 @@ func TestStudioMergeAtTheSameTime(t *testing.T) {
 				return studio.Merge(ctx, []int{second.ID}, dest.ID, db.Studio())
 			})
 		}()
-		// time for the other one to read the studio, if it doesn't wait
-		time.Sleep(500 * time.Millisecond)
+		waitUntilBlocked(t)
 		return nil
 	}))
 	require.NoError(t, <-done)
@@ -229,7 +246,7 @@ func TestStudioMergeNoLoopAtTheSameTime(t *testing.T) {
 		go func() {
 			done <- withTxn(func(ctx context.Context) error { return studio.Merge(ctx, []int{y}, a, db.Studio()) })
 		}()
-		time.Sleep(500 * time.Millisecond)
+		waitUntilBlocked(t)
 		return nil
 	}))
 	require.NoError(t, <-done)
@@ -246,6 +263,119 @@ func TestStudioMergeNoLoopAtTheSameTime(t *testing.T) {
 	}))
 	assert.Equal(t, &p, parents[b], "b is under p now")
 	assert.Nil(t, parents[a], "so a can't be under q, which is under b")
+}
+
+// The same with somebody who changes a parent studio during a merge.
+func TestStudioMergeNoLoopWithEdit(t *testing.T) {
+	var a, p, x, b, q *models.Studio
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		under := func(parent *models.Studio) func(s *models.CreateStudioInput) {
+			return func(s *models.CreateStudioInput) { s.ParentID = &parent.ID }
+		}
+		a = createMergeStudio(ctx, t, "edit a", nil)
+		p = createMergeStudio(ctx, t, "edit p", under(a))
+		x = createMergeStudio(ctx, t, "edit x", under(p))
+		b = createMergeStudio(ctx, t, "edit b", nil)
+		q = createMergeStudio(ctx, t, "edit q", under(b))
+		return nil
+	}))
+	defer destroyStudios(t, q, b, p, a)
+
+	done := make(chan error)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		if err := studio.Merge(ctx, []int{x.ID}, b.ID, db.Studio()); err != nil {
+			return err
+		}
+		go func() {
+			done <- withTxn(func(ctx context.Context) error {
+				edit := models.NewStudioPartial()
+				edit.ID = a.ID
+				edit.ParentID = models.NewOptionalInt(q.ID)
+				if err := studio.ValidateModify(ctx, edit, db.Studio()); err != nil {
+					return err
+				}
+				_, err := db.Studio().UpdatePartial(ctx, edit)
+				return err
+			})
+		}()
+		waitUntilBlocked(t)
+		return nil
+	}))
+	require.ErrorIs(t, <-done, studio.ErrStudioOwnAncestor, "b is under p, which is under a")
+}
+
+// The first rating or favorite of a studio must not stop a merge into it.
+func TestStudioMergeWithFirstFavorite(t *testing.T) {
+	var dest, src *models.Studio
+	rating := 60
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		dest = createMergeStudio(ctx, t, "favorite", nil)
+		src = createMergeStudio(ctx, t, "favorite source", nil)
+		rate := models.NewStudioPartial()
+		rate.ID = src.ID
+		rate.Rating = models.NewOptionalInt(rating)
+		_, err := db.Studio().UpdatePartial(ctx, rate)
+		return err
+	}))
+	// new studios have a row for the user who made them
+	other := createOtherUser(t)
+	defer destroyStudios(t, dest)
+
+	asOther := func(f func(ctx context.Context) error) error {
+		return withTxn(func(ctx context.Context) error { return f(models.WithUserID(ctx, other)) })
+	}
+	edit := func(id int, change func(s *models.StudioPartial)) error {
+		return asOther(func(ctx context.Context) error {
+			partial := models.StudioPartial{ID: id}
+			change(&partial)
+			_, err := db.Studio().UpdatePartial(ctx, partial)
+			return err
+		})
+	}
+	require.NoError(t, edit(src.ID, func(s *models.StudioPartial) { s.Rating = models.NewOptionalInt(rating) }))
+
+	done := make(chan error)
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		if err := db.Studio().LockForMerge(ctx, []int{dest.ID, src.ID}); err != nil {
+			return err
+		}
+		go func() {
+			done <- edit(dest.ID, func(s *models.StudioPartial) { s.Favorite = models.NewOptionalBool(true) })
+		}()
+		waitUntilBlocked(t)
+		return studio.Merge(ctx, []int{src.ID}, dest.ID, db.Studio())
+	}))
+	require.NoError(t, <-done)
+
+	require.NoError(t, asOther(func(ctx context.Context) error {
+		got, err := db.Studio().Find(ctx, dest.ID)
+		if err != nil {
+			return err
+		}
+		assert.True(t, got.Favorite)
+		assert.Equal(t, &rating, got.Rating)
+		return nil
+	}))
+}
+
+func createOtherUser(t *testing.T) int {
+	other := models.User{Username: mergeToken + " other"}
+	require.NoError(t, withTxn(func(ctx context.Context) error { return db.User().Create(ctx, &other, "password") }))
+	t.Cleanup(func() {
+		require.NoError(t, withTxn(func(ctx context.Context) error { return db.User().Destroy(ctx, other.ID) }))
+	})
+	return other.ID
+}
+
+func destroyStudios(t *testing.T, studios ...*models.Studio) {
+	require.NoError(t, withTxn(func(ctx context.Context) error {
+		for _, s := range studios {
+			if err := db.Studio().Destroy(ctx, s.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
 }
 
 // studioReferences returns "table.column" of everything in the database that

@@ -10,20 +10,27 @@ import (
 // studios.
 var studioContentTables = []string{sceneTable, imageTable, galleryTable, groupTable, audioTable}
 
-// studioMergeLockSpace is the first key of the advisory lock for merges.
-const studioMergeLockSpace = 0x7374756d // "stum"
+// studioHierarchyLockSpace is the first key of LockStudioHierarchy's lock.
+const studioHierarchyLockSpace = 0x73747564 // "stud"
+
+// LockStudioHierarchy implements studio.HierarchyLocker.
+func (qb *StudioStore) LockStudioHierarchy(ctx context.Context) error {
+	if _, err := dbWrapper.Exec(ctx, "SELECT pg_advisory_xact_lock(?, ?)", studioHierarchyLockSpace, 0); err != nil {
+		return fmt.Errorf("locking parent studios: %w", err)
+	}
+	return nil
+}
 
 func (qb *StudioStore) LockForMerge(ctx context.Context, ids []int) error {
-	// One merge at a time: two of other studios could together put studios inside
-	// each other. Taken first, so a merge that waits for it holds nothing else.
-	if _, err := dbWrapper.Exec(ctx, "SELECT pg_advisory_xact_lock(?, ?)", studioMergeLockSpace, 0); err != nil {
-		return fmt.Errorf("locking studio merges: %w", err)
+	// first, so a merge that waits for it holds nothing else
+	if err := qb.LockStudioHierarchy(ctx); err != nil {
+		return err
 	}
 	if err := lockRows(ctx, studioTable, ids); err != nil {
 		return err
 	}
 
-	// these are changed without the row of the studio
+	// existing ones are changed without the row of the studio
 	args := make([]interface{}, len(ids))
 	for i, id := range ids {
 		args[i] = id

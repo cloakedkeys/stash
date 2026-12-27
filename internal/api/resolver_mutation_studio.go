@@ -143,6 +143,12 @@ func (r *mutationResolver) StudioCreate(ctx context.Context, input models.Studio
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Studio
 
+		if len(childStudioIDs) > 0 {
+			if err := studio.LockHierarchy(ctx, qb); err != nil {
+				return err
+			}
+		}
+
 		if err := studio.ValidateCreate(ctx, newStudio, qb); err != nil {
 			return err
 		}
@@ -253,6 +259,12 @@ func (r *mutationResolver) StudioUpdate(ctx context.Context, input models.Studio
 	// Start the transaction and update the studio
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Studio
+
+		if translator.hasField("child_ids") {
+			if err := studio.LockHierarchy(ctx, qb); err != nil {
+				return err
+			}
+		}
 
 		if updatedStudio.Aliases != nil {
 			s, err := qb.Find(ctx, studioID)
