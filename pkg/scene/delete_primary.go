@@ -29,11 +29,16 @@ func (s *Service) ReleasePrimaryFile(ctx context.Context, fileID models.FileID) 
 		return nil, fmt.Errorf("finding scenes of file %d: %w", fileID, err)
 	}
 
-	visible, err := s.Repository.FindByPrimaryFileID(ctx, fileID)
+	// also the ones that have it as another file, as they lose it as well
+	all, err := s.Repository.FindByFileID(allScenes(ctx), fileID)
 	if err != nil {
 		return nil, fmt.Errorf("finding scenes of file %d: %w", fileID, err)
 	}
-	if len(visible) != len(scenes) {
+	visible, err := s.Repository.FindByFileID(ctx, fileID)
+	if err != nil {
+		return nil, fmt.Errorf("finding scenes of file %d: %w", fileID, err)
+	}
+	if len(visible) != len(all) {
 		return nil, errHiddenScenes
 	}
 

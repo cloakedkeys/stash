@@ -81,4 +81,24 @@ func TestSceneReleasePrimaryFile(t *testing.T) {
 		_, err = rangeService().ReleasePrimaryFile(limited, f.ID)
 		assert.ErrorContains(t, err, "can't see")
 	})
+
+	runWithRollbackTxn(t, "not if a hidden scene has it as another file", func(t *testing.T, ctx context.Context) {
+		f := rangeVideoFileWith(ctx, t, "also-hidden.mp4", 10, nil)
+		end := 5.0
+		visible, err := newRangeScene(ctx, t, rangeService(), "Visible", nil, &end, f.ID)
+		require.NoError(t, err)
+		_, err = db.Scene().UpdatePartial(ctx, visible.ID, models.ScenePartial{
+			TagIDs: &models.UpdateIDs{IDs: []int{tagIDs[tagIdxWithScene]}, Mode: models.RelationshipUpdateModeSet},
+		})
+		require.NoError(t, err)
+
+		other := rangeVideoFileWith(ctx, t, "other.mp4", 10, nil)
+		hidden, err := newRangeScene(ctx, t, rangeService(), "Hidden", nil, nil, other.ID)
+		require.NoError(t, err)
+		require.NoError(t, db.Scene().AddFileID(ctx, hidden.ID, f.ID))
+
+		limited := models.WithLibraryLimit(ctx, &models.LibraryLimit{TagIDs: []int{tagIDs[tagIdxWithScene]}})
+		_, err = rangeService().ReleasePrimaryFile(limited, f.ID)
+		assert.ErrorContains(t, err, "can't see")
+	})
 }
