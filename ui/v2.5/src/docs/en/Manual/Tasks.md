@@ -141,6 +141,16 @@ For a full backup, the database file and all blob files must be copied. The back
 
 For database-only backups, only the database file is copied into the destination. This is useful for quick backups before performing risky operations, or for users who do not use filesystem blob storage.
 
+### Automatic backups
+
+Stash can back up the database by itself. The settings are under `Settings > System`:
+
+- **Hours between scheduled backups**, for example `24` for once a day. If Stash wasn't running at that time, it makes the backup a minute after it starts.
+- **Backup before changing plugins** makes one each time plugins are installed or updated.
+- **Number of automatic backups to keep**. Older ones are deleted.
+
+These backups go to the backup directory, without the blobs. Their names start with `scheduled.` or `before-plugins.`, and Stash only ever deletes files with these names. To keep one, rename it.
+
 ## Restoring from backup
 
 Restoring from backup is currently a manual process. The database backup zip file must be unzipped, and the database file and blob files (if applicable) copied into the database and blob directories respectively. Stash should then be restarted to load the restored database.

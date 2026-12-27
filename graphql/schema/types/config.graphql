@@ -80,6 +80,12 @@ input ConfigGeneralInput {
   databasePath: String
   "Path to backup directory"
   backupDirectoryPath: String
+  "Hours between automatic backups of the database, without the blobs. 0 for none"
+  scheduledBackupHours: Int
+  "Back up the database before installing or updating plugins"
+  backupBeforePlugins: Boolean
+  "Number of automatic backups of each kind to keep. At least 1"
+  automaticBackupKeep: Int
   "Path to trash directory - if set, deleted files will be moved here instead of being permanently deleted"
   deleteTrashPath: String
   "Path to generated files"
@@ -242,6 +248,12 @@ type ConfigGeneralResult {
   databasePath: String!
   "Path to backup directory"
   backupDirectoryPath: String!
+  "Hours between automatic backups of the database, without the blobs. 0 for none"
+  scheduledBackupHours: Int!
+  "Back up the database before installing or updating plugins"
+  backupBeforePlugins: Boolean!
+  "Number of automatic backups of each kind to keep. At least 1"
+  automaticBackupKeep: Int!
   "Path to trash directory - if set, deleted files will be moved here instead of being permanently deleted"
   deleteTrashPath: String!
   "Path to generated files"
