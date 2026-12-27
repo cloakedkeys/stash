@@ -115,6 +115,8 @@ export interface IUIConfig {
   // maximum number of items to shown in the dropdown list - defaults to 200
   // upper limit of 1000
   maxOptionsShown?: number;
+  // the gender of new performers if none is given, one of GenderEnum
+  defaultGender?: string;
 
   imageWallOptions?: ImageWallOptions;
 

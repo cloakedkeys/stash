@@ -212,6 +212,8 @@ Stash authentication should now be reset with no authentication credentials.
 
 These options are typically not exposed in the UI and must be changed manually in the `config.yml` file.
 
+When Stash changes this file, it keeps the version before as `config.yml.previous` in the same folder. If `config.yml` is empty or damaged when Stash starts, this version is restored, and the damaged file is kept as `config.yml.damaged-` with the date.
+
 | Field | Remarks |
 |-------|---------|
 | `custom_served_folders` | A map of URLs to file system folders. See below. |
@@ -221,6 +223,8 @@ These options are typically not exposed in the UI and must be changed manually i
 | `theme_color` | Sets the `theme-color` property in the UI. |
 | `gallery_cover_regex` | The regex responsible for selecting images as gallery covers |
 | `guest_account_enabled` | If true, allows read-only access to the system without authentication. Cannot be enabled when running in single-user mode. |
+| `graphql_max_aliases` | How many aliases one GraphQL request can have. Default is `1000`, and `0` is no limit. Restart Stash after changing this setting. |
+| `graphql_max_complexity` | How complex one GraphQL request can be. Each field counts as one, except the ones in `__schema`. Default is `10000`, and `0` is no limit. Restart Stash after changing this setting. |
 | `strict_transport_security` | If `true`, browsers that opened Stash with its own certificate only use HTTPS for this host name for a year, on all ports. This also affects other services on the same host name, so it's off by default. |
 | `proxy` | The URL of an HTTP(S) or SOCKS5 proxy used when Stash calls online services, including scrapers, scraped images and stash-box. Examples: `https://user:password@my.proxy:8080` or `socks5://127.0.0.1:1080`. Go HTTP clients also accept `socks5h://` and resolve target hostnames through the proxy for both SOCKS5 schemes. Restart Stash after changing this setting. |
 | `no_proxy` | A list of domains for which the proxy must not be used. Default is all local LAN: localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 |
