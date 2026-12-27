@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createIntl } from "react-intl";
-import { handleUnsavedChanges } from "./navigation";
+import { print } from "graphql";
+import { SlimSceneDataFragmentDoc } from "src/core/generated-graphql";
+import NavUtils, { handleUnsavedChanges } from "./navigation";
 
 const intl = createIntl({
   locale: "en",
@@ -82,4 +84,23 @@ describe.each(["groups", "studios", "tags"])("%s", (base) => {
     const prompt = handleUnsavedChanges(intl, base, "1", `/${base}/1`);
     expect(prompt({ pathname: `/${base}/2` })).toBe("Unsaved changes");
   });
+});
+
+it("links to a marker with its end time if it has one", () => {
+  const marker = { id: "7", seconds: 12.5, scene: { id: "3" } };
+  expect(NavUtils.makeSceneMarkerUrl(marker)).toBe("/scenes/3?t=12.5");
+  expect(NavUtils.makeSceneMarkerUrl({ ...marker, end_seconds: null })).toBe(
+    "/scenes/3?t=12.5"
+  );
+  expect(NavUtils.makeSceneMarkerUrl({ ...marker, end_seconds: 20 })).toBe(
+    "/scenes/3?t=12.5,20"
+  );
+});
+
+it("gets the end time of the markers on scene cards", () => {
+  const doc = print(SlimSceneDataFragmentDoc);
+  const markers = doc.slice(doc.indexOf("scene_markers {"));
+  expect(markers.slice(0, markers.indexOf("primary_tag"))).toContain(
+    "end_seconds"
+  );
 });
