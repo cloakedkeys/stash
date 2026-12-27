@@ -168,7 +168,8 @@ export const StashBoxChange: React.FC<{
   useEffect(() => {
     if (savedSince(reviewing, scene.id, lastSaved)) {
       setReviewing(undefined);
-      seen();
+      // not if another entry was saved, or the save marked it already
+      if (change === GQL.StashBoxSceneChange.Changed) seen();
     }
   }, [lastSaved]);
 
