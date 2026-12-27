@@ -67,6 +67,7 @@ import { FavoritePerformerCriterionOption } from "src/models/list-filter/criteri
 import { SidebarBooleanFilter } from "../List/Filters/BooleanFilter";
 import { SidebarOptionFilter } from "../List/Filters/OptionFilter";
 import { GenderCriterionOption } from "src/models/list-filter/criteria/gender";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 export const FormatHeight = (height?: number | null) => {
   const intl = useIntl();
@@ -637,6 +638,7 @@ export const FilteredPerformerList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),

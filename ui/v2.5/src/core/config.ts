@@ -115,6 +115,8 @@ export interface IUIConfig {
   // maximum number of items to shown in the dropdown list - defaults to 200
   // upper limit of 1000
   maxOptionsShown?: number;
+  // if true, tag pickers list the favourite tags first
+  favoriteTagsFirst?: boolean;
   // the gender of new performers if none is given, one of GenderEnum
   defaultGender?: string;
 

@@ -1,4 +1,12 @@
 {
+  "list": {
+    "all_results_selected": "All {count, number} results are selected.",
+    "page_selected": "All items on this page are selected.",
+    "results_changed": "The results have changed since you selected them.",
+    "results_changed_loading": "The results changed while they were selected. Nothing was selected, try again.",
+    "select_again": "Select again",
+    "too_many_results": "There are {count, number} results. Up to {max, number} can be selected at once."
+  },
   "scene_upload": {
     "title": "Upload videos",
     "library": "Video library",
@@ -163,7 +171,8 @@
     "scrape_scene_fragment": "Scrape by fragment",
     "scrape_with": "Scrape with…",
     "search": "Search",
-    "select_all": "Select All",
+    "select_all": "Select all on page",
+    "select_all_results": "Select all {count, number} results",
     "select_directory": "Select directory",
     "select_entity": "Select {entityType}",
     "select_folders": "Select folders",
@@ -206,6 +215,7 @@
     },
     "temp_disable": "Disable temporarily…",
     "temp_enable": "Enable temporarily…",
+    "undo": "Undo",
     "unlock_field": "Unlock {field}",
     "unpin_scraper": "Unpin scraper",
     "unset": "Unset",
@@ -247,6 +257,22 @@
     "UNCUT": "Uncut"
   },
   "component_tagger": {
+    "changes": {
+      "changed": "Changed on the stash-box on {remote}.",
+      "check": "Check for changes",
+      "deleted": "Deleted from the stash-box.",
+      "dismiss": "Dismiss",
+      "error": "Couldn't check: {error}",
+      "filter_all": "All scenes",
+      "filter_changed": "Only changed",
+      "filter_deleted": "Only deleted",
+      "matched": "Matched here on {date}.",
+      "matched_untracked": "It was matched before Stash kept track of changes.",
+      "not_found": "The stash-box doesn't have this entry.",
+      "open": "Open it",
+      "review": "Review",
+      "unchanged": "No changes on the stash-box."
+    },
     "config": {
       "active_instance": "Active stash-box instance:",
       "blacklist_desc": "Blacklist items are excluded from queries. Note that they are regular expressions and also case-insensitive. Certain characters must be escaped with a backslash: {chars_require_escape}",
@@ -921,6 +947,10 @@
           "heading": "Disable dropdown create"
         },
         "heading": "Editing",
+        "favorite_tags_first": {
+          "description": "List favourite tags at the top when choosing tags.",
+          "heading": "Favourite tags first"
+        },
         "max_options_shown": {
           "label": "Maximum number of items to show in select dropdowns"
         },
@@ -1456,6 +1486,7 @@
     "lazy_component_error_help": "If you recently upgraded Stash, please reload the page or clear your browser cache.",
     "plugin_patch": "These plugins have an error and were skipped: {plugins}. The browser's console has the details.",
     "loading_type": "Error loading {type}",
+    "plugin": "Plugin {plugin}: {message}{count, plural, one {} other { (# errors)}}",
     "something_went_wrong": "Something went wrong."
   },
   "eta": "ETA",
@@ -2115,6 +2146,7 @@
     "started_auto_tagging": "Started auto tagging",
     "started_generating": "Started generating",
     "started_importing": "Started importing",
+    "undone": "Undone",
     "updated_entity": "Updated {entity}",
     "video_clip_picture": "Video clips can't be used as a picture"
   },

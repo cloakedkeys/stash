@@ -54,6 +54,7 @@ import { PluginErrors, PluginRoutes, PluginsLoader } from "./plugins";
 // import plugin_api to run code
 import "./pluginApi";
 import { ConnectionMonitor } from "./ConnectionMonitor";
+import { PluginErrorMonitor } from "./PluginErrorMonitor";
 import { TroubleshootingModeOverlay } from "./components/TroubleshootingMode/TroubleshootingModeOverlay";
 import { PatchFunction } from "./patch";
 
@@ -407,6 +408,7 @@ export const App: React.FC = () => {
                 <CurrentUserProvider user={me.data?.me ?? null}>
                   {maybeRenderReleaseNotes()}
                   <ConnectionMonitor />
+                  <PluginErrorMonitor />
                   <PluginErrors />
                   <TroubleshootingModeOverlay />
                   <Suspense fallback={<LoadingIndicator />}>

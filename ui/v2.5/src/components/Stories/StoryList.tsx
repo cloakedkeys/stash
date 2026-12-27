@@ -31,6 +31,7 @@ import { SidebarTagsFilter } from "../List/Filters/TagsFilter";
 import { SidebarRatingFilter } from "../List/Filters/RatingFilter";
 import useFocus from "src/utils/focus";
 import { StoryListTable } from "./StoryListTable";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 const SidebarContent: React.FC<{
   filter: ListFilterModel;
@@ -148,6 +149,7 @@ export const StoryList: React.FC<IStoryList> = ({ view, alterQuery }) => {
           onClick: () => listSelect.onSelectAll(),
           isDisplayed: () => totalCount > 0,
         },
+        selectAllResultsOperation(intl, listSelect.allResults),
         {
           text: intl.formatMessage({ id: "actions.select_none" }),
           onClick: () => onSelectNone(),
