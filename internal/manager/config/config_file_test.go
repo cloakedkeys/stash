@@ -1,0 +1,122 @@
+package config
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/knadh/koanf/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func newTestConfig(path string) *Config {
+	cfg := &Config{main: koanf.New("."), overrides: koanf.New(".")}
+	cfg.filePath = path
+	return cfg
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	return string(data)
+}
+
+func TestWriteKeepsPreviousConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yml")
+	// the user's own file must not be touched
+	require.NoError(t, os.WriteFile(path+".bak", []byte("mine"), 0600))
+
+	cfg := newTestConfig(path)
+	cfg.SetString(Generated, "one")
+	require.NoError(t, cfg.Write())
+	assert.NoFileExists(t, path+previousConfigSuffix, "there was no version before")
+
+	cfg.SetString(Generated, "two")
+	require.NoError(t, cfg.Write())
+	assert.Equal(t, "generated: two\n", read(t, path))
+	assert.Equal(t, "generated: one\n", read(t, path+previousConfigSuffix))
+
+	// writing the same again doesn't lose the previous version
+	require.NoError(t, cfg.Write())
+	assert.Equal(t, "generated: one\n", read(t, path+previousConfigSuffix))
+
+	// a damaged file doesn't replace it either
+	require.NoError(t, os.WriteFile(path, nil, 0600))
+	cfg.SetString(Generated, "three")
+	require.NoError(t, cfg.Write())
+	assert.Equal(t, "generated: three\n", read(t, path))
+	assert.Equal(t, "generated: one\n", read(t, path+previousConfigSuffix))
+
+	assert.Equal(t, "mine", read(t, path+".bak"))
+}
+
+func TestLoadRecoversConfig(t *testing.T) {
+	const good = "generated: here\nstash:\n  - path: /videos\n"
+
+	tests := []struct {
+		name     string
+		contents []byte
+		previous string
+		want     string
+		// number of damaged files which are kept
+		damaged int
+		wantErr bool
+	}{
+		{"fine", []byte("generated: new\n"), good, "new", 0, false},
+		{"empty", nil, good, "here", 0, false},
+		{"only zeros", bytes.Repeat([]byte{0}, 4096), good, "here", 1, false},
+		{"cut off", []byte("generated: he\nstash:\n  - path: \"/vid"), good, "here", 1, false},
+		{"empty without a previous version", nil, "", "", 0, false},
+		{"damaged without a previous version", []byte("a: \"b"), "", "", 0, true},
+		{"damaged with a damaged previous version", []byte("a: \"b"), "c: \"d", "", 0, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yml")
+			require.NoError(t, os.WriteFile(path, tt.contents, 0600))
+			if tt.previous != "" {
+				require.NoError(t, os.WriteFile(path+previousConfigSuffix, []byte(tt.previous), 0600))
+			}
+
+			cfg := newTestConfig("")
+			err := cfg.load(path)
+			if tt.wantErr {
+				assert.Error(t, err)
+				assert.Equal(t, string(tt.contents), read(t, path), "the file isn't changed")
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, cfg.getString(Generated))
+			assert.Equal(t, path, cfg.GetConfigFile())
+
+			damaged, err := filepath.Glob(path + damagedConfigSuffix + "*")
+			require.NoError(t, err)
+			assert.Len(t, damaged, tt.damaged)
+			for _, d := range damaged {
+				assert.Equal(t, string(tt.contents), read(t, d))
+			}
+
+			recovered := tt.previous != "" && tt.want == "here"
+			assert.Equal(t, recovered, cfg.GetRecoveryMessage() != "")
+		})
+	}
+}
+
+// A file that can't be looked at isn't a new system. Setting one up would
+// remove the file.
+func TestUnreadableConfigIsNotANewSystem(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(path, nil, 0600))
+	original := flags.configFilePath
+	t.Cleanup(func() { flags.configFilePath = original })
+	// neither a file nor missing
+	flags.configFilePath = filepath.Join(path, "config.yml") + string([]byte{0})
+
+	cfg := newTestConfig("")
+	assert.Error(t, cfg.initConfig())
+	assert.False(t, cfg.IsNewSystem())
+}

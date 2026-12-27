@@ -212,6 +212,8 @@ Stash authentication should now be reset with no authentication credentials.
 
 These options are typically not exposed in the UI and must be changed manually in the `config.yml` file.
 
+When Stash changes this file, it keeps the version before as `config.yml.previous` in the same folder. If `config.yml` is empty or damaged when Stash starts, this version is restored, and the damaged file is kept as `config.yml.damaged-` with the date.
+
 | Field | Remarks |
 |-------|---------|
 | `custom_served_folders` | A map of URLs to file system folders. See below. |

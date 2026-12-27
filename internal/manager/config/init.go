@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -169,8 +170,14 @@ func (i *Config) initConfig() error {
 	}
 
 	if configFile != "" {
+		exists, err := fsutil.FileExists(configFile)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			// it may exist, so this must not become a new system
+			return fmt.Errorf("could not read config file %q: %w", configFile, err)
+		}
+
 		// if file does not exist, assume it is a new system
-		if exists, _ := fsutil.FileExists(configFile); !exists {
+		if !exists {
 			i.isNewSystem = true
 			i.SetConfigFile(configFile)
 

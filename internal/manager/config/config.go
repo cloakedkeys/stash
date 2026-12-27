@@ -390,8 +390,10 @@ type Config struct {
 	// not written to config file
 	overrides *koanf.Koanf
 
-	filePath    string
-	isNewSystem bool
+	// set if the config file was restored when starting
+	recoveryMessage string
+	filePath        string
+	isNewSystem     bool
 	// configUpdates  chan int
 	certFile string
 	keyFile  string
@@ -419,6 +421,12 @@ func GetInstance() *Config {
 }
 
 func (i *Config) load(f string) error {
+	message, err := recoverConfigFile(f)
+	if err != nil {
+		return err
+	}
+	i.recoveryMessage = message
+
 	if err := i.main.Load(file.Provider(f), yaml.Parser()); err != nil {
 		return err
 	}
@@ -640,26 +648,13 @@ func (i *Config) Write() error {
 	return i.writeNoLock()
 }
 
-func writeFilePrivate(path string, data []byte) error {
-	if err := os.WriteFile(path, data, 0600); err != nil {
-		return err
-	}
-	// os.WriteFile only applies mode when creating a new file; explicitly tighten
-	// existing files on upgrade as well. Log rather than fail if the filesystem
-	// (e.g. a network mount) does not support POSIX chmod.
-	if err := os.Chmod(path, 0600); err != nil {
-		logger.Warnf("error setting permissions on %v: %v", path, err)
-	}
-	return nil
-}
-
 func (i *Config) writeNoLock() error {
 	data, err := i.marshal()
 	if err != nil {
 		return err
 	}
 
-	return writeFilePrivate(i.filePath, data)
+	return writeConfigFile(i.filePath, data)
 }
 
 func (i *Config) Marshal() ([]byte, error) {
