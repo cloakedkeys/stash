@@ -43,7 +43,7 @@ func (i *Config) isCompleteConfig(path string, data []byte) bool {
 		return false
 	}
 	c.setDefaultValues()
-	return c.Validate() == nil
+	return c.Validate() == nil && c.initialisePublicWhitelist() == nil
 }
 
 // writeConfigFile writes the config file, and keeps its previous version.
@@ -55,12 +55,18 @@ func (i *Config) writeConfigFile(path string, data []byte) error {
 	}
 
 	// never replace a good previous version with a damaged one
+	var copyErr error
 	if err == nil && i.isCompleteConfig(path, current) {
-		if err := fsutil.WriteCopy(path, path+previousConfigSuffix, current, configFilePerm); err != nil {
-			logger.Warnf("could not keep the previous version of the config file: %v", err)
+		if copyErr = fsutil.WriteCopy(path, path+previousConfigSuffix, current, configFilePerm); copyErr != nil {
+			logger.Warnf("could not keep the previous version of the config file: %v", copyErr)
 		}
 	}
 
+	if copyErr != nil && !errors.Is(copyErr, fsutil.ErrNotReplaceable) {
+		// Such as with a full disk. Writing directly could then destroy the only
+		// good version.
+		return fsutil.ReplaceFile(path, data, configFilePerm)
+	}
 	return writeFilePrivate(path, data)
 }
 

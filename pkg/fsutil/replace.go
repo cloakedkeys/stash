@@ -23,6 +23,9 @@ func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
 		path = target
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
+	} else if _, err := os.Lstat(path); err == nil {
+		// writing it creates the file that the link points to
+		return fmt.Errorf("%w: it's a link to a file that doesn't exist", ErrNotReplaceable)
 	}
 
 	// replacing it would leave the old contents under its other names
@@ -44,7 +47,7 @@ func WriteCopy(original, path string, data []byte, perm fs.FileMode) error {
 		return err
 	}
 	if err == nil && !info.Mode().IsRegular() {
-		return fmt.Errorf("%s isn't a regular file", path)
+		return fmt.Errorf("%w: %s isn't a regular file", ErrNotReplaceable, path)
 	}
 
 	return replaceWith(original, path, data, perm)

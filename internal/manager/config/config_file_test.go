@@ -226,3 +226,18 @@ func TestWriteUpdatesAllNames(t *testing.T) {
 	assert.Equal(t, "generated: two\n", read(t, second))
 	assert.Equal(t, "database: db\ngenerated: one\n", read(t, path+previousConfigSuffix))
 }
+
+// A setting that keeps Stash from starting must not get into the good version.
+func TestStartWithInvalidWhitelist(t *testing.T) {
+	const good = "database: db\ngenerated: here\n"
+	path := filepath.Join(t.TempDir(), "config.yml")
+	require.NoError(t, os.WriteFile(path, []byte("generated: here\npublic_whitelist:\n  - \"*\"\n"), 0600))
+	_, err := initializeWith(t, path)
+	require.Error(t, err)
+
+	require.NoError(t, os.WriteFile(path+previousConfigSuffix, []byte(good), 0600))
+	cfg, err := initializeWith(t, path)
+	require.NoError(t, err)
+	assert.NotEmpty(t, cfg.GetRecoveryMessage())
+	assert.Equal(t, good, read(t, path+previousConfigSuffix))
+}

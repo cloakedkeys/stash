@@ -47,6 +47,17 @@ func TestReplaceFileKeepsLink(t *testing.T) {
 	assert.Equal(t, "new", string(got))
 }
 
+func TestReplaceFileKeepsDanglingLink(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "config.yml")
+	if err := os.Symlink("missing.yml", link); err != nil {
+		t.Skipf("links aren't available: %v", err)
+	}
+	assert.ErrorIs(t, ReplaceFile(link, []byte("new"), 0600), ErrNotReplaceable)
+	info, err := os.Lstat(link)
+	require.NoError(t, err)
+	assert.NotZero(t, info.Mode()&os.ModeSymlink, "still a link")
+}
+
 func TestReplaceFileFailureChangesNothing(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "missing", "config.yml")
