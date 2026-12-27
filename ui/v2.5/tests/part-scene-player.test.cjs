@@ -62,7 +62,7 @@ const effect = (source, text) =>
       n.expression.getText(ast) === "useEffect" &&
       n.arguments[0].getText(ast).includes(text)
   );
-function playback(scene, initial = 0, loaded) {
+function playback(scene, initial, loaded) {
   const state = { time: 0, sources: [], loop: false, thumbnail: "unset" };
   const player = {
     trackActivity: () => ({ reset() {} }),
