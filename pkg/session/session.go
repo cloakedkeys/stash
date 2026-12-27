@@ -264,9 +264,11 @@ func (s *Store) GetSession(w http.ResponseWriter, r *http.Request) (*Session, er
 
 		// A login from an older version. HTTPS would take over its cookie, so
 		// that it's gone for HTTP. Not the cookie of a plugin, which the plugin
-		// replaces with that of another user.
+		// replaces with that of another user, and not if there's already a cookie
+		// of that name, which isn't ours then.
+		_, noCookie := r.Cookie(httpCookieName)
 		_, fromPlugin := session.Values[visitedPluginHooksKey]
-		if name := cookieNameFor(r); session.Name() != name && !fromPlugin {
+		if name := cookieNameFor(r); session.Name() != name && !fromPlugin && noCookie != nil {
 			moved := sessions.NewSession(s.sessionStore, name)
 			moved.Values = session.Values
 			moved.Options = session.Options

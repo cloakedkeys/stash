@@ -246,6 +246,24 @@ func TestSessionCookiesOfOthers(t *testing.T) {
 	require.Empty(t, userOf(j, true))
 	require.NotNil(t, j[httpCookieName], "not ours")
 
+	// also not while moving the login of an older version
+	for _, end := range []bool{false, true} {
+		j = cookieJar{}
+		login(j, true, "bob")
+		j[cookieName].Secure = false
+		other := &http.Cookie{Name: httpCookieName, Value: "of another service"}
+		j[httpCookieName] = other
+		r, w := j.request(false), httptest.NewRecorder()
+		s, err := store.GetSession(w, r)
+		require.NoError(t, err)
+		require.Equal(t, "bob", s.UserID)
+		if end {
+			require.NoError(t, store.Logout(w, r))
+		}
+		j.store(false, w)
+		require.Equal(t, other, j[httpCookieName])
+	}
+
 	// a login that can't be read doesn't keep the other one from ending
 	j = cookieJar{cookieName: {Name: cookieName, Value: "expired", Secure: true}}
 	login(j, false, "bob")
