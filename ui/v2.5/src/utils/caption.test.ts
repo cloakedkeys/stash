@@ -6,6 +6,7 @@ import {
   currentLanguageName,
   languageMap,
   languageName,
+  sortCaptions,
   valueToCode,
 } from "./caption";
 
@@ -100,4 +101,16 @@ describe("caption language codes", () => {
     expect(canonicalLanguageCode("en")).toBe("en");
     expect(canonicalLanguageCode("not a code")).toBe("not a code");
   });
+});
+
+it("prefers captions the player supports best", () => {
+  const types = ["ass", "srt", "SSA", "vtt", "ass"];
+  const sorted = sortCaptions(types.map((caption_type) => ({ caption_type })));
+  expect(sorted.map((c) => c.caption_type)).toEqual([
+    "vtt",
+    "srt",
+    "ass",
+    "ass",
+    "SSA",
+  ]);
 });
