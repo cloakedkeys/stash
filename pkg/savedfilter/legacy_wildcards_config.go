@@ -63,7 +63,7 @@ func ConvertLegacyWildcardConfigDefaultFilters(ctx context.Context, dialect Lega
 	}
 	backupPath := fmt.Sprintf("%s.%s.%s", configFile, backupTag, time.Now().Format("20060102_150405"))
 	logger.Infof("Backing up config to %s", backupPath)
-	if err := os.WriteFile(backupPath, data, 0644); err != nil {
+	if err := os.WriteFile(backupPath, data, 0600); err != nil {
 		logger.Warnf("Left %s as they were: can't back up the config file: %v", desc, err)
 		return
 	}
