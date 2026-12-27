@@ -478,6 +478,8 @@ type Mutation {
   bulkImageUpdate(input: BulkImageUpdateInput!): [Image!] @hasRole(role: MODIFY)
   imageDestroy(input: ImageDestroyInput!): Boolean! @hasRole(role: MODIFY)
   imagesDestroy(input: ImagesDestroyInput!): Boolean! @hasRole(role: MODIFY)
+  "Merges images into another one, which gets their files, galleries and every user's rating and favorite"
+  imagesMerge(input: ImagesMergeInput!): Image @hasRole(role: MODIFY)
   imagesUpdate(input: [ImageUpdateInput!]!): [Image] @hasRole(role: MODIFY)
 
   "Increments the o-counter for an image. Returns the new value"
