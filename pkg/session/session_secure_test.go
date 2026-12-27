@@ -157,7 +157,19 @@ func TestLoginWithHTTPAndHTTPS(t *testing.T) {
 	old := cookieJar{}
 	login(old, true)
 	old[cookieName].Secure = false
+	loginTime := func(https bool) time.Time {
+		s, err := store.GetSession(httptest.NewRecorder(), old.request(https))
+		require.NoError(t, err)
+		return s.LoginTime
+	}
+	before := loginTime(false)
 	require.True(t, loggedIn(old, false))
+	// and isn't lost by opening HTTPS
+	require.True(t, loggedIn(old, true))
+	require.True(t, old[cookieName].Secure)
+	require.True(t, loggedIn(old, false))
+	require.True(t, before.Equal(loginTime(false)), "it's still the same login")
+
 	w := httptest.NewRecorder()
 	require.NoError(t, store.Logout(w, old.request(false)))
 	old.store(false, w)

@@ -251,6 +251,17 @@ func (s *Store) GetSession(w http.ResponseWriter, r *http.Request) (*Session, er
 			return nil, err
 		}
 
+		// A login from an older version. HTTPS would take over its cookie, so
+		// that it's gone for HTTP.
+		if name := cookieNameFor(r); session.Name() != name {
+			moved := sessions.NewSession(s.sessionStore, name)
+			moved.Values = session.Values
+			moved.Options = session.Options
+			if err := moved.Save(r, w); err != nil {
+				return nil, err
+			}
+		}
+
 		ret := &Session{}
 		ret.UserID, _ = session.Values[userIDKey].(string)
 		loginTimeUnix, _ := session.Values[loginTimeKey].(int64)
