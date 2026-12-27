@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/remeh/sizedwaitgroup"
@@ -84,19 +84,22 @@ type GenerateJob struct {
 	// set for a job that runs beside the tasks in the queue. It generates one
 	// thing at a time, and leaves the temporary files of the other tasks alone.
 	besideQueue bool
+	// the markers of the input, as they were generated
+	markers []*models.SceneMarker
 
 	totals totalsGenerate
 }
 
-// besideQueueJobs are the running jobs with besideQueue. A job from the queue
-// must not delete their temporary files.
-var besideQueueJobs atomic.Int32
+// besideQueueMutex is locked for reading by running jobs with besideQueue, and
+// for writing while a job from the queue deletes temporary files.
+var besideQueueMutex sync.RWMutex
 
 // emptyTmpDir deletes temporary files, unless they can be of another job.
 func (j *GenerateJob) emptyTmpDir(empty func() error) error {
-	if j.besideQueue || besideQueueJobs.Load() > 0 {
+	if j.besideQueue || !besideQueueMutex.TryLock() {
 		return nil
 	}
+	defer besideQueueMutex.Unlock()
 	return empty()
 }
 
@@ -126,8 +129,8 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 	parallelTasks := config.GetParallelTasksWithAutoDetection()
 	if j.besideQueue {
 		parallelTasks = 1
-		besideQueueJobs.Add(1)
-		defer besideQueueJobs.Add(-1)
+		besideQueueMutex.RLock()
+		defer besideQueueMutex.RUnlock()
 	}
 
 	logger.Infof("Generate started with %d parallel tasks", parallelTasks)
@@ -172,6 +175,7 @@ func (j *GenerateJob) Execute(ctx context.Context, progress *job.Progress) error
 					j.queueSceneJobs(ctx, g, s, queue)
 				}
 
+				j.markers = t.markers
 				for _, m := range t.markers {
 					j.queueMarkerJob(g, m, queue)
 				}

@@ -7,53 +7,66 @@ import (
 	"sync"
 
 	"github.com/stashapp/stash/internal/manager/config"
+	"github.com/stashapp/stash/pkg/file"
 	"github.com/stashapp/stash/pkg/job"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
+	"github.com/stashapp/stash/pkg/scene"
 )
 
 // markerQueue collects the markers that were saved while others are generated.
 // Copying the markers of a scene saves many of them at once, and they must not
 // all be generated at the same time.
 type markerQueue struct {
-	mu      sync.Mutex
-	ids     []string
-	running bool
+	mu sync.Mutex
+	// the job that takes new markers, or nil
+	current *markerJob
 }
 
-// add returns true if a job has to be started for the queue.
-func (q *markerQueue) add(id int) bool {
+type markerJob struct {
+	// nil until the job has started
+	ctx context.Context
+	ids []string
+}
+
+// add returns the job that the marker is for if that has to be started.
+func (q *markerQueue) add(id int) *markerJob {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
-	if s := strconv.Itoa(id); !slices.Contains(q.ids, s) {
-		q.ids = append(q.ids, s)
+	j := q.current
+	// a cancelled job doesn't do any more markers, but can take a while to end
+	start := j == nil || (j.ctx != nil && j.ctx.Err() != nil)
+	if start {
+		j = &markerJob{}
+		q.current = j
 	}
 
-	start := !q.running
-	q.running = true
-	return start
+	if s := strconv.Itoa(id); !slices.Contains(j.ids, s) {
+		j.ids = append(j.ids, s)
+	}
+	if start {
+		return j
+	}
+	return nil
 }
 
-// take returns the waiting markers. If there are none, the job has to end.
-func (q *markerQueue) take() []string {
+// take returns the waiting markers of the job. If there are none, or if it was
+// cancelled, the job has to end.
+func (q *markerQueue) take(ctx context.Context, j *markerJob) []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
-	ret := q.ids
-	q.ids = nil
-	if len(ret) == 0 {
-		q.running = false
+	j.ctx = ctx
+	ret := j.ids
+	j.ids = nil
+	if ctx.Err() != nil {
+		ret = nil
+	}
+	if len(ret) == 0 && q.current == j {
+		q.current = nil
 	}
 	return ret
-}
-
-func (q *markerQueue) clear() {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-
-	q.ids = nil
-	q.running = false
 }
 
 // markerGenerateInput returns what the saved options of the Generate task say
@@ -83,18 +96,14 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 		logger.Warnf("could not generate temporary directory: %v", err)
 	}
 
-	if !s.savedMarkers.add(markerID) {
+	queued := s.savedMarkers.add(markerID)
+	if queued == nil {
 		return
 	}
 
 	s.JobManager.Start(ctx, "Generating markers...", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
 		for {
-			if ctx.Err() != nil {
-				s.savedMarkers.clear()
-				return nil
-			}
-
-			ids := s.savedMarkers.take()
+			ids := s.savedMarkers.take(ctx, queued)
 			if len(ids) == 0 {
 				return nil
 			}
@@ -105,10 +114,55 @@ func (s *Manager) GenerateSavedMarker(ctx context.Context, markerID int) {
 
 				besideQueue: true,
 			}
+			progress.SetProcessed(0)
 			if err := j.Execute(ctx, progress); err != nil {
-				s.savedMarkers.clear()
-				return err
+				logger.Errorf("error generating markers: %v", err)
+			}
+
+			d := &scene.FileDeleter{
+				Deleter:        file.NewDeleter(),
+				FileNamingAlgo: config.GetInstance().GetVideoFileNamingAlgorithm(),
+				Paths:          s.Paths,
+			}
+			// also if it was cancelled
+			if err := deleteOutdatedMarkerFiles(context.WithoutCancel(ctx), s.Repository, s.SceneService, d, j.markers); err != nil {
+				logger.Errorf("error deleting files of changed markers: %v", err)
 			}
 		}
 	}))
+}
+
+// deleteOutdatedMarkerFiles deletes the files of markers that were moved or
+// deleted while they were generated. There was nothing to delete at that time.
+func deleteOutdatedMarkerFiles(ctx context.Context, r models.Repository, service SceneService, d *scene.FileDeleter, generated []*models.SceneMarker) error {
+	if err := r.WithTxn(ctx, func(ctx context.Context) error {
+		for _, m := range generated {
+			now, err := r.SceneMarker.Find(ctx, m.ID)
+			if err != nil {
+				return err
+			}
+			// the names only have whole seconds
+			if now != nil && now.SceneID == m.SceneID && int(now.Seconds) == int(m.Seconds) {
+				continue
+			}
+
+			sc, err := r.Scene.Find(ctx, m.SceneID)
+			if err != nil {
+				return err
+			}
+			if sc == nil {
+				continue
+			}
+			if err := service.MarkMarkerFiles(ctx, sc, m, d); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		d.Rollback()
+		return err
+	}
+
+	d.Commit()
+	return nil
 }
