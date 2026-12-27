@@ -621,6 +621,20 @@ func (_m *ImageReaderWriter) IncrementOCounter(ctx context.Context, id int) (int
 	return r0, r1
 }
 
+// MergeUserData provides a mock function with given fields: ctx, destinationID, sourceIDs, includeOCounter
+func (_m *ImageReaderWriter) MergeUserData(ctx context.Context, destinationID int, sourceIDs []int, includeOCounter bool) error {
+	ret := _m.Called(ctx, destinationID, sourceIDs, includeOCounter)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, int, []int, bool) error); ok {
+		r0 = rf(ctx, destinationID, sourceIDs, includeOCounter)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // OCount provides a mock function with given fields: ctx
 func (_m *ImageReaderWriter) OCount(ctx context.Context) (int, error) {
 	ret := _m.Called(ctx)

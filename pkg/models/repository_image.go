@@ -95,6 +95,8 @@ type ImageWriter interface {
 
 	AddFileID(ctx context.Context, id int, fileID FileID) error
 	RemoveFileID(ctx context.Context, id int, fileID FileID) error
+	// MergeUserData gives the destination the ratings, favorites and O-counts of all users.
+	MergeUserData(ctx context.Context, destinationID int, sourceIDs []int, includeOCounter bool) error
 	IncrementOCounter(ctx context.Context, id int) (int, error)
 	DecrementOCounter(ctx context.Context, id int) (int, error)
 	ResetOCounter(ctx context.Context, id int) (int, error)
