@@ -362,6 +362,10 @@
       "video_sort_order_desc": "Order to sort videos by default."
     },
     "general": {
+      "flat_vr_previews": {
+        "description": "Generate previews, markers and covers of VR videos as a normal picture of what's in front, for files with VR details. Existing ones have to be generated again.",
+        "heading": "Flat previews of VR videos"
+      },
       "auth": {
         "accounts": {
           "access": "Access",

@@ -289,6 +289,9 @@ const (
 	DrawFunscriptHeatmapRange        = "draw_funscript_heatmap_range"
 	drawFunscriptHeatmapRangeDefault = true
 
+	// if true, previews, markers and covers of VR videos are a normal picture
+	FlatVRPreviews = "flat_vr_previews"
+
 	ThemeColor        = "theme_color"
 	DefaultThemeColor = "#202b33"
 
@@ -1388,6 +1391,12 @@ func (i *Config) GetLiveTranscodeInputArgs() []string {
 
 func (i *Config) GetLiveTranscodeOutputArgs() []string {
 	return i.getStringSlice(LiveTranscodeOutputArgs)
+}
+
+// GetFlatVRPreviews returns true if previews, markers and covers of VR videos
+// are a normal picture.
+func (i *Config) GetFlatVRPreviews() bool {
+	return i.getBool(FlatVRPreviews)
 }
 
 func (i *Config) GetDrawFunscriptHeatmapRange() bool {
