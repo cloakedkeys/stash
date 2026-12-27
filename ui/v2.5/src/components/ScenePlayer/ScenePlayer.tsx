@@ -27,6 +27,7 @@ import "./ab-loop-range";
 import { getMarkerLoop } from "./marker-loop";
 import "./track-activity";
 import "./vrmode";
+import { getAutoVRType, getFileVRType, VRType } from "./vr-types";
 import "./media-session";
 import "./wake-sentinel";
 import cx from "classnames";
@@ -66,6 +67,7 @@ import chromecast from "@silvermine/videojs-chromecast";
 import { registerStashChromecastTech } from "./chromecast-tech";
 import abLoopPlugin from "videojs-abloop";
 import ScreenUtils from "src/utils/screen";
+import { useHasVRTag } from "src/hooks/useVRTags";
 import { PatchComponent } from "src/patch";
 
 // register videojs plugins
@@ -363,7 +365,8 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
     const interactiveReady = useRef(false);
     const minimumPlayPercent = uiConfig?.minimumPlayPercent ?? 0;
     const trackActivity = uiConfig?.trackActivity ?? true;
-    const vrTag = uiConfig?.vrTag ?? undefined;
+    const hasVRTag = useHasVRTag(scene.tags);
+    const vrAutoType = uiConfig?.vrAutoType;
 
     useEffect(() => {
       if (uiConfig?.enableChromecast) loadCastSdk();
@@ -685,16 +688,18 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
       const player = getPlayer();
       if (!player) return;
 
-      const vrMenu = player.vrMenu();
+      const fileType = getFileVRType(scene.files[0]);
+      const isVRFile = !!fileType && fileType !== VRType.Off;
+      player.vrMenu().setShowButton(hasVRTag || isVRFile);
+    }, [getPlayer, scene, hasVRTag]);
 
-      let showButton = false;
-
-      if (vrTag) {
-        showButton = scene.tags.some((tag) => vrTag === tag.name);
-      }
-
-      vrMenu.setShowButton(showButton);
-    }, [getPlayer, scene, vrTag]);
+    // Open a VR scene in its mode, if that's turned on. This has to come after
+    // the button, and only once for a scene, to keep what the user chooses.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: scene also changes when it's edited or played
+    useEffect(() => {
+      const type = getAutoVRType(scene.files[0], hasVRTag, vrAutoType);
+      if (type) getPlayer()?.vrMenu().setType(type);
+    }, [getPlayer, scene.id, hasVRTag, vrAutoType]);
 
     // These controls belong to the scene, not to a source or queue entry.
     useEffect(() => {
