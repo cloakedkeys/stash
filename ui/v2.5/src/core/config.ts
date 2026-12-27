@@ -118,7 +118,12 @@ export interface IUIConfig {
 
   lastNoteSeen?: number;
 
+  // the name of the first tag of vrTagIds, for older versions
   vrTag?: string;
+  // the VR button is shown for scenes with these tags or their sub-tags
+  vrTagIds?: string[];
+  // if set, VR scenes open in the VR player. The mode if the file doesn't say
+  vrAutoType?: string;
 
   recentImageGalleries?: string[];
   pinnedScrapers?: string[];

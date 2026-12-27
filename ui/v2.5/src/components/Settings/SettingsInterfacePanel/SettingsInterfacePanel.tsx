@@ -6,6 +6,7 @@ import { DurationInput } from "src/components/Shared/DurationInput";
 import { PercentInput } from "src/components/Shared/PercentInput";
 import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
 import { CheckboxGroup } from "./CheckboxGroup";
+import { VRTagSetting } from "./VRTagSetting";
 import { SettingSection } from "../SettingSection";
 import {
   BooleanSetting,
@@ -44,6 +45,7 @@ import {
 } from "src/utils/imageWall";
 import { defaultMaxOptionsShown, defaultPreviewVolume } from "src/core/config";
 import { useFindSavedFilters } from "src/core/StashService";
+import { VRType } from "src/components/ScenePlayer/vr-types";
 import { PatchComponent } from "src/patch";
 import { Icon } from "src/components/Shared/Icon";
 import { faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
@@ -584,13 +586,27 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
             checked={ui.trackActivity ?? true}
             onChange={(v) => saveUI({ trackActivity: v })}
           />
-          <StringSetting
-            id="vr-tag"
-            headingID="config.ui.scene_player.options.vr_tag.heading"
-            subHeadingID="config.ui.scene_player.options.vr_tag.description"
-            value={ui.vrTag ?? undefined}
-            onChange={(v) => saveUI({ vrTag: v })}
-          />
+          <VRTagSetting />
+          <SelectSetting
+            id="vr-auto-type"
+            headingID="config.ui.scene_player.options.vr_auto_type.heading"
+            subHeadingID="config.ui.scene_player.options.vr_auto_type.description"
+            value={ui.vrAutoType ?? ""}
+            onChange={(v) => saveUI({ vrAutoType: v })}
+          >
+            <option value="">
+              {intl.formatMessage({
+                id: "config.ui.scene_player.options.vr_auto_type.off",
+              })}
+            </option>
+            {Object.values(VRType)
+              .filter((t) => t !== VRType.Off)
+              .map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+          </SelectSetting>
           <ModalSetting<number>
             id="ignore-interval"
             headingID="config.ui.minimum_play_percent.heading"

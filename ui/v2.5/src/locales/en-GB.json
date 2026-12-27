@@ -1028,8 +1028,13 @@
           "show_range_markers": "Show range markers",
           "track_activity": "Enable scene play history",
           "vr_tag": {
-            "description": "The VR button will only be displayed for scenes with this tag.",
-            "heading": "VR tag"
+            "description": "The VR button is shown for scenes with one of these tags or their sub-tags, and for files with VR details.",
+            "heading": "VR tags"
+          },
+          "vr_auto_type": {
+            "description": "Opens VR scenes in the VR player. The details of the file decide the mode. Without them, scenes with a VR tag use the mode chosen here.",
+            "heading": "Open VR scenes in VR",
+            "off": "Off"
           },
           "default_streaming_resolution": {
             "heading": "Default streaming resolution",

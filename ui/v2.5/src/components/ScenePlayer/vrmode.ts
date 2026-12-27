@@ -10,6 +10,7 @@ import type {
   ProjectionType,
   Plugin as VideoJsVRPlugin,
 } from "@blaineam/videojs-vr";
+import { VRType } from "./vr-types";
 
 export interface VRMenuOptions {
   /**
@@ -19,15 +20,10 @@ export interface VRMenuOptions {
   showButton?: boolean;
 }
 
-enum VRType {
-  LR180 = "180 LR",
-  TB360 = "360 TB",
-  Mono360 = "360 Mono",
-  Off = "Off",
-}
-
 const vrTypeProjection: Record<VRType, ProjectionType> = {
   [VRType.LR180]: "180_LR",
+  [VRType.Mono180]: "180_MONO",
+  [VRType.LR360]: "360_LR",
   [VRType.TB360]: "360_TB",
   [VRType.Mono360]: "360",
   [VRType.Off]: "NONE",
@@ -80,13 +76,16 @@ class VRMenuButton extends (videojs.getComponent(
   }
 
   private onSelected(item: VRMenuItem) {
-    this.selectedType = item.type;
+    this.select(item.type);
+    this.trigger("typeselected", item.type);
+  }
+
+  public select(type: VRType) {
+    this.selectedType = type;
 
     this.items.forEach((i) => {
       i.selected(i.type === this.selectedType);
     });
-
-    this.trigger("typeselected", item.type);
   }
 
   public setTypes() {
@@ -197,6 +196,14 @@ class VRMenuPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
     controlBar.removeChild(this.menu);
   }
 
+  /** Opens the video in a mode, as if the user had chosen it from the menu. */
+  public setType(type: VRType) {
+    if (isVrDevice()) return;
+
+    this.menu.select(type);
+    this.loadVR(type);
+  }
+
   public setShowButton(showButton: boolean) {
     if (isVrDevice()) return;
 
@@ -207,7 +214,7 @@ class VRMenuPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
       this.addButton();
     } else {
       this.removeButton();
-      this.loadVR(VRType.Off);
+      this.setType(VRType.Off);
     }
   }
 }
