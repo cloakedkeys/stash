@@ -242,12 +242,12 @@ export const Tagger: React.FC<ITaggerProps> = ({
       return;
     }
 
-    // Use selected scenes if any, otherwise all scenes
-    const scenesToScrape = hasSelection
-      ? scenes.filter((s) => selectedIds.has(s.id))
-      : scenes;
+    // Use selected scenes if any, also on other pages, otherwise all scenes
+    const idsToScrape = hasSelection
+      ? Array.from(selectedIds)
+      : scenes.map((s) => s.id);
 
-    if (scenesToScrape.length === 0) {
+    if (idsToScrape.length === 0) {
       return;
     }
 
@@ -278,7 +278,7 @@ export const Tagger: React.FC<ITaggerProps> = ({
         <OperationButton
           disabled={loading}
           operation={async () => {
-            await doMultiSceneFragmentScrape(scenesToScrape.map((s) => s.id));
+            await doMultiSceneFragmentScrape(idsToScrape);
           }}
         >
           {intl.formatMessage({ id: buttonTextId })}
