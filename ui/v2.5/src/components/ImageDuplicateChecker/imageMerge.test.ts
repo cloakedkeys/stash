@@ -49,6 +49,27 @@ it("keeps the largest resolution, then the largest file, then the first path", (
   ]);
 });
 
+it("joins groups that share an image, so it's not kept and merged away", () => {
+  // A has files of two phashes: one like B's, one like C's
+  const b = image("B", { side: 30 });
+  const a = image("A", { side: 20 });
+  const c = image("C", { side: 10 });
+  const d = image("D");
+  const e = image("E");
+  // the server's objects for the same image can be different ones
+  const merges = mergeIntoBest([
+    [a, b],
+    [{ ...c }, { ...a }],
+    [d, e],
+  ]);
+  expect(
+    merges.map((m) => [m.keep.id, m.others.map((i) => i.id).sort()])
+  ).toEqual([
+    ["B", ["A", "C"]],
+    ["D", ["E"]],
+  ]);
+});
+
 it("keeps the oldest or the youngest", () => {
   const old = image("old", { time: "2019-01-01T00:00:00Z" });
   const young = image("young", { time: "2021-01-01T00:00:00Z" });

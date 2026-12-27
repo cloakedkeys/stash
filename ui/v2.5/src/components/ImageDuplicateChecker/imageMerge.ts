@@ -42,11 +42,33 @@ export const pickKept = {
   youngest: (group: DuplicateImage[]) => highest(group, fileTime),
 };
 
+/**
+ * Joins the groups that share an image, which an image with files of different
+ * phashes can be in, so that each image is in one group: else it could be kept
+ * in one and merged away in another.
+ */
+export function joinSharedGroups(
+  groups: DuplicateImage[][]
+): DuplicateImage[][] {
+  const joined: Map<string, DuplicateImage>[] = [];
+  for (const group of groups) {
+    const into = new Map(group.map((i) => [i.id, i]));
+    for (let n = joined.length - 1; n >= 0; n--) {
+      if (group.some((i) => joined[n].has(i.id))) {
+        for (const [id, i] of joined[n]) into.set(id, i);
+        joined.splice(n, 1);
+      }
+    }
+    joined.push(into);
+  }
+  return joined.map((g) => [...g.values()]);
+}
+
 /** Merges each group into its best image. */
 export function mergeIntoBest(groups: DuplicateImage[][]): IImageMerge[] {
-  return groups.map((group) => {
+  return joinSharedGroups(groups).map((group) => {
     const keep = pickKept.resolution(group);
-    return { keep, others: group.filter((i) => i !== keep) };
+    return { keep, others: group.filter((i) => i.id !== keep.id) };
   });
 }
 

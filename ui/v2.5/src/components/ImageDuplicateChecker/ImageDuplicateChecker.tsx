@@ -12,6 +12,7 @@ import { ImageFileInfo, ImageMergeDialog } from "./ImageMergeDialog";
 import {
   DuplicateImage,
   IImageMerge,
+  joinSharedGroups,
   mergeIntoBest,
   pickKept,
 } from "./imageMerge";
@@ -52,9 +53,9 @@ const ImageDuplicateChecker: React.FC = () => {
   function selectAllBut(pick: (group: DuplicateImage[]) => DuplicateImage) {
     setChecked(
       new Set(
-        pageGroups.flatMap((group) => {
+        joinSharedGroups(pageGroups).flatMap((group) => {
           const keep = pick(group);
-          return group.filter((i) => i !== keep).map((i) => i.id);
+          return group.filter((i) => i.id !== keep.id).map((i) => i.id);
         })
       )
     );
