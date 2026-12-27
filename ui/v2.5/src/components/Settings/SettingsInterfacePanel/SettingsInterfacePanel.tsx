@@ -48,6 +48,7 @@ import { useFindSavedFilters } from "src/core/StashService";
 import { VRType } from "src/components/ScenePlayer/vr-types";
 import { PatchComponent } from "src/patch";
 import { Icon } from "src/components/Shared/Icon";
+import { allLanguages, captionsOff } from "src/utils/caption";
 import { genderList } from "src/utils/gender";
 import { faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
 
@@ -715,6 +716,31 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
             checked={!!ui.showAbLoopControls && !!ui.loopMarkers}
             onChange={(v) => saveUI({ loopMarkers: v })}
           />
+          <SelectSetting
+            id="caption-language"
+            headingID="config.ui.scene_player.options.caption_language.heading"
+            subHeadingID="config.ui.scene_player.options.caption_language.description"
+            value={ui.captionLanguage ?? ""}
+            onChange={(v) => saveUI({ captionLanguage: v })}
+          >
+            <option value="">
+              {intl.formatMessage({
+                id: "config.ui.scene_player.options.caption_language.browser",
+              })}
+            </option>
+            <option value={captionsOff}>
+              {intl.formatMessage({
+                id: "config.ui.scene_player.options.caption_language.off",
+              })}
+            </option>
+            {[...allLanguages()]
+              .filter(([code]) => code !== "00")
+              .map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+          </SelectSetting>
           <SelectSetting
             id="default-stream-type"
             headingID="config.ui.scene_player.options.default_stream_type.heading"

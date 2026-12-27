@@ -1090,6 +1090,12 @@
             "description": "When deleting a scene from the scene player, play the next scene in the queue instead of returning to the previous page.",
             "heading": "Play next scene after deleting"
           },
+          "caption_language": {
+            "browser": "Language of the browser",
+            "description": "The captions to turn on when a scene opens, if it has any in this language.",
+            "heading": "Caption language",
+            "off": "Off"
+          },
           "loop_markers": {
             "description": "Repeat a marker that has an end time when it's opened, until the loop is turned off. Needs the AB loop controls.",
             "heading": "Loop markers"

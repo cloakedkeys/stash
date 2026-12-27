@@ -108,6 +108,10 @@ export interface IUIConfig {
   defaultStreamingResolution?: string;
   defaultStreamType?: string;
 
+  // the language of the captions to turn on: a language code or "off". Empty
+  // for the browser's language.
+  captionLanguage?: string;
+
   // if true, deleting a scene from the scene player page loads the next scene
   // in the queue instead of returning to the previous page
   playNextOnDelete?: boolean;
