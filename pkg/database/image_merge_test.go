@@ -331,18 +331,26 @@ func TestImageMergeGeneratedFiles(t *testing.T) {
 func TestImageMergeAtTheSameTime(t *testing.T) {
 	var a, b, c int
 	var m *mergeImages
+	var files []*models.ImageFile
 	require.NoError(t, withTxn(func(ctx context.Context) error {
 		m = newMergeImages(ctx, t)
-		a, b, c = m.image("a", m.file("a.jpg")), m.image("b", m.file("b.jpg")), m.image("c", m.file("c.jpg"))
+		files = []*models.ImageFile{m.file("a.jpg"), m.file("b.jpg"), m.file("c.jpg")}
+		a, b, c = m.image("a", files[0]), m.image("b", files[1]), m.image("c", files[2])
 		return nil
 	}))
+	// it's committed, so the rows go once it's done
 	defer func() {
-		_ = withTxn(func(ctx context.Context) error {
+		require.NoError(t, withTxn(func(ctx context.Context) error {
 			for _, id := range []int{a, b, c} {
 				_ = db.Image().Destroy(ctx, id)
 			}
-			return nil
-		})
+			for _, f := range files {
+				if err := db.File().Destroy(ctx, f.ID); err != nil {
+					return err
+				}
+			}
+			return db.Folder().Destroy(ctx, m.folder.ID)
+		}))
 	}()
 
 	done := make(chan error)
