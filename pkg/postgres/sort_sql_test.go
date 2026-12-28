@@ -27,6 +27,9 @@ func pinSortSQL(t *testing.T, name string, options sortOptions, sql func(ctx con
 		if err != nil {
 			s = "error: " + err.Error()
 		}
+		// basename takes a separator on Windows only (see getBasenameSQL), so
+		// the pinned SQL is kept in the form other systems give
+		s = strings.ReplaceAll(s, ", '\\')", ")")
 		got.WriteString("-- " + label + "\n" + s + "\n")
 	}
 
