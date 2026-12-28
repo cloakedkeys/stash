@@ -976,6 +976,8 @@ export const LightboxComponent: React.FC<IProps> = ({
     }
 
     const title = currentImage ? imageTitle(currentImage) : undefined;
+    const gallery = currentImage?.galleries?.[0];
+    const galleryName = gallery ? galleryTitle(gallery) : undefined;
 
     async function onIncrementClick() {
       if (currentImage?.id === undefined) return;
@@ -1229,6 +1231,7 @@ export const LightboxComponent: React.FC<IProps> = ({
                 >
                   <Link
                     className="image-link"
+                    title={title}
                     to={`/images/${currentImage.id}`}
                     replace
                     onClick={() => close("navigate")}
@@ -1245,15 +1248,16 @@ export const LightboxComponent: React.FC<IProps> = ({
                     </Button>
                   )}
                 </div>
-                {currentImage.galleries?.length ? (
+                {gallery ? (
                   <Link
                     className="image-gallery-link"
-                    to={`/galleries/${currentImage.galleries[0].id}`}
+                    title={galleryName}
+                    to={`/galleries/${gallery.id}`}
                     replace
                     onClick={() => close("navigate")}
                   >
                     <Icon icon={faImages} />
-                    {galleryTitle(currentImage.galleries[0])}
+                    {galleryName}
                   </Link>
                 ) : null}
               </>

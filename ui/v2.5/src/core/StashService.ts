@@ -624,6 +624,18 @@ export const queryFindTagsForSelect = (filter: ListFilterModel) =>
     },
   });
 
+// finds the tags with this name or alias
+export const queryFindTagsByName = (name: string) => {
+  const equals = { value: name, modifier: GQL.CriterionModifier.Equals };
+  return client.query<GQL.FindTagsForSelectQuery>({
+    query: GQL.FindTagsForSelectDocument,
+    variables: {
+      filter: { per_page: -1 },
+      tag_filter: { name: equals, OR: { aliases: equals } },
+    },
+  });
+};
+
 export const useFindSavedFilter = (id: string) =>
   GQL.useFindSavedFilterQuery({
     variables: { id },
