@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parse } from "postcss-scss";
 import { renderToStaticMarkup } from "react-dom/server";
 import { IntlProvider } from "react-intl";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -255,4 +257,44 @@ it("refreshes excluded-only tags and legacy performer selections", () => {
     expect(markup).toContain("excludes New excluded");
     expect(markup).not.toContain("Old excluded");
   }
+});
+
+it("gives a long path its own wrapping label beside the remove button", () => {
+  const path = new StringCriterion(
+    new StringCriterionOption({ type: "path", messageID: "path" })
+  );
+  path.value = "X".repeat(100);
+  const html = renderBadge(path);
+  expect(html).toContain("mw-100");
+  expect(html).toContain('class="filter-tag-label"');
+  expect(html).toContain(`${path.value}</span><button`);
+  expect(html).toContain("flex-shrink-0");
+});
+
+it("wraps labels and aligns remove buttons in both inline and portaled badges", () => {
+  const css = parse(
+    readFileSync(new URL("./styles.scss", import.meta.url), "utf8")
+  );
+  const badge = css.nodes.find(
+    (rule) => rule.type === "rule" && rule.selector === ".tag-item"
+  );
+  if (badge?.type !== "rule") throw new Error("Missing shared badge styles");
+  const label = badge.nodes.find(
+    (rule) => rule.type === "rule" && rule.selector === ".filter-tag-label"
+  );
+  if (label?.type !== "rule") throw new Error("Missing filter label styles");
+  expect(label.nodes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ prop: "min-width", value: "0" }),
+      expect.objectContaining({ prop: "overflow-wrap", value: "anywhere" }),
+      expect.objectContaining({ prop: "white-space", value: "normal" }),
+    ])
+  );
+  const button = label.nodes.find(
+    (rule) => rule.type === "rule" && rule.selector === "& + .btn"
+  );
+  if (button?.type !== "rule") throw new Error("Missing remove button styles");
+  expect(button.nodes).toContainEqual(
+    expect.objectContaining({ prop: "margin-right", value: "-6px" })
+  );
 });

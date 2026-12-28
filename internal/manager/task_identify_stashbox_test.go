@@ -15,6 +15,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type fixedRejections []models.StashBoxRejection
+
+func (r fixedRejections) GetManyStashBoxRejections(_ context.Context, ids []int) ([][]models.StashBoxRejection, error) {
+	ret := make([][]models.StashBoxRejection, len(ids))
+	for i := range ids {
+		ret[i] = r
+	}
+	return ret, nil
+}
+
 type fixedFingerprintGetter struct{}
 
 func (fixedFingerprintGetter) GetScenesFingerprints(_ context.Context, ids []int) ([]models.Fingerprints, error) {
@@ -46,6 +56,7 @@ func newTestStashboxSource(endpoint string) stashboxSource {
 		endpoint:               endpoint,
 		txnManager:             db.Repository().TxnManager,
 		sceneFingerprintGetter: fixedFingerprintGetter{},
+		rejections:             fixedRejections{},
 		matcher:                match.SceneRelationships{},
 	}
 }
@@ -77,4 +88,35 @@ func TestStashboxSourceScrapeScenes_Match(t *testing.T) {
 	require.Len(t, ret, 1)
 	require.NotNil(t, ret[0].RemoteSiteID)
 	assert.Equal(t, "remote-1", *ret[0].RemoteSiteID)
+}
+
+// #1431: Identify uses the first result, so a wrong one must not be in the way
+// of the next.
+func TestStashboxSourceScrapeScenes_Rejected(t *testing.T) {
+	scene := func(id string) string {
+		return `{"id":"` + id + `","title":"` + id + `","urls":[],"images":[],"studio":null,"tags":[],"performers":[],"fingerprints":[]}`
+	}
+	server := newIdentifyStashBox(t, `{"data":{"findScenesBySceneFingerprints":[[`+scene("wrong")+","+scene("right")+`]]}}`)
+
+	for name, tt := range map[string]struct {
+		rejected fixedRejections
+		want     []string
+	}{
+		"nothing":           {nil, []string{"wrong", "right"}},
+		"the first":         {fixedRejections{{Endpoint: server.URL, StashID: "wrong"}}, []string{"right"}},
+		"both":              {fixedRejections{{Endpoint: server.URL, StashID: "wrong"}, {Endpoint: server.URL, StashID: "right"}}, nil},
+		"another stash-box": {fixedRejections{{Endpoint: "https://other", StashID: "wrong"}}, []string{"wrong", "right"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := newTestStashboxSource(server.URL)
+			src.rejections = tt.rejected
+			ret, err := src.ScrapeScenes(context.Background(), 1)
+			require.NoError(t, err)
+			var got []string
+			for _, s := range ret {
+				got = append(got, *s.RemoteSiteID)
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

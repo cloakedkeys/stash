@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   OptionProps,
   components as reactSelectComponents,
@@ -10,6 +10,7 @@ import cx from "classnames";
 import * as GQL from "src/core/generated-graphql";
 import {
   useTagCreate,
+  useTagDestroy,
   queryFindTagsByIDForSelect,
   queryFindTagsForSelect,
 } from "src/core/StashService";
@@ -26,12 +27,13 @@ import {
   toOption,
 } from "../Shared/FilterSelect";
 import { useCompare } from "src/hooks/state";
+import { canCreateTag, favoritesFirst, mayMissExactTag } from "./tagPicker";
 import { TagPopover } from "./TagPopover";
 import { Placement } from "react-bootstrap/esm/Overlay";
 import { sortByRelevance } from "src/utils/query";
 import { PatchComponent, PatchFunction } from "src/patch";
 import { isUUID } from "src/utils/stashIds";
-import { filterByStashID } from "src/models/list-filter/utils";
+import { filterByName, filterByStashID } from "src/models/list-filter/utils";
 
 export type SelectObject = {
   id: string;
@@ -42,7 +44,9 @@ export type SelectObject = {
 export type Tag = Pick<
   GQL.Tag,
   "id" | "name" | "sort_name" | "aliases" | "image_path" | "stash_ids"
->;
+> & {
+  parents?: Pick<GQL.Tag, "id" | "name">[];
+};
 type Option = SelectOption<Tag>;
 
 type FindTagsResult = Awaited<
@@ -65,18 +69,25 @@ export type TagSelectProps = IFilterProps &
     hoverPlacement?: Placement;
     hoverPlacementLabel?: Placement;
     excludeIds?: string[];
+    /** A name that can't be created, since the tag being edited will have it */
+    reservedName?: string;
   };
 
 const _TagSelect: React.FC<TagSelectProps> = (props) => {
   const [createTag] = useTagCreate();
+  const [destroyTag] = useTagDestroy({ id: "" });
 
   const { configuration } = useConfigurationContext();
   const intl = useIntl();
   const maxOptionsShown =
     configuration?.ui.maxOptionsShown ?? defaultMaxOptionsShown;
   const defaultCreatable = !configuration?.interface.disableDropdownCreate.tag;
+  const showFavoritesFirst = configuration?.ui.favoriteTagsFirst ?? false;
 
   const exclude = useMemo(() => props.excludeIds ?? [], [props.excludeIds]);
+  // tags which match the typed text but can't be chosen here
+  const excludedMatches = useRef<Tag[]>([]);
+  const lastRequest = useRef(0);
 
   function filterExcluded(tag: Tag) {
     // HACK - we should probably exclude these in the backend query, but
@@ -85,11 +96,16 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
   }
 
   async function loadTags(input: string): Promise<Option[]> {
+    const request = ++lastRequest.current;
     const filter = new ListFilterModel(GQL.FilterMode.Tags);
     filter.currentPage = 1;
     filter.itemsPerPage = maxOptionsShown;
-    filter.sortBy = "name";
-    filter.sortDirection = GQL.SortDirectionEnum.Asc;
+    // sorted by the server too, since it only sends the first tags. It sorts
+    // equal ones by name.
+    filter.sortBy = showFavoritesFirst ? "favorite" : "name";
+    filter.sortDirection = showFavoritesFirst
+      ? GQL.SortDirectionEnum.Desc
+      : GQL.SortDirectionEnum.Asc;
 
     if (isUUID(input)) {
       filterByStashID(filter, input);
@@ -109,9 +125,24 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     filter.searchTerm = input;
 
     const query = await queryFindTagsForSelect(filter);
-    const ret = query.data.findTags.tags.filter(filterExcluded);
+    let { tags } = query.data.findTags;
+    if (mayMissExactTag(input, tags, maxOptionsShown)) {
+      filter.searchTerm = "";
+      filterByName(filter, input);
+      const exact = (await queryFindTagsForSelect(filter)).data.findTags.tags;
+      tags = [...exact, ...tags.slice(0, tags.length - exact.length)];
+    }
 
-    return tagSelectSort(input, ret).map(toOption);
+    const ret = tags.filter(filterExcluded);
+    // an answer to an older text can come later
+    if (request === lastRequest.current) {
+      excludedMatches.current = tags.filter((t) => !filterExcluded(t));
+    }
+
+    const sorted = tagSelectSort(input, ret);
+    return (showFavoritesFirst ? favoritesFirst(input, sorted) : sorted).map(
+      toOption
+    );
   }
 
   const TagOption: React.FC<OptionProps<Option, boolean>> = (optionProps) => {
@@ -129,6 +160,8 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
         a.toLowerCase().includes(inputValue.toLowerCase())
       );
     }
+
+    const parents = object.parents?.map((p) => p.name).join(", ");
 
     thisOptionProps = {
       ...optionProps,
@@ -156,6 +189,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
             </TagPopover> */}
             <span>{name}</span>
             {alias && <span className="alias">&nbsp;({alias})</span>}
+            {parents && <span className="tag-parents">{parents}</span>}
           </span>
         </TagPopover>
       ),
@@ -209,6 +243,9 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
       value: result.data!.tagCreate!.id,
       item: result.data!.tagCreate!,
       message: "Created tag",
+      undo: async () => {
+        await destroyTag({ variables: { id: result.data!.tagCreate!.id } });
+      },
     };
   };
 
@@ -221,24 +258,18 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     };
   };
 
-  const isValidNewOption = (inputValue: string, options: Tag[]) => {
-    if (!inputValue) {
-      return false;
-    }
-
-    if (
-      options.some((o) => {
-        return (
-          o.name.toLowerCase() === inputValue.toLowerCase() ||
-          o.aliases?.some((a) => a.toLowerCase() === inputValue.toLowerCase())
-        );
-      })
-    ) {
-      return false;
-    }
-
-    return true;
-  };
+  const isValidNewOption = (
+    inputValue: string,
+    options: Tag[],
+    chosen: Tag[]
+  ) =>
+    canCreateTag(
+      inputValue,
+      [...options, ...excludedMatches.current],
+      // a single chosen tag stays in the list, so it can't be missed
+      props.isMulti ? chosen : [],
+      props.reservedName
+    );
 
   return (
     <FilterSelectComponent<Tag, boolean>

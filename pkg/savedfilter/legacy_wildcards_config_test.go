@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stashapp/stash/internal/manager/config"
@@ -96,6 +97,13 @@ func TestConvertLegacyWildcardConfigDefaultFilters(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, string(backup), "part_1")
 		assert.NotContains(t, string(backup), "MATCHES_REGEX")
+
+		// it contains keys. Windows has no such permissions
+		if runtime.GOOS != "windows" {
+			info, err := os.Stat(backups[0])
+			require.NoError(t, err)
+			assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
+		}
 	})
 
 	t.Run("nothing to change still marks the file", func(t *testing.T) {
