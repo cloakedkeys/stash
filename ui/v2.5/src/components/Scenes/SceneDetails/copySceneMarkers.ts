@@ -5,7 +5,7 @@ import type {
 
 export type SplitSceneMarker = Pick<
   SceneDataFragment["scene_markers"][number],
-  "title" | "seconds" | "end_seconds" | "primary_tag" | "tags"
+  "title" | "seconds" | "end_seconds" | "primary_tag" | "tags" | "performers"
 >;
 
 export async function copySceneMarkers(
@@ -26,6 +26,7 @@ export async function copySceneMarkers(
         end_seconds: marker.end_seconds ?? null,
         primary_tag_id: marker.primary_tag.id,
         tag_ids: marker.tags.map((tag) => tag.id),
+        performer_ids: marker.performers.map((performer) => performer.id),
       });
       if (!created) failed++;
     } catch {

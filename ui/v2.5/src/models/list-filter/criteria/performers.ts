@@ -46,6 +46,31 @@ export const GroupPerformersCriterionOption: ModifierCriterionOption =
       new PerformersCriterion(GroupPerformersCriterionOption),
   });
 
+// In the markers list, "performers" means the performers of the marker's
+// scene, as it always has, so saved filters keep their results. The marker's
+// own performers are "marker_performers".
+export const ScenePerformersCriterionOption: ModifierCriterionOption =
+  new ModifierCriterionOption({
+    messageID: "performers_scene",
+    type: "performers",
+    modifierOptions,
+    defaultModifier,
+    inputType,
+    makeCriterion: () =>
+      new PerformersCriterion(ScenePerformersCriterionOption),
+  });
+
+export const MarkerPerformersCriterionOption: ModifierCriterionOption =
+  new ModifierCriterionOption({
+    messageID: "performers_marker",
+    type: "marker_performers",
+    modifierOptions,
+    defaultModifier,
+    inputType,
+    makeCriterion: () =>
+      new PerformersCriterion(MarkerPerformersCriterionOption),
+  });
+
 export class PerformersCriterion extends ModifierCriterion<ILabeledValueListValue> {
   constructor(option: ModifierCriterionOption = PerformersCriterionOption) {
     super(option, { items: [], excluded: [] });

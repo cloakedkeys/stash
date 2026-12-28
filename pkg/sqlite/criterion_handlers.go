@@ -436,6 +436,8 @@ type joinedMultiCriterionHandlerBuilder struct {
 	foreignFK string
 
 	addJoinTable func(f *filterBuilder, joinType joinType)
+	// extraWhere restricts which rows of joinTable count, given its table or alias name
+	extraWhere func(tableAlias string) string
 }
 
 func (m *joinedMultiCriterionHandlerBuilder) handler(c *models.MultiCriterionInput) criterionHandlerFunc {
@@ -499,7 +501,11 @@ func (m *joinedMultiCriterionHandlerBuilder) handler(c *models.MultiCriterionInp
 				case models.CriterionModifierEquals:
 					// includes only the provided ids
 					m.addJoinTable(f, joinTypeInner)
-					whereClause = utils.StrFormat("{joinAlias}.{foreignFK} IN {inBinding} AND (SELECT COUNT(*) FROM {joinTable} s WHERE s.{primaryFK} = {primaryTable}.id) = ?", utils.StrFormatMap{
+					countWhere := ""
+					if m.extraWhere != nil {
+						countWhere = " AND " + m.extraWhere("s")
+					}
+					whereClause = utils.StrFormat("{joinAlias}.{foreignFK} IN {inBinding} AND (SELECT COUNT(*) FROM {joinTable} s WHERE s.{primaryFK} = {primaryTable}.id"+countWhere+") = ?", utils.StrFormatMap{
 						"joinAlias":    joinAlias,
 						"foreignFK":    m.foreignFK,
 						"inBinding":    getInBinding(len(criterion.Value)),
@@ -531,7 +537,11 @@ func (m *joinedMultiCriterionHandlerBuilder) handler(c *models.MultiCriterionInp
 				// excludes all of the provided ids
 				// need to use actual join table name for this
 				// <primaryTable>.id NOT IN (select <joinTable>.<primaryFK> from <joinTable> where <joinTable>.<foreignFK> in <values>)
-				whereClause := fmt.Sprintf("%[1]s.id NOT IN (SELECT %[3]s.%[2]s from %[3]s where %[3]s.%[4]s in %[5]s)", m.primaryTable, m.primaryFK, m.joinTable, m.foreignFK, getInBinding(len(criterion.Excludes)))
+				excludesWhere := ""
+				if m.extraWhere != nil {
+					excludesWhere = " AND " + m.extraWhere(m.joinTable)
+				}
+				whereClause := fmt.Sprintf("%[1]s.id NOT IN (SELECT %[3]s.%[2]s from %[3]s where %[3]s.%[4]s in %[5]s%s)", m.primaryTable, m.primaryFK, m.joinTable, m.foreignFK, getInBinding(len(criterion.Excludes)), excludesWhere)
 
 				f.addWhere(whereClause, args...)
 			}

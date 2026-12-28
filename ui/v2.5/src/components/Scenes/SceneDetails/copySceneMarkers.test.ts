@@ -11,6 +11,7 @@ function marker(
     end_seconds: endSeconds,
     primary_tag: { id: "3", name: "Primary" },
     tags: [{ id: "4", name: "Other" }],
+    performers: [{ id: "5", name: "Performer" }],
   };
 }
 
@@ -29,6 +30,7 @@ describe("copySceneMarkers", () => {
       end_seconds: 20.75,
       primary_tag_id: "3",
       tag_ids: ["4"],
+      performer_ids: ["5"],
     });
     expect(create).toHaveBeenNthCalledWith(2, {
       scene_id: "new",
@@ -37,6 +39,7 @@ describe("copySceneMarkers", () => {
       end_seconds: null,
       primary_tag_id: "3",
       tag_ids: ["4"],
+      performer_ids: ["5"],
     });
     expect(JSON.stringify(markers)).toBe(original);
   });

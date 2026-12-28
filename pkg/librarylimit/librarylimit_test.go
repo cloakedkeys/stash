@@ -14,10 +14,16 @@ func TestWithoutALimit(t *testing.T) {
 
 	_, ok := Where(ctx, Scenes)
 	assert.False(t, ok)
+	_, ok = ColumnWhere(ctx, "j.performer_id", Performers)
+	assert.False(t, ok)
 	assert.Equal(t, "SELECT 1", WrapQuery(ctx, "SELECT 1", Scenes))
 
 	_, ok = Where(models.WithLibraryLimit(ctx, nil), Scenes)
 	assert.False(t, ok)
+
+	colWhere, ok := ColumnWhere(models.WithLibraryLimit(ctx, &models.LibraryLimit{TagIDs: []int{7}}), "j.performer_id", Performers)
+	assert.True(t, ok)
+	assert.True(t, strings.HasPrefix(colWhere, "j.performer_id IN ("))
 }
 
 func TestEmptyLimitAllowsNothing(t *testing.T) {

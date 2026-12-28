@@ -32,13 +32,17 @@ interface IHasModifier {
   modifier: CriterionModifier;
 }
 
-function queryVariables(
+export function queryVariables(
   query: string,
-  f?: ListFilterModel
+  f?: ListFilterModel,
+  optionType?: string
 ): FindPerformersForSelectQueryVariables {
   const performerFilter: PerformerFilterType = {};
 
-  if (f) {
+  // PerformerFilterType.marker_count and markers_filter match performers on the
+  // marker's scene (performers_scenes), whereas a marker's own performers need
+  // not be in its scene (DF-5 rule 2).
+  if (f && optionType !== "marker_performers") {
     const filterOutput = f.makeFilter();
 
     // if performer modifier is includes, take it out of the filter
@@ -80,6 +84,23 @@ function usePerformerQueryFilter(props: IUseQueryHookProps) {
 
   const { data, loading } = useFindPerformersForSelectQuery({
     variables: queryVariables(query, appliedFilter),
+    skip,
+  });
+
+  const results = useMemo(
+    () => sortResults(query, data?.findPerformers.performers),
+    [data, query]
+  );
+
+  return { results, loading };
+}
+
+function useMarkerPerformerQueryFilter(props: IUseQueryHookProps) {
+  const { q: query, filter: f, skip, filterHook } = props;
+  const appliedFilter = filterHook && f ? filterHook(f.clone()) : f;
+
+  const { data, loading } = useFindPerformersForSelectQuery({
+    variables: queryVariables(query, appliedFilter, "marker_performers"),
     skip,
   });
 
@@ -135,7 +156,10 @@ export const SidebarPerformersFilter: React.FC<{
     setFilter,
     filterHook,
     option,
-    useQuery: usePerformerQueryFilter,
+    useQuery:
+      option.type === "marker_performers"
+        ? useMarkerPerformerQueryFilter
+        : usePerformerQueryFilter,
   });
 
   return (

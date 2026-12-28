@@ -19,7 +19,10 @@ import (
 const (
 	sceneMarkerTable      = "scene_markers"
 	sceneMarkersTagsTable = "scene_markers_tags"
-	sceneMarkerIDColumn   = "scene_marker_id"
+	// sceneMarkersPerformersTable holds the marker's own performers, apart
+	// from the performers of its scene
+	sceneMarkersPerformersTable = "scene_markers_performers"
+	sceneMarkerIDColumn         = "scene_marker_id"
 )
 
 const countSceneMarkersForTagQuery = `
@@ -137,6 +140,12 @@ func (qb *SceneMarkerStore) Create(ctx context.Context, newObject *models.SceneM
 		return err
 	}
 
+	if newObject.PerformerIDs.Loaded() {
+		if err := sceneMarkersPerformersTableMgr.insertJoins(ctx, id, newObject.PerformerIDs.List()); err != nil {
+			return err
+		}
+	}
+
 	updated, err := qb.find(ctx, id)
 	if err != nil {
 		return fmt.Errorf("finding after create: %w", err)
@@ -168,6 +177,12 @@ func (qb *SceneMarkerStore) UpdatePartial(ctx context.Context, id int, partial m
 		}
 	}
 
+	if partial.PerformerIDs != nil {
+		if err := sceneMarkersPerformersTableMgr.modifyJoins(ctx, id, partial.PerformerIDs.IDs, partial.PerformerIDs.Mode); err != nil {
+			return nil, fmt.Errorf("modifying scene marker performers: %w", err)
+		}
+	}
+
 	return qb.find(ctx, id)
 }
 
@@ -177,6 +192,12 @@ func (qb *SceneMarkerStore) Update(ctx context.Context, updatedObject *models.Sc
 
 	if err := sceneMarkerTableMgr.updateByID(ctx, updatedObject.ID, r); err != nil {
 		return err
+	}
+
+	if updatedObject.PerformerIDs.Loaded() {
+		if err := sceneMarkersPerformersTableMgr.replaceJoins(ctx, updatedObject.ID, updatedObject.PerformerIDs.List()); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -479,6 +500,40 @@ func (qb *SceneMarkerStore) GetTagIDs(ctx context.Context, id int) ([]int, error
 func (qb *SceneMarkerStore) UpdateTags(ctx context.Context, id int, tagIDs []int) error {
 	// Delete the existing joins and then create new ones
 	return sceneMarkerRepository.tags.replace(ctx, id, tagIDs)
+}
+
+// GetPerformerIDs returns the marker's own performers.
+func (qb *SceneMarkerStore) GetPerformerIDs(ctx context.Context, id int) ([]int, error) {
+	return sceneMarkersPerformersTableMgr.get(ctx, id)
+}
+
+// GetManyPerformerIDs returns the own performers of each of the markers, in the order of ids.
+func (qb *SceneMarkerStore) GetManyPerformerIDs(ctx context.Context, ids []int) ([][]int, error) {
+	byID := make(map[int][]int, len(ids))
+	table := sceneMarkersPerformersJoinTable
+	if err := batchExec(ids, defaultBatchSize, func(batch []int) error {
+		q := dialect.From(table).Prepared(true).
+			Select(table.Col(sceneMarkerIDColumn), table.Col(performerIDColumn)).
+			Where(table.Col(sceneMarkerIDColumn).In(batch)).
+			Order(table.Col(performerIDColumn).Asc())
+		const single = false
+		return queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
+			var markerID, performerID int
+			if err := rows.Scan(&markerID, &performerID); err != nil {
+				return err
+			}
+			byID[markerID] = append(byID[markerID], performerID)
+			return nil
+		})
+	}); err != nil {
+		return nil, err
+	}
+
+	ret := make([][]int, len(ids))
+	for i, id := range ids {
+		ret[i] = byID[id]
+	}
+	return ret, nil
 }
 
 func (qb *SceneMarkerStore) Count(ctx context.Context) (int, error) {

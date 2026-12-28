@@ -50,12 +50,18 @@ const nothing = "SELECT 0 WHERE 1 = 0"
 // Where returns the condition an object of this kind in its own table must meet.
 // It returns false if ctx has no limit.
 func Where(ctx context.Context, kind Kind) (string, bool) {
+	return ColumnWhere(ctx, fmt.Sprintf(`"%s"."id"`, tables[kind]), kind)
+}
+
+// ColumnWhere returns the condition an ID column referring to this kind must meet.
+// It returns false if ctx has no limit.
+func ColumnWhere(ctx context.Context, column string, kind Kind) (string, bool) {
 	l := models.LibraryLimitFromContext(ctx)
 	if l == nil {
 		return "", false
 	}
 
-	return fmt.Sprintf(`"%s"."id" IN (%s)`, tables[kind], visible(l, kind)), true
+	return fmt.Sprintf(`%s IN (%s)`, column, visible(l, kind)), true
 }
 
 // Apply limits a query that selects from the kind's table.

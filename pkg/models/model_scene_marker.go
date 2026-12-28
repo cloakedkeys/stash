@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 )
 
@@ -13,6 +14,9 @@ type SceneMarker struct {
 	SceneID      int       `json:"scene_id"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+
+	// PerformerIDs are the performers in the marker, apart from the performers of its scene.
+	PerformerIDs RelatedIDs `json:"performer_ids"`
 }
 
 func NewSceneMarker() SceneMarker {
@@ -23,6 +27,13 @@ func NewSceneMarker() SceneMarker {
 	}
 }
 
+// LoadPerformerIDs loads the marker's own performers.
+func (s *SceneMarker) LoadPerformerIDs(ctx context.Context, l PerformerIDLoader) error {
+	return s.PerformerIDs.load(func() ([]int, error) {
+		return l.GetPerformerIDs(ctx, s.ID)
+	})
+}
+
 // SceneMarkerPartial represents part of a SceneMarker object.
 // It is used to update the database entry.
 type SceneMarkerPartial struct {
@@ -31,6 +42,7 @@ type SceneMarkerPartial struct {
 	EndSeconds   OptionalFloat64
 	PrimaryTagID OptionalInt
 	TagIDs       *UpdateIDs
+	PerformerIDs *UpdateIDs
 	SceneID      OptionalInt
 	CreatedAt    OptionalTime
 	UpdatedAt    OptionalTime

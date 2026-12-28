@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 
+	"github.com/stashapp/stash/internal/api/loaders"
 	"github.com/stashapp/stash/internal/api/urlbuilders"
 	"github.com/stashapp/stash/pkg/models"
 )
@@ -38,6 +39,22 @@ func (r *sceneMarkerResolver) Tags(ctx context.Context, obj *models.SceneMarker)
 	}
 
 	return ret, err
+}
+
+func (r *sceneMarkerResolver) Performers(ctx context.Context, obj *models.SceneMarker) (ret []*models.Performer, err error) {
+	var ids []int
+	if obj.PerformerIDs.Loaded() {
+		ids = obj.PerformerIDs.List()
+	} else {
+		ids, err = loaders.From(ctx).SceneMarkerPerformerIDs.Load(obj.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	var errs []error
+	ret, errs = loaders.From(ctx).PerformerByID.LoadAll(ids)
+	return withoutNil(ret), firstError(errs)
 }
 
 func (r *sceneMarkerResolver) Stream(ctx context.Context, obj *models.SceneMarker) (string, error) {

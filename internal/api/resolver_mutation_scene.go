@@ -875,6 +875,12 @@ func (r *mutationResolver) SceneMarkerCreate(ctx context.Context, input SceneMar
 		return nil, fmt.Errorf("converting tag ids: %w", err)
 	}
 
+	performerIDs, err := stringslice.StringSliceToIntSlice(input.PerformerIds)
+	if err != nil {
+		return nil, fmt.Errorf("converting performer ids: %w", err)
+	}
+	newMarker.PerformerIDs = models.NewRelatedIDs(performerIDs)
+
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.SceneMarker
 
@@ -885,6 +891,9 @@ func (r *mutationResolver) SceneMarkerCreate(ctx context.Context, input SceneMar
 			return err
 		}
 		if err := objectsExist(ctx, r.repository.Tag.FindMany, tagIDs); err != nil {
+			return err
+		}
+		if err := objectsExist(ctx, r.repository.Performer.FindMany, performerIDs); err != nil {
 			return err
 		}
 
@@ -965,6 +974,11 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 		}
 	}
 
+	updatedMarker.PerformerIDs, err = translator.updateIds(input.PerformerIds, "performer_ids")
+	if err != nil {
+		return nil, fmt.Errorf("converting performer ids: %w", err)
+	}
+
 	fileDeleter := newSceneFileDeleter()
 
 	// Start the transaction and save the scene marker
@@ -989,6 +1003,11 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 		}
 		if err := linkedObjectExists(ctx, r.repository.Tag.Find, "tag", updatedMarker.PrimaryTagID); err != nil {
 			return err
+		}
+		if updatedMarker.PerformerIDs != nil {
+			if err := objectsExist(ctx, r.repository.Performer.FindMany, updatedMarker.PerformerIDs.IDs); err != nil {
+				return err
+			}
 		}
 
 		// Validate end_seconds
@@ -1053,6 +1072,8 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 	if filesChanged {
 		generateSavedMarker(ctx, markerID)
 	}
+
+	loaders.InvalidateSceneMarkerPerformers(ctx, markerID)
 
 	r.hookExecutor.ExecutePostHooks(ctx, markerID, hook.SceneMarkerUpdatePost, input, translator.getFields())
 	return r.getSceneMarker(ctx, markerID)

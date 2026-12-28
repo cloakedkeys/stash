@@ -1,6 +1,7 @@
 import * as GQL from "src/core/generated-graphql";
 import {
   GroupPerformersCriterionOption,
+  MarkerPerformersCriterionOption,
   PerformersCriterion,
 } from "src/models/list-filter/criteria/performers";
 import { CountryCriterion } from "src/models/list-filter/criteria/country";
@@ -160,6 +161,20 @@ const makePerformerSceneMarkersUrl = (
   if (!performer.id) return "#";
   const filter = new ListFilterModel(GQL.FilterMode.SceneMarkers, undefined);
   const criterion = new PerformersCriterion();
+  criterion.value.items = [
+    { id: performer.id, label: performer.name || `Performer ${performer.id}` },
+  ];
+
+  filter.criteria.push(criterion);
+  return `/scenes/markers?${filter.makeQueryParameters()}`;
+};
+
+// makeMarkerPerformerMarkersUrl links to the markers that have the performer
+// as one of their own.
+const makeMarkerPerformerMarkersUrl = (performer: INamedObject) => {
+  if (!performer.id) return "#";
+  const filter = new ListFilterModel(GQL.FilterMode.SceneMarkers, undefined);
+  const criterion = new PerformersCriterion(MarkerPerformersCriterionOption);
   criterion.value.items = [
     { id: performer.id, label: performer.name || `Performer ${performer.id}` },
   ];
@@ -564,6 +579,7 @@ const NavUtils = {
   makePerformerGalleriesUrl,
   makePerformerGroupsUrl,
   makePerformerSceneMarkersUrl,
+  makeMarkerPerformerMarkersUrl,
   makePerformersCountryUrl,
   makeStudioScenesUrl,
   makeStudioAudiosUrl,

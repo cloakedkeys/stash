@@ -56,6 +56,10 @@ type SceneMarkerReader interface {
 	SceneMarkerCounter
 
 	TagIDLoader
+	PerformerIDLoader
+
+	// GetManyPerformerIDs returns the performers of each of the markers, in the order of ids.
+	GetManyPerformerIDs(ctx context.Context, ids []int) ([][]int, error)
 
 	All(ctx context.Context) ([]*SceneMarker, error)
 	Wall(ctx context.Context, q *string) ([]*SceneMarker, error)

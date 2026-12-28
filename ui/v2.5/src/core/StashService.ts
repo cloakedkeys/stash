@@ -2528,6 +2528,26 @@ export const useSceneMarkerUpdate = () =>
     },
   });
 
+export const useUpdateSceneMarker = () =>
+  GQL.useUpdateSceneMarkerMutation({
+    update(cache, result, { variables }) {
+      if (!result.data?.sceneMarkerUpdate || !variables) return;
+
+      if (variables.input.scene_id) {
+        cache.evict({
+          id: cache.identify({
+            __typename: "Scene",
+            id: variables.input.scene_id,
+          }),
+          fieldName: "scene_markers",
+        });
+      }
+
+      evictTypeFields(cache, sceneMarkerMutationImpactedTypeFields);
+      evictQueries(cache, sceneMarkerMutationImpactedQueries);
+    },
+  });
+
 export const useBulkSceneMarkerUpdate = () =>
   GQL.useBulkSceneMarkerUpdateMutation({
     update(cache, result) {

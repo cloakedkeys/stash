@@ -1199,10 +1199,11 @@ func (qb *PerformerStore) Merge(ctx context.Context, source []int, destination i
 	}
 
 	performerTables := map[string]string{
-		performersScenesTable:    sceneIDColumn,
-		performersGalleriesTable: galleryIDColumn,
-		performersImagesTable:    imageIDColumn,
-		performersTagsTable:      tagIDColumn,
+		performersScenesTable:       sceneIDColumn,
+		performersGalleriesTable:    galleryIDColumn,
+		performersImagesTable:       imageIDColumn,
+		performersTagsTable:         tagIDColumn,
+		sceneMarkersPerformersTable: sceneMarkerIDColumn,
 	}
 
 	args = append(args, destination)

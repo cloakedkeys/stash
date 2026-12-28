@@ -47,6 +47,10 @@ import { Pagination, PaginationIndex } from "../List/Pagination";
 import { LoadedContent } from "../List/PagedList";
 import useFocus from "src/utils/focus";
 import { SidebarPerformersFilter } from "../List/Filters/PerformersFilter";
+import {
+  MarkerPerformersCriterionOption,
+  ScenePerformersCriterionOption,
+} from "src/models/list-filter/criteria/performers";
 import { SidebarTagsFilter } from "../List/Filters/TagsFilter";
 import { Button } from "react-bootstrap";
 import { IPlaySceneOptions, SceneQueue } from "src/models/sceneQueue";
@@ -233,6 +237,16 @@ const SidebarContent: React.FC<{
 
       <ScenesFilterSidebarSections>
         <SidebarPerformersFilter
+          title={<FormattedMessage id="performers_scene" />}
+          option={ScenePerformersCriterionOption}
+          filter={filter}
+          setFilter={setFilter}
+          filterHook={filterHook}
+        />
+        <SidebarPerformersFilter
+          title={<FormattedMessage id="performers_marker" />}
+          option={MarkerPerformersCriterionOption}
+          sectionID="marker_performers"
           filter={filter}
           setFilter={setFilter}
           filterHook={filterHook}

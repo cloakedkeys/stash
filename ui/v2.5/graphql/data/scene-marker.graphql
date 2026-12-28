@@ -22,6 +22,12 @@ fragment SceneMarkerData on SceneMarker {
     name
     color
   }
+
+  performers {
+    id
+    name
+    disambiguation
+  }
 }
 
 fragment SceneMarkerSceneData on Scene {

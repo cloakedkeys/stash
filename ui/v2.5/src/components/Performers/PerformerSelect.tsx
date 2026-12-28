@@ -71,6 +71,26 @@ function sortPerformersByRelevance(
   );
 }
 
+// putPerformersFirst lists the performers of first that match the input before
+// the other options, such as a marker's scene's performers in the marker form.
+export function putPerformersFirst<T extends Performer>(
+  input: string,
+  first: T[],
+  options: T[]
+): T[] {
+  const search = input.trim().toLowerCase();
+  const matching = first.filter(
+    (p) =>
+      !search ||
+      p.name.toLowerCase().includes(search) ||
+      (p.alias_list ?? []).some((a) => a.toLowerCase().includes(search))
+  );
+  if (matching.length === 0) return options;
+
+  const ids = new Set(matching.map((p) => p.id));
+  return [...matching, ...options.filter((p) => !ids.has(p.id))];
+}
+
 const performerSelectSort = PatchFunction(
   "PerformerSelect.sort",
   sortPerformersByRelevance
@@ -83,6 +103,8 @@ const _PerformerSelect: React.FC<
       hoverPlacementLabel?: Placement;
       hoverPlacementOptions?: Placement;
       excludeIds?: string[];
+      // listed before the other performers, when they match the input
+      firstPerformers?: Performer[];
       wrapValueContainer?: (
         children: React.ReactNode,
         performer: Performer
@@ -131,9 +153,14 @@ const _PerformerSelect: React.FC<
     filter.searchTerm = input;
 
     const query = await queryFindPerformersForSelect(filter);
-    return performerSelectSort(
+    const sorted: Performer[] = performerSelectSort(
       input,
       query.data.findPerformers.performers.filter(filterExcluded)
+    );
+    return putPerformersFirst(
+      input,
+      (props.firstPerformers ?? []).filter(filterExcluded),
+      sorted
     ).map(toOption);
   }
 

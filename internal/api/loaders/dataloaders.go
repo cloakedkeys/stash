@@ -56,6 +56,8 @@ type Loaders struct {
 	SceneNotDuplicateOf     *RelatedIDsLoader
 	SceneStashBoxRejections *StashBoxRejectionsLoader
 
+	SceneMarkerPerformerIDs *RelatedIDsLoader
+
 	AudioByID         *AudioLoader
 	AudioIDsByFileID  *FileIDsRelatedIDsLoader
 	AudioFiles        *RelatedFileIDsLoader
@@ -119,6 +121,11 @@ func (m Middleware) Middleware(next http.Handler) http.Handler {
 				wait:     wait,
 				maxBatch: maxBatch,
 				fetch:    m.fetchSceneNotDuplicateOf(ctx),
+			},
+			SceneMarkerPerformerIDs: &RelatedIDsLoader{
+				wait:     wait,
+				maxBatch: maxBatch,
+				fetch:    m.fetchSceneMarkerPerformerIDs(ctx),
 			},
 			SceneIDsByFileID: &FileIDsRelatedIDsLoader{
 				wait:     wait,
@@ -375,6 +382,17 @@ func (m Middleware) fetchSceneNotDuplicateOf(ctx context.Context) func(keys []in
 		err := m.Repository.WithDB(ctx, func(ctx context.Context) error {
 			var err error
 			ret, err = m.Repository.Scene.GetManyNotDuplicateOf(ctx, keys)
+			return err
+		})
+		return ret, toErrorSlice(err)
+	}
+}
+
+func (m Middleware) fetchSceneMarkerPerformerIDs(ctx context.Context) func(keys []int) ([][]int, []error) {
+	return func(keys []int) (ret [][]int, errs []error) {
+		err := m.Repository.WithDB(ctx, func(ctx context.Context) error {
+			var err error
+			ret, err = m.Repository.SceneMarker.GetManyPerformerIDs(ctx, keys)
 			return err
 		})
 		return ret, toErrorSlice(err)
@@ -837,6 +855,18 @@ func InvalidatePerformerImages(ctx context.Context, ids ...int) {
 	}
 	for _, id := range ids {
 		ldrs.PerformerImages.Clear(id)
+	}
+}
+
+// InvalidateSceneMarkerPerformers makes later mutation fields in the same
+// request see the changed performers of the markers.
+func InvalidateSceneMarkerPerformers(ctx context.Context, ids ...int) {
+	ldrs, ok := ctx.Value(loadersCtxKey).(Loaders)
+	if !ok || ldrs.SceneMarkerPerformerIDs == nil {
+		return
+	}
+	for _, id := range ids {
+		ldrs.SceneMarkerPerformerIDs.Clear(id)
 	}
 }
 

@@ -690,6 +690,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
           <Tab.Pane eventKey="scene-markers-panel">
             <SceneMarkersPanel
               sceneId={scene.id}
+              scenePerformers={scene.performers}
               onClickMarker={onClickMarker}
               onLoopMarker={onLoopMarker}
               isVisible={activeTabKey === "scene-markers-panel"}

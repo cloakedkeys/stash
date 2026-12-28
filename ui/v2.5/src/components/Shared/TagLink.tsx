@@ -69,7 +69,13 @@ const CommonLinkComponent: React.FC<ICommonLinkProps> = ({
 
 interface IPerformerLinkProps {
   performer: INamedObject & { disambiguation?: string | null };
-  linkType?: "scene" | "audio" | "gallery" | "image" | "scene_marker";
+  linkType?:
+    | "scene"
+    | "audio"
+    | "gallery"
+    | "image"
+    | "scene_marker"
+    | "marker_performer";
   className?: string;
 }
 
@@ -90,6 +96,8 @@ export const PerformerLink: React.FC<IPerformerLinkProps> = ({
         return NavUtils.makePerformerImagesUrl(performer);
       case "scene_marker":
         return NavUtils.makePerformerSceneMarkersUrl(performer);
+      case "marker_performer":
+        return NavUtils.makeMarkerPerformerMarkersUrl(performer);
       // case "scene":
       default:
         return NavUtils.makePerformerScenesUrl(performer);
