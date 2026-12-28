@@ -43,19 +43,7 @@ func (i *Importer) PreImport(ctx context.Context) error {
 		return err
 	}
 
-	if err := i.populateStudio(ctx); err != nil {
-		return err
-	}
-
 	if err := i.populateGalleries(ctx); err != nil {
-		return err
-	}
-
-	if err := i.populatePerformers(ctx); err != nil {
-		return err
-	}
-
-	if err := i.populateTags(ctx); err != nil {
 		return err
 	}
 
@@ -343,7 +331,30 @@ func (i *Importer) FindExistingID(ctx context.Context) (*int, error) {
 	return nil, nil
 }
 
+// populateRefs finds the objects the image links to, and makes the missing
+// ones when asked to. It runs only when the image is created or updated, so
+// nothing is made for one that is skipped as a duplicate.
+func (i *Importer) populateRefs(ctx context.Context) error {
+	if err := i.populateStudio(ctx); err != nil {
+		return err
+	}
+
+	if err := i.populatePerformers(ctx); err != nil {
+		return err
+	}
+
+	if err := i.populateTags(ctx); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (i *Importer) Create(ctx context.Context) (*int, error) {
+	if err := i.populateRefs(ctx); err != nil {
+		return nil, err
+	}
+
 	var fileIDs []models.FileID
 	for _, f := range i.image.Files.List() {
 		fileIDs = append(fileIDs, f.Base().ID)
@@ -364,6 +375,10 @@ func (i *Importer) Create(ctx context.Context) (*int, error) {
 }
 
 func (i *Importer) Update(ctx context.Context, id int) error {
+	if err := i.populateRefs(ctx); err != nil {
+		return err
+	}
+
 	image := i.image
 	image.ID = id
 	i.ID = id

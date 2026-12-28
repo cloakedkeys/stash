@@ -54,31 +54,11 @@ func (i *Importer) PreImport(ctx context.Context) error {
 		return err
 	}
 
-	if err := i.populateVoiceActors(ctx); err != nil {
-		return err
-	}
-
 	if err := i.populateFiles(ctx); err != nil {
 		return err
 	}
 
-	if err := i.populateStudio(ctx); err != nil {
-		return err
-	}
-
 	if err := i.populateGalleries(ctx); err != nil {
-		return err
-	}
-
-	if err := i.populatePerformers(ctx); err != nil {
-		return err
-	}
-
-	if err := i.populateTags(ctx); err != nil {
-		return err
-	}
-
-	if err := i.populateGroups(ctx); err != nil {
 		return err
 	}
 
@@ -566,7 +546,38 @@ func sameSeconds(a, b *float64) bool {
 	return *a == *b
 }
 
+// populateRefs finds the objects the scene links to, and makes the missing
+// ones when asked to. It runs only when the scene is created or updated, so
+// nothing is made for one that is skipped as a duplicate.
+func (i *Importer) populateRefs(ctx context.Context) error {
+	if err := i.populateVoiceActors(ctx); err != nil {
+		return err
+	}
+
+	if err := i.populateStudio(ctx); err != nil {
+		return err
+	}
+
+	if err := i.populatePerformers(ctx); err != nil {
+		return err
+	}
+
+	if err := i.populateTags(ctx); err != nil {
+		return err
+	}
+
+	if err := i.populateGroups(ctx); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (i *Importer) Create(ctx context.Context) (*int, error) {
+	if err := i.populateRefs(ctx); err != nil {
+		return nil, err
+	}
+
 	var fileIDs []models.FileID
 	for _, f := range i.scene.Files.List() {
 		fileIDs = append(fileIDs, f.Base().ID)
@@ -581,6 +592,10 @@ func (i *Importer) Create(ctx context.Context) (*int, error) {
 }
 
 func (i *Importer) Update(ctx context.Context, id int) error {
+	if err := i.populateRefs(ctx); err != nil {
+		return err
+	}
+
 	var old *models.Scene
 	if i.Paths != nil {
 		var err error
