@@ -39,6 +39,22 @@ type SceneGroup struct {
 	SceneIndex int    `json:"scene_index,omitempty"`
 }
 
+// RejectedStashID is a stash-box scene that a scene isn't, although the
+// stash-box may return it as a match.
+type RejectedStashID struct {
+	Endpoint string `json:"endpoint"`
+	StashID  string `json:"stash_id"`
+}
+
+// SceneFileRef finds a scene by the path of its primary file. Several scenes
+// can use parts of one file, so a scene that is a part also gives its start
+// and end.
+type SceneFileRef struct {
+	Path      string   `json:"path"`
+	StartTime *float64 `json:"start_time,omitempty"`
+	EndTime   *float64 `json:"end_time,omitempty"`
+}
+
 type Scene struct {
 	Favorite bool   `json:"favorite,omitempty"`
 	Title    string `json:"title,omitempty"`
@@ -87,6 +103,11 @@ type Scene struct {
 
 	PlayDuration float64          `json:"play_duration,omitempty"`
 	StashIDs     []models.StashID `json:"stash_ids,omitempty"`
+
+	// stash-box scenes that this scene isn't
+	RejectedStashIDs []RejectedStashID `json:"rejected_stash_ids,omitempty"`
+	// other scenes that aren't duplicates of this one
+	NotDuplicateOf []SceneFileRef `json:"not_duplicate_of,omitempty"`
 
 	CustomFields map[string]interface{} `json:"custom_fields,omitempty"`
 }
