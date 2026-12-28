@@ -6,6 +6,7 @@ import * as GQL from "src/core/generated-graphql";
 import NavUtils from "src/utils/navigation";
 import TextUtils from "src/utils/text";
 import { GridCard } from "../Shared/GridCard/GridCard";
+import { OrganizedBadge } from "../Shared/GridCard/OrganizedBadge";
 import { CountryFlag } from "../Shared/CountryFlag";
 import { HoverPopover } from "../Shared/HoverPopover";
 import { Icon } from "../Shared/Icon";
@@ -157,7 +158,8 @@ const PerformerCardPopovers: React.FC<IPerformerCardProps> = PatchComponent(
       performer.gallery_count ||
       performer.tags.length > 0 ||
       performer.o_counter ||
-      performer.group_count
+      performer.group_count ||
+      performer.organized
     ) {
       return (
         <>
@@ -169,6 +171,7 @@ const PerformerCardPopovers: React.FC<IPerformerCardProps> = PatchComponent(
             {maybeRenderGalleriesPopoverButton()}
             {maybeRenderTagPopoverButton()}
             {maybeRenderOCounter()}
+            {performer.organized && <OrganizedBadge />}
           </ButtonGroup>
         </>
       );

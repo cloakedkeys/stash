@@ -125,6 +125,29 @@ describe("gallery reader image window", () => {
     expect(resized[7].mounted).toBe(false);
   });
 
+  it("caps videos and their placeholders to the reader viewport without shrinking images", () => {
+    const portrait = { width: 1080, height: 1920 };
+    const mixed = [{ ...portrait, isVideo: true }, portrait];
+    const layout = readerLayout(mixed, 844, 0, 334);
+    expect(layout[0]).toMatchObject({ height: 334, mounted: true });
+    expect(layout[1].height).toBeCloseTo(1500.44);
+    expect(layout[1].mounted).toBe(true);
+
+    const scrolled = readerLayout(mixed, 844, 1200, 334);
+    expect(scrolled[0]).toMatchObject({ height: 334, mounted: false });
+    const rotated = readerLayout(mixed, 390, 0, 788);
+    expect(rotated[0].height).toBeCloseTo(693.33);
+  });
+
+  it.each([
+    0, -1,
+  ])("keeps video placeholders when the viewport height is %i", (viewportHeight) => {
+    const video = { width: 400, height: 600, isVideo: true };
+    const layout = readerLayout([video, video], 200, 0, viewportHeight);
+    expect(layout.map((page) => page.height)).toEqual([300, 300]);
+    expect(layout[1].mounted).toBe(false);
+  });
+
   it("uses a stable fallback until missing dimensions are known", () => {
     expect(readerLayout([{ width: 0, height: 0 }], 300, 0, 600)[0].height).toBe(
       450

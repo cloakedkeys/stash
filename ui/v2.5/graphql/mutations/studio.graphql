@@ -29,3 +29,9 @@ mutation StudioUserDataUpdate($input: UserRatingFavoriteInput!) {
     ...StudioData
   }
 }
+
+mutation StudioMerge($input: StudioMergeInput!) {
+  studioMerge(input: $input) {
+    ...StudioData
+  }
+}

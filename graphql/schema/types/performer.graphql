@@ -16,6 +16,8 @@ type Performer {
   id: ID!
   name: String!
   disambiguation: String
+  "sorts by this instead of the name. It isn't shown in lists or searched."
+  sort_name: String
   url: String @deprecated(reason: "Use urls")
   urls: [String!]
   gender: GenderEnum
@@ -39,6 +41,7 @@ type Performer {
   favorite: Boolean!
   tags: [Tag!]!
   ignore_auto_tag: Boolean!
+  organized: Boolean!
 
   image_path: String # Resolver
   "Other portraits, in display order. Loaded only when requested."
@@ -83,6 +86,8 @@ type Performer {
 input PerformerCreateInput {
   name: String!
   disambiguation: String
+  "sorts by this instead of the name. It isn't shown in lists or searched."
+  sort_name: String
   url: String @deprecated(reason: "Use urls")
   urls: [String!]
   gender: GenderEnum
@@ -121,6 +126,7 @@ input PerformerCreateInput {
   hair_color: String
   weight: Int
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  organized: Boolean @hasRole(role: ADMIN)
 
   custom_fields: Map
 }
@@ -129,6 +135,8 @@ input PerformerUpdateInput {
   id: ID!
   name: String
   disambiguation: String
+  "sorts by this instead of the name. It isn't shown in lists or searched."
+  sort_name: String
   url: String @deprecated(reason: "Use urls")
   urls: [String!]
   gender: GenderEnum
@@ -167,6 +175,7 @@ input PerformerUpdateInput {
   hair_color: String
   weight: Int
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  organized: Boolean @hasRole(role: ADMIN)
 
   custom_fields: CustomFieldsInput
 }
@@ -180,6 +189,8 @@ input BulkPerformerUpdateInput {
   clientMutationId: String
   ids: [ID!]
   disambiguation: String
+  "sorts by this instead of the name. It isn't shown in lists or searched."
+  sort_name: String
   url: String @deprecated(reason: "Use urls")
   urls: BulkUpdateStrings
   gender: GenderEnum
@@ -210,6 +221,7 @@ input BulkPerformerUpdateInput {
   hair_color: String
   weight: Int
   ignore_auto_tag: Boolean @hasRole(role: ADMIN)
+  organized: Boolean @hasRole(role: ADMIN)
 
   custom_fields: CustomFieldsInput
 }

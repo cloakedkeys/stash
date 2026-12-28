@@ -471,6 +471,11 @@ func (s *Manager) generateScreenshot(ctx context.Context, sceneId string, at *fl
 
 type AutoTagMetadataInput struct {
 	LongestMatchOnly bool `json:"longest_match_only"`
+	// Also match aliases of performers. Implies LongestMatchOnly.
+	UsePerformerAliases bool `json:"use_performer_aliases"`
+	// Set the date in the name of a file, if it has none yet. Only used when
+	// auto tagging files.
+	SetDate bool `json:"set_date"`
 	// Paths to tag, null for all files
 	Paths []string `json:"paths"`
 	// IDs of performers to tag files with, or "*" for all
