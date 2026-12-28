@@ -398,6 +398,41 @@ func TestImporterUpdateParentLoop(t *testing.T) {
 	db.Studio.AssertNotCalled(t, "Update", testCtx, mock.Anything)
 }
 
+func TestImporterFailOnMissingParent(t *testing.T) {
+	db := mocks.NewDatabase()
+
+	i := Importer{
+		ReaderWriter:        db.Studio,
+		TagWriter:           db.Tag,
+		MissingRefBehaviour: models.ImportMissingRefEnumCreate,
+		FailOnMissingParent: true,
+		Input: jsonschema.Studio{
+			Name:         studioName,
+			ParentStudio: "laterParentStudio",
+			Tags:         []string{missingTagName},
+		},
+	}
+
+	// Missing parent studio returns ErrParentStudioNotExist before creating tag.
+	db.Studio.On("FindByName", testCtx, "laterParentStudio", false).Return(nil, nil).Once()
+	require.ErrorIs(t, importRefs(&i), ErrParentStudioNotExist)
+	db.Tag.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
+
+	// Once the parent studio exists, missing tag is created.
+	db.Studio.On("FindByName", testCtx, "laterParentStudio", false).Return(&models.Studio{ID: existingStudioID}, nil).Once()
+	db.Tag.On("FindByNames", testCtx, []string{missingTagName}, false).Return(nil, nil).Once()
+	db.Tag.On("Create", testCtx, mock.AnythingOfType("*models.CreateTagInput")).Run(func(args mock.Arguments) {
+		tg := args.Get(1).(*models.CreateTagInput)
+		tg.Tag.ID = existingTagID
+	}).Return(nil).Once()
+
+	require.NoError(t, importRefs(&i))
+	require.NotNil(t, i.studio.ParentID)
+	assert.Equal(t, existingStudioID, *i.studio.ParentID)
+	assert.Equal(t, []int{existingTagID}, i.studio.TagIDs.List())
+	db.AssertExpectations(t)
+}
+
 // importRefs runs the import up to where the item is written: the objects it
 // links to are only looked up then.
 func importRefs(i *Importer) error {

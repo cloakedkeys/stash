@@ -26,6 +26,7 @@ type Importer struct {
 	TagWriter           models.TagFinderCreator
 	Input               jsonschema.Studio
 	MissingRefBehaviour models.ImportMissingRefEnum
+	FailOnMissingParent bool
 
 	ID           int
 	studio       models.Studio
@@ -126,7 +127,7 @@ func (i *Importer) populateParentStudio(ctx context.Context) error {
 		}
 
 		if studio == nil {
-			if i.MissingRefBehaviour == models.ImportMissingRefEnumFail {
+			if i.FailOnMissingParent || i.MissingRefBehaviour == models.ImportMissingRefEnumFail {
 				return ErrParentStudioNotExist
 			}
 

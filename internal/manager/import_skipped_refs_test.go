@@ -137,9 +137,7 @@ func TestImportSkippedItemsCreateNoRefs(t *testing.T) {
 	// overwriting writes the items, so their links are made
 	importAll(ImportDuplicateEnumOverwrite)
 	got = current()
-	// a group with a missing studio isn't imported at all: groups are first
-	// imported with "Fail", and only those waiting for a sub-group again
-	require.ElementsMatch(t, []string{"Studio", "New parent studio", "New scene studio", "New gallery studio", "New image studio", "New audio studio"}, got.studios)
+	require.ElementsMatch(t, []string{"Studio", "New parent studio", "New group studio", "New scene studio", "New gallery studio", "New image studio", "New audio studio"}, got.studios)
 	require.ElementsMatch(t, []string{"Group", "New group", "New audio group"}, got.groups)
 	require.ElementsMatch(t, performers, got.performers)
 	require.ElementsMatch(t, []string{"New tag", "New story tag"}, got.tags)
