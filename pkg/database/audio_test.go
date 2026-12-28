@@ -4511,12 +4511,14 @@ func TestAudioStore_MergeUserData(t *testing.T) {
 		require.NoError(t, err)
 		_, err = qb.UpdatePartial(ctx, source.ID, models.AudioPartial{
 			Rating:       models.NewOptionalInt(sourceRating),
+			Favorite:     models.NewOptionalBool(true),
 			ResumeTime:   models.NewOptionalFloat64(15),
 			PlayDuration: models.NewOptionalFloat64(2),
 		})
 		require.NoError(t, err)
 		_, err = qb.UpdatePartial(otherCtx, source.ID, models.AudioPartial{
 			Rating:       models.NewOptionalInt(otherSourceRating),
+			Favorite:     models.NewOptionalBool(true),
 			ResumeTime:   models.NewOptionalFloat64(20),
 			PlayDuration: models.NewOptionalFloat64(7),
 		})
@@ -4538,11 +4540,14 @@ func TestAudioStore_MergeUserData(t *testing.T) {
 		merged, err := qb.Find(ctx, destination.ID)
 		require.NoError(t, err)
 		assert.Equal(t, &destinationRating, merged.Rating)
+		// a favorite if one of them was
+		assert.True(t, merged.Favorite)
 		assert.Equal(t, 5.0, merged.ResumeTime)
 		assert.Equal(t, 12.0, merged.PlayDuration)
 		merged, err = qb.Find(otherCtx, destination.ID)
 		require.NoError(t, err)
 		assert.Equal(t, &otherSourceRating, merged.Rating)
+		assert.True(t, merged.Favorite)
 		assert.Equal(t, 20.0, merged.ResumeTime)
 		assert.Equal(t, 7.0, merged.PlayDuration)
 
