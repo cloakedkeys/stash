@@ -1395,11 +1395,12 @@ func (qb *AudioStore) MergeUserData(ctx context.Context, destinationID int, sour
 	}
 
 	table := audioUserData.goquTable()
-	q := dialect.Insert(table).Cols(audioIDColumn, userIDColumn, "rating", "resume_time", "play_duration").FromQuery(
+	q := dialect.Insert(table).Cols(audioIDColumn, userIDColumn, "rating", "favorite", "resume_time", "play_duration").FromQuery(
 		dialect.From(table).Select(
 			goqu.V(destinationID),
 			table.Col(userIDColumn),
 			table.Col("rating"),
+			table.Col("favorite"),
 			table.Col("resume_time"),
 			table.Col("play_duration"),
 		).Where(table.Col(audioIDColumn).In(sourceIDs)),
@@ -1407,6 +1408,7 @@ func (qb *AudioStore) MergeUserData(ctx context.Context, destinationID int, sour
 		"rating":        goqu.L("COALESCE(rating, excluded.rating)"),
 		"resume_time":   goqu.L("CASE WHEN resume_time = 0 THEN excluded.resume_time ELSE resume_time END"),
 		"play_duration": goqu.L("play_duration + excluded.play_duration"),
+		"favorite":      goqu.L("favorite OR excluded.favorite"),
 	}))
 
 	if _, err := exec(ctx, q); err != nil {

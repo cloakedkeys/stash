@@ -1,5 +1,6 @@
 fragment SlimSceneData on Scene {
   favorite
+  watch_later_at
   id
   title
   code

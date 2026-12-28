@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Form } from "react-bootstrap";
 import { useIntl } from "react-intl";
-import { useBulkSceneUpdate } from "src/core/StashService";
+import {
+  evictUpdatedScenes,
+  mutateBulkSceneUpdateIDs,
+  useBulkSceneUpdate,
+} from "src/core/StashService";
 import * as GQL from "src/core/generated-graphql";
 import { StudioSelect } from "../Shared/Select";
 import { ModalComponent } from "../Shared/Modal";
 import { MultiSet } from "../Shared/MultiSet";
 import { useToast } from "src/hooks/Toast";
 import { useIsAdmin } from "src/hooks/CurrentUser";
-import { RatingSystem } from "../Shared/Rating/RatingSystem";
 import {
-  getAggregateInputValue,
   getAggregateGroupIds,
   getAggregatePerformerIds,
   getAggregateStateObject,
@@ -18,6 +20,7 @@ import {
   getAggregateStudioId,
 } from "src/utils/bulkUpdate";
 import { faPencilAlt } from "@fortawesome/free-solid-svg-icons";
+import { BulkUpdateRating, useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import { IndeterminateCheckbox } from "../Shared/IndeterminateCheckbox";
 import { BulkUpdateFormGroup, BulkUpdateTextInput } from "../Shared/BulkUpdate";
 import { BulkUpdateDateInput } from "../Shared/DateInput";
@@ -27,7 +30,13 @@ import { sceneLockableFields } from "src/components/Scenes/lockableFields";
 interface IListOperationProps {
   selected: GQL.SlimSceneDataFragment[];
   onClose: (applied: boolean) => void;
+  // Only the ids of the selected scenes are loaded, so their current values
+  // aren't shown, and the edit is sent in parts.
+  idsOnly?: boolean;
 }
+
+// what the current values are worked out from when only ids are loaded
+const noItems: never[] = [];
 
 const sceneFields = [
   "favorite",
@@ -84,6 +93,20 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
 
   const unsetDisabled = props.selected.length < 2;
 
+  const edit = useIdsOnlyEdit({
+    idsOnly: props.idsOnly,
+    count: props.selected.length,
+    singularId: "scene",
+    pluralId: "scenes",
+    typeName: "scene",
+    icon: faPencilAlt,
+    mutate: mutateBulkSceneUpdateIDs,
+    evict: evictUpdatedScenes,
+    onClose: props.onClose,
+  });
+  const { idsOnly } = edit;
+  const loaded = idsOnly ? noItems : props.selected;
+
   const [updateScenes] = useBulkSceneUpdate();
 
   // Network state
@@ -91,11 +114,11 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
 
   const aggregateState = useMemo(() => {
     const updateState: Partial<GQL.BulkSceneUpdateInput> = {};
-    const state = props.selected;
-    updateState.studio_id = getAggregateStudioId(props.selected);
-    const updateTagIds = getAggregateTagIds(props.selected);
-    const updatePerformerIds = getAggregatePerformerIds(props.selected);
-    const updateGroupIds = getAggregateGroupIds(props.selected);
+    const state = loaded;
+    updateState.studio_id = getAggregateStudioId(loaded);
+    const updateTagIds = getAggregateTagIds(loaded);
+    const updatePerformerIds = getAggregatePerformerIds(loaded);
+    const updateGroupIds = getAggregateGroupIds(loaded);
     let first = true;
 
     state.forEach((scene: GQL.SlimSceneDataFragment) => {
@@ -109,7 +132,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
       performerIds: updatePerformerIds,
       groupIds: updateGroupIds,
     };
-  }, [props.selected]);
+  }, [loaded]);
 
   // update initial state from aggregate
   useEffect(() => {
@@ -129,6 +152,8 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
   // changed fields that are locked on some selected scenes, which the
   // backend skips for those scenes
   const changedLockedFields = useMemo(() => {
+    // which scenes have locked fields isn't known
+    if (idsOnly) return [];
     const changed = lockableInputFields.filter((field) => {
       // these input keys are shared by the bulk update input
       const key = sceneLockableFields[field]
@@ -143,14 +168,16 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
     if (idsChanged(tagIds)) changed.push(GQL.SceneLockableField.Tags);
     if (idsChanged(groupIds)) changed.push(GQL.SceneLockableField.Groups);
     return changed;
-  }, [updateInput, aggregateState, performerIds, tagIds, groupIds]);
+  }, [updateInput, aggregateState, performerIds, tagIds, groupIds, idsOnly]);
 
   // number of selected scenes where a changed field is locked
   const lockedSceneCount = useMemo(
     () =>
-      props.selected.filter((s) =>
-        s.locked_fields.some((f) => changedLockedFields.includes(f))
-      ).length,
+      changedLockedFields.length === 0
+        ? 0
+        : props.selected.filter((s) =>
+            s.locked_fields.some((f) => changedLockedFields.includes(f))
+          ).length,
     [changedLockedFields, props.selected]
   );
 
@@ -186,7 +213,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
 
     // we don't have unset functionality for the rating star control
     // so need to determine if we are setting a rating or not
-    sceneInput.rating100 = getAggregateInputValue(
+    sceneInput.rating100 = edit.ratingInput(
       updateInput.rating100,
       aggregateState.state.rating100
     );
@@ -200,6 +227,11 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
   }
 
   async function onSave() {
+    if (idsOnly) {
+      edit.start(getSceneInput());
+      return;
+    }
+
     setIsUpdating(true);
     try {
       await updateScenes({ variables: { input: getSceneInput() } });
@@ -226,21 +258,16 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
   }
 
   function render() {
+    if (edit.runDialog) return edit.runDialog;
+
     return (
       <ModalComponent
         show
         icon={faPencilAlt}
-        header={intl.formatMessage(
-          { id: "dialogs.edit_entity_count_title" },
-          {
-            count: props?.selected?.length ?? 1,
-            singularEntity: intl.formatMessage({ id: "scene" }),
-            pluralEntity: intl.formatMessage({ id: "scenes" }),
-          }
-        )}
+        header={edit.header}
         accept={{
           onClick: onSave,
-          text: intl.formatMessage({ id: "actions.apply" }),
+          text: edit.applyText,
         }}
         disabled={isUpdating || !!dateError || !!productionDateError}
         cancel={{
@@ -258,6 +285,9 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
             )}
           </Alert>
         )}
+        {edit.note(
+          intl.formatMessage({ id: "dialogs.bulk_edit_ids_only_locked" })
+        )}
         <Form>
           <Form.Group controlId="favorite">
             <IndeterminateCheckbox
@@ -267,12 +297,19 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
             />
           </Form.Group>
           <BulkUpdateFormGroup name="rating">
-            <RatingSystem
+            <BulkUpdateRating
               value={updateInput.rating100}
-              onSetRating={(value) =>
-                setUpdateField({ rating100: value ?? undefined })
-              }
+              idsOnly={idsOnly}
+              changed={edit.ratingChanged}
               disabled={isUpdating}
+              onSetRating={(value) => {
+                setUpdateField({ rating100: value });
+                edit.setRatingChanged(true);
+              }}
+              onUnset={() => {
+                setUpdateField({ rating100: undefined });
+                edit.setRatingChanged(false);
+              }}
             />
           </BulkUpdateFormGroup>
 
@@ -342,6 +379,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
               mode={performerIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(performerIds.mode, "performers")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="groups" inline={false}>
@@ -359,6 +397,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
               mode={groupIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(groupIds.mode, "groups")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="tags" inline={false}>
@@ -377,6 +416,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
               mode={tagIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(tagIds.mode, "tags")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="details" inline={false}>

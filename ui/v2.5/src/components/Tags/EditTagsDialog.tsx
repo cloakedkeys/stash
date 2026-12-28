@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Form } from "react-bootstrap";
 import { FormattedMessage, useIntl } from "react-intl";
-import { useBulkTagUpdate } from "src/core/StashService";
+import {
+  evictUpdatedTags,
+  mutateBulkTagUpdateIDs,
+  useBulkTagUpdate,
+} from "src/core/StashService";
+import { useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "../Shared/Modal";
 import { useToast } from "src/hooks/Toast";
@@ -24,6 +29,7 @@ function Tags(props: {
   existingTagIds: string[] | undefined;
   tagIDs: GQL.BulkUpdateIds;
   setTagIDs: (value: React.SetStateAction<GQL.BulkUpdateIds>) => void;
+  warning?: React.ReactNode;
 }) {
   const {
     isUpdating,
@@ -53,6 +59,7 @@ function Tags(props: {
         mode={tagIDs.mode}
         menuPortalTarget={document.body}
       />
+      {props.warning}
     </Form.Group>
   );
 }
@@ -60,6 +67,9 @@ function Tags(props: {
 interface IListOperationProps {
   selected: (GQL.TagDataFragment | GQL.TagListDataFragment)[];
   onClose: (applied: boolean) => void;
+  // Only the ids of the selected items are loaded, so their current values
+  // aren't shown, and the edit is sent in parts.
+  idsOnly?: boolean;
 }
 
 const tagFields = [
@@ -89,6 +99,9 @@ const ChangeField: React.FC<
     {active && <div className="ml-4 mt-2">{children}</div>}
   </Form.Group>
 );
+
+// what the current values are worked out from when only ids are loaded
+const noItems: never[] = [];
 
 export const EditTagsDialog: React.FC<IListOperationProps> = (
   props: IListOperationProps
@@ -123,6 +136,20 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
 
   const unsetDisabled = props.selected.length < 2;
 
+  const edit = useIdsOnlyEdit({
+    idsOnly: props.idsOnly,
+    count: props.selected.length,
+    singularId: "tag",
+    pluralId: "tags",
+    typeName: "tag",
+    icon: faPencilAlt,
+    mutate: mutateBulkTagUpdateIDs,
+    evict: evictUpdatedTags,
+    onClose: props.onClose,
+  });
+  const { idsOnly } = edit;
+  const loaded = idsOnly ? noItems : props.selected;
+
   const [updateTags] = useBulkTagUpdate(getTagInput());
 
   // Network state
@@ -154,6 +181,11 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
   }
 
   async function onSave() {
+    if (idsOnly) {
+      edit.start(getTagInput());
+      return;
+    }
+
     setIsUpdating(true);
     try {
       await updateTags();
@@ -175,7 +207,7 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
   useEffect(() => {
     const updateState: GQL.BulkTagUpdateInput = {};
 
-    const state = props.selected;
+    const state = loaded;
     let updateParentTagIds: string[] = [];
     let updateChildTagIds: string[] = [];
     let first = true;
@@ -198,24 +230,19 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
     setExistingChildTagIds(updateChildTagIds);
     setAggregateState(updateState);
     setUpdateInput(updateState);
-  }, [props.selected]);
+  }, [loaded]);
+
+  if (edit.runDialog) return edit.runDialog;
 
   return (
     <ModalComponent
       dialogClassName="edit-tags-dialog"
       show
       icon={faPencilAlt}
-      header={intl.formatMessage(
-        { id: "dialogs.edit_entity_count_title" },
-        {
-          count: props?.selected?.length ?? 1,
-          singularEntity: intl.formatMessage({ id: "tag" }),
-          pluralEntity: intl.formatMessage({ id: "tags" }),
-        }
-      )}
+      header={edit.header}
       accept={{
         onClick: onSave,
-        text: intl.formatMessage({ id: "actions.apply" }),
+        text: edit.applyText,
       }}
       cancel={{
         onClick: () => props.onClose(false),
@@ -224,6 +251,7 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
       }}
       isRunning={isUpdating}
     >
+      {edit.note()}
       <Form>
         <Form.Group controlId="favorite">
           <IndeterminateCheckbox
@@ -251,6 +279,7 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
           existingTagIds={existingParentTagIds}
           tagIDs={parentTagIDs}
           setTagIDs={setParentTagIDs}
+          warning={edit.setWarning(parentTagIDs.mode, "parent_tags")}
         />
 
         <Tags
@@ -260,6 +289,7 @@ export const EditTagsDialog: React.FC<IListOperationProps> = (
           existingTagIds={existingChildTagIds}
           tagIDs={childTagIDs}
           setTagIDs={setChildTagIDs}
+          warning={edit.setWarning(childTagIDs.mode, "sub_tags")}
         />
 
         <ChangeField

@@ -87,13 +87,13 @@ func performImport(ctx context.Context, i importer, duplicateBehaviour ImportDup
 		// must be overwriting
 		id = *existing
 		if err := i.Update(ctx, id); err != nil {
-			return fmt.Errorf("error updating existing object: %v", err)
+			return fmt.Errorf("error updating existing object: %w", err)
 		}
 	} else {
 		// creating
 		createdID, err := i.Create(ctx)
 		if err != nil {
-			return fmt.Errorf("error creating object: %v", err)
+			return fmt.Errorf("error creating object: %w", err)
 		}
 
 		id = *createdID

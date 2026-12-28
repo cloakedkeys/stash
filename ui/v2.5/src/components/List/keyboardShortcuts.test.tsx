@@ -11,9 +11,10 @@ import {
 } from "./keyboardShortcuts";
 import { ListOperationButtons } from "./ListOperationButtons";
 
-const { effects, bindings } = vi.hoisted(() => ({
+const { effects, bindings, user } = vi.hoisted(() => ({
   effects: [] as (() => undefined | (() => void))[],
   bindings: new Map<string, (...events: KeyboardEvent[]) => void>(),
+  user: { canModify: true },
 }));
 
 vi.mock("react", async (importOriginal) => ({
@@ -29,7 +30,7 @@ vi.mock("mousetrap", () => ({
 }));
 vi.mock("../Shared/Icon", () => ({ Icon: () => null }));
 vi.mock("src/hooks/CurrentUser", () => ({
-  useCanModify: () => true,
+  useCanModify: () => user.canModify,
   useCanAdminister: () => true,
 }));
 
@@ -45,6 +46,7 @@ function mount(element: React.ReactElement) {
 beforeEach(() => {
   effects.length = 0;
   bindings.clear();
+  user.canModify = true;
 });
 
 it("keeps page actions before selection, after deselection, and after list unmount", () => {
@@ -184,4 +186,37 @@ it("reserves f for favourite on detail pages and filters elsewhere", () => {
   }
   expect(filter).toHaveBeenCalledTimes(2);
   expect(event.preventDefault).toHaveBeenCalledTimes(2);
+});
+
+it("doesn't edit or delete a selection for a user who may only view", () => {
+  user.canModify = false;
+  const edit = vi.fn();
+  const remove = vi.fn();
+  function List() {
+    useListOperationShortcuts({
+      hasSelection: true,
+      onEdit: edit,
+      onDelete: remove,
+    });
+    return null;
+  }
+  const selection = { current: undefined };
+  for (const page of [undefined, { selection, favorite: false }]) {
+    const unmount = mount(
+      <PageListShortcutsContext.Provider value={page}>
+        <List />
+      </PageListShortcutsContext.Provider>
+    );
+    // on a detail page, its own binding reads the selection
+    const current = selection.current as
+      | { onEdit?: () => void; onDelete?: () => void }
+      | undefined;
+    current?.onEdit?.();
+    current?.onDelete?.();
+    bindings.get("e")?.();
+    bindings.get("d d")?.();
+    unmount();
+  }
+  expect(edit).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
 });

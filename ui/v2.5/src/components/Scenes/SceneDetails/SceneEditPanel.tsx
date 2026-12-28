@@ -76,6 +76,7 @@ import xor from "lodash-es/xor";
 import { sceneLockableFields } from "src/components/Scenes/lockableFields";
 import { usePerformerPictureFromFrame } from "./usePerformerPictureFromFrame";
 import { SceneNotDuplicateOf } from "src/components/SceneDuplicateChecker/NotDuplicates";
+import { SceneRejectedMatches } from "src/components/Tagger/scenes/RejectedMatches";
 
 const SceneScrapeDialog = lazyComponent(() => import("./SceneScrapeDialog"));
 const SceneQueryModal = lazyComponent(() => import("./SceneQueryModal"));
@@ -1221,6 +1222,7 @@ export const SceneEditPanel: React.FC<IProps> = ({
                 <Icon icon={faPlus} />
               </Button>
             )}
+            {scene.id && <SceneRejectedMatches sceneID={scene.id} />}
             {scene.id && <SceneNotDuplicateOf sceneID={scene.id} />}
           </Col>
           <Col lg={5} xl={12}>

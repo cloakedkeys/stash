@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Form } from "react-bootstrap";
 import { useIntl } from "react-intl";
-import { useBulkStudioUpdate } from "src/core/StashService";
+import {
+  evictUpdatedStudios,
+  mutateBulkStudioUpdateIDs,
+  useBulkStudioUpdate,
+} from "src/core/StashService";
+import { BulkUpdateRating, useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "../Shared/Modal";
 import { useToast } from "src/hooks/Toast";
 import { useIsAdmin } from "src/hooks/CurrentUser";
 import { MultiSet } from "../Shared/MultiSet";
-import { RatingSystem } from "../Shared/Rating/RatingSystem";
 import {
-  getAggregateInputValue,
   getAggregateState,
   getAggregateStateObject,
 } from "src/utils/bulkUpdate";
@@ -21,6 +24,9 @@ import { StudioSelect } from "../Shared/Select";
 interface IListOperationProps {
   selected: GQL.SlimStudioDataFragment[];
   onClose: (applied: boolean) => void;
+  // Only the ids of the selected items are loaded, so their current values
+  // aren't shown, and the edit is sent in parts.
+  idsOnly?: boolean;
 }
 
 const studioFields = [
@@ -30,6 +36,9 @@ const studioFields = [
   "ignore_auto_tag",
   "organized",
 ];
+
+// what the current values are worked out from when only ids are loaded
+const noItems: never[] = [];
 
 export const EditStudiosDialog: React.FC<IListOperationProps> = (
   props: IListOperationProps
@@ -50,6 +59,20 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
 
   const unsetDisabled = props.selected.length < 2;
 
+  const edit = useIdsOnlyEdit({
+    idsOnly: props.idsOnly,
+    count: props.selected.length,
+    singularId: "studio",
+    pluralId: "studios",
+    typeName: "studio",
+    icon: faPencilAlt,
+    mutate: mutateBulkStudioUpdateIDs,
+    evict: evictUpdatedStudios,
+    onClose: props.onClose,
+  });
+  const { idsOnly } = edit;
+  const loaded = idsOnly ? noItems : props.selected;
+
   const [updateStudios] = useBulkStudioUpdate();
 
   // Network state
@@ -57,7 +80,7 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
 
   const aggregateState = useMemo(() => {
     const updateState: Partial<GQL.BulkStudioUpdateInput> = {};
-    const state = props.selected;
+    const state = loaded;
     let updateTagIds: string[] = [];
     let first = true;
 
@@ -79,7 +102,7 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
     });
 
     return { state: updateState, tagIds: updateTagIds };
-  }, [props.selected]);
+  }, [loaded]);
 
   // update initial state from aggregate
   useEffect(() => {
@@ -98,7 +121,7 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
 
     // we don't have unset functionality for the rating star control
     // so need to determine if we are setting a rating or not
-    studioInput.rating100 = getAggregateInputValue(
+    studioInput.rating100 = edit.ratingInput(
       updateInput.rating100,
       aggregateState.state.rating100
     );
@@ -113,6 +136,11 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
   }
 
   async function onSave() {
+    if (idsOnly) {
+      edit.start(getStudioInput());
+      return;
+    }
+
     setIsUpdating(true);
     try {
       await updateStudios({
@@ -136,22 +164,17 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
   }
 
   function render() {
+    if (edit.runDialog) return edit.runDialog;
+
     return (
       <ModalComponent
         dialogClassName="edit-studios-dialog"
         show
         icon={faPencilAlt}
-        header={intl.formatMessage(
-          { id: "dialogs.edit_entity_count_title" },
-          {
-            count: props?.selected?.length ?? 1,
-            singularEntity: intl.formatMessage({ id: "studio" }),
-            pluralEntity: intl.formatMessage({ id: "studios" }),
-          }
-        )}
+        header={edit.header}
         accept={{
           onClick: onSave,
-          text: intl.formatMessage({ id: "actions.apply" }),
+          text: edit.applyText,
         }}
         cancel={{
           onClick: () => props.onClose(false),
@@ -160,6 +183,7 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
         }}
         isRunning={isUpdating}
       >
+        {edit.note()}
         <Form>
           <BulkUpdateFormGroup name="parent-studio" messageId="parent_studio">
             <StudioSelect
@@ -174,12 +198,19 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
             />
           </BulkUpdateFormGroup>
           <BulkUpdateFormGroup name="rating">
-            <RatingSystem
+            <BulkUpdateRating
               value={updateInput.rating100}
-              onSetRating={(value) =>
-                setUpdateField({ rating100: value ?? undefined })
-              }
+              idsOnly={idsOnly}
+              changed={edit.ratingChanged}
               disabled={isUpdating}
+              onSetRating={(value) => {
+                setUpdateField({ rating100: value });
+                edit.setRatingChanged(true);
+              }}
+              onUnset={() => {
+                setUpdateField({ rating100: undefined });
+                edit.setRatingChanged(false);
+              }}
             />
           </BulkUpdateFormGroup>
 
@@ -207,6 +238,7 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
               mode={tagIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(tagIds.mode, "tags")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="details" inline={false}>

@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Form } from "react-bootstrap";
 import { useIntl } from "react-intl";
-import { useBulkAudioUpdate } from "src/core/StashService";
+import {
+  evictUpdatedAudios,
+  mutateBulkAudioUpdateIDs,
+  useBulkAudioUpdate,
+} from "src/core/StashService";
+import { BulkUpdateRating, useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import * as GQL from "src/core/generated-graphql";
 import { StudioSelect } from "../Shared/Select";
 import { ModalComponent } from "../Shared/Modal";
 import { MultiSet } from "../Shared/MultiSet";
 import { useToast } from "src/hooks/Toast";
-import { RatingSystem } from "../Shared/Rating/RatingSystem";
 import {
-  getAggregateInputValue,
   getAggregateGroupIds,
   getAggregatePerformerIds,
   getAggregateStateObject,
@@ -25,6 +28,9 @@ import { getDateError } from "src/utils/yup";
 interface IListOperationProps {
   selected: GQL.SlimAudioDataFragment[];
   onClose: (applied: boolean) => void;
+  // Only the ids of the selected items are loaded, so their current values
+  // aren't shown, and the edit is sent in parts.
+  idsOnly?: boolean;
 }
 
 // audio has no director field
@@ -36,6 +42,9 @@ const audioFields = [
   "organized",
   "date",
 ];
+
+// what the current values are worked out from when only ids are loaded
+const noItems: never[] = [];
 
 export const EditAudiosDialog: React.FC<IListOperationProps> = (
   props: IListOperationProps
@@ -63,6 +72,20 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
 
   const unsetDisabled = props.selected.length < 2;
 
+  const edit = useIdsOnlyEdit({
+    idsOnly: props.idsOnly,
+    count: props.selected.length,
+    singularId: "audio",
+    pluralId: "audios",
+    typeName: "audio",
+    icon: faPencilAlt,
+    mutate: mutateBulkAudioUpdateIDs,
+    evict: evictUpdatedAudios,
+    onClose: props.onClose,
+  });
+  const { idsOnly } = edit;
+  const loaded = idsOnly ? noItems : props.selected;
+
   const [updateAudios] = useBulkAudioUpdate();
 
   // Network state
@@ -70,11 +93,11 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
 
   const aggregateState = useMemo(() => {
     const updateState: Partial<GQL.BulkAudioUpdateInput> = {};
-    const state = props.selected;
-    updateState.studio_id = getAggregateStudioId(props.selected);
-    const updateTagIds = getAggregateTagIds(props.selected);
-    const updatePerformerIds = getAggregatePerformerIds(props.selected);
-    const updateGroupIds = getAggregateGroupIds(props.selected);
+    const state = loaded;
+    updateState.studio_id = getAggregateStudioId(loaded);
+    const updateTagIds = getAggregateTagIds(loaded);
+    const updatePerformerIds = getAggregatePerformerIds(loaded);
+    const updateGroupIds = getAggregateGroupIds(loaded);
     let first = true;
 
     state.forEach((audio: GQL.SlimAudioDataFragment) => {
@@ -88,7 +111,7 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
       performerIds: updatePerformerIds,
       groupIds: updateGroupIds,
     };
-  }, [props.selected]);
+  }, [loaded]);
 
   // update initial state from aggregate
   useEffect(() => {
@@ -113,7 +136,7 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
 
     // we don't have unset functionality for the rating star control
     // so need to determine if we are setting a rating or not
-    audioInput.rating100 = getAggregateInputValue(
+    audioInput.rating100 = edit.ratingInput(
       updateInput.rating100,
       aggregateState.state.rating100
     );
@@ -122,6 +145,11 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
   }
 
   async function onSave() {
+    if (idsOnly) {
+      edit.start(getAudioInput());
+      return;
+    }
+
     setIsUpdating(true);
     try {
       await updateAudios({ variables: { input: getAudioInput() } });
@@ -138,21 +166,16 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
     setIsUpdating(false);
   }
 
+  if (edit.runDialog) return edit.runDialog;
+
   return (
     <ModalComponent
       show
       icon={faPencilAlt}
-      header={intl.formatMessage(
-        { id: "dialogs.edit_entity_count_title" },
-        {
-          count: props?.selected?.length ?? 1,
-          singularEntity: intl.formatMessage({ id: "audio" }),
-          pluralEntity: intl.formatMessage({ id: "audios" }),
-        }
-      )}
+      header={edit.header}
       accept={{
         onClick: onSave,
-        text: intl.formatMessage({ id: "actions.apply" }),
+        text: edit.applyText,
       }}
       disabled={isUpdating || !!dateError}
       cancel={{
@@ -162,6 +185,7 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
       }}
       isRunning={isUpdating}
     >
+      {edit.note()}
       <Form>
         <Form.Group controlId="favorite">
           <IndeterminateCheckbox
@@ -171,12 +195,19 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
           />
         </Form.Group>
         <BulkUpdateFormGroup name="rating">
-          <RatingSystem
+          <BulkUpdateRating
             value={updateInput.rating100}
-            onSetRating={(value) =>
-              setUpdateField({ rating100: value ?? undefined })
-            }
+            idsOnly={idsOnly}
+            changed={edit.ratingChanged}
             disabled={isUpdating}
+            onSetRating={(value) => {
+              setUpdateField({ rating100: value });
+              edit.setRatingChanged(true);
+            }}
+            onUnset={() => {
+              setUpdateField({ rating100: undefined });
+              edit.setRatingChanged(false);
+            }}
           />
         </BulkUpdateFormGroup>
 
@@ -225,6 +256,7 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
             mode={performerIds.mode}
             menuPortalTarget={document.body}
           />
+          {edit.setWarning(performerIds.mode, "performers")}
         </BulkUpdateFormGroup>
 
         <BulkUpdateFormGroup name="groups" inline={false}>
@@ -242,6 +274,7 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
             mode={groupIds.mode}
             menuPortalTarget={document.body}
           />
+          {edit.setWarning(groupIds.mode, "groups")}
         </BulkUpdateFormGroup>
 
         <BulkUpdateFormGroup name="tags" inline={false}>
@@ -260,6 +293,7 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
             mode={tagIds.mode}
             menuPortalTarget={document.body}
           />
+          {edit.setWarning(tagIds.mode, "tags")}
         </BulkUpdateFormGroup>
 
         <BulkUpdateFormGroup name="details" inline={false}>

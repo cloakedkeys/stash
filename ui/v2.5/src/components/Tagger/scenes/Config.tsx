@@ -16,6 +16,13 @@ import { TaggerStateContext } from "../context";
 import { GenderEnum } from "src/core/generated-graphql";
 import { genderList } from "src/utils/gender";
 import { useIsAdmin } from "src/hooks/CurrentUser";
+import { useConfigurationContext } from "src/hooks/Config";
+import {
+  ReportChoice,
+  reportChoice,
+  reportChoiceOptions,
+  withReportChoice,
+} from "./matchRejections";
 
 const Blacklist: React.FC<{
   list: string[];
@@ -121,6 +128,8 @@ const Config: React.FC<IConfigProps> = ({ show }) => {
   const { config, setConfig } = useContext(TaggerStateContext);
   const intl = useIntl();
   const isAdmin = useIsAdmin();
+  const { configuration } = useConfigurationContext();
+  const stashBoxes = configuration.general.stashBoxes;
 
   function renderGenderCheckbox(gender: GenderEnum) {
     const performerGenders = config.performerGenders || genderList.slice();
@@ -287,6 +296,58 @@ const Config: React.FC<IConfigProps> = ({ show }) => {
                 />
                 <Form.Text>
                   <FormattedMessage id="component_tagger.config.mark_organized_desc" />
+                </Form.Text>
+              </Form.Group>
+            )}
+            {stashBoxes.length > 0 && (
+              <Form.Group>
+                <Form.Label>
+                  <FormattedMessage id="component_tagger.config.report_wrong_matches_label" />
+                </Form.Label>
+                {stashBoxes.map((box, i) => (
+                  <div
+                    className="row no-gutters align-items-center mb-1"
+                    key={box.endpoint}
+                  >
+                    <Form.Label
+                      htmlFor={`report-wrong-matches-${i}`}
+                      className="mr-4 mb-0"
+                    >
+                      {box.name || box.endpoint}
+                    </Form.Label>
+                    <Form.Control
+                      id={`report-wrong-matches-${i}`}
+                      as="select"
+                      className="col-md-3 col-4 input-control"
+                      value={reportChoice(
+                        config.reportWrongMatches,
+                        box.endpoint
+                      )}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          reportWrongMatches: withReportChoice(
+                            config.reportWrongMatches,
+                            box.endpoint,
+                            e.currentTarget.value as ReportChoice
+                          ),
+                        })
+                      }
+                    >
+                      {reportChoiceOptions(
+                        reportChoice(config.reportWrongMatches, box.endpoint)
+                      ).map((c) => (
+                        <option key={c} value={c}>
+                          {intl.formatMessage({
+                            id: `component_tagger.config.report_wrong_matches_${c}`,
+                          })}
+                        </option>
+                      ))}
+                    </Form.Control>
+                  </div>
+                ))}
+                <Form.Text>
+                  <FormattedMessage id="component_tagger.config.report_wrong_matches_desc" />
                 </Form.Text>
               </Form.Group>
             )}

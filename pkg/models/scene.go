@@ -28,6 +28,8 @@ type FileDuplicationCriterionInput struct {
 
 type SceneFilterType struct {
 	Favorite *bool `json:"favorite"`
+	// Filter by whether the scene is on the current user's watch later list
+	WatchLater *bool `json:"watch_later"`
 	OperatorFilter[SceneFilterType]
 	ID       *IntCriterionInput    `json:"id"`
 	Title    *StringCriterionInput `json:"title"`

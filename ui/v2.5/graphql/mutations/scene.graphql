@@ -22,6 +22,13 @@ mutation BulkSceneUpdate($input: BulkSceneUpdateInput!) {
   }
 }
 
+# the same, for an edit of many scenes in parts: only the ids come back
+mutation BulkSceneUpdateIDs($input: BulkSceneUpdateInput!) {
+  bulkSceneUpdate(input: $input) {
+    id
+  }
+}
+
 mutation ScenesUpdate($input: [SceneUpdateInput!]!) {
   scenesUpdate(input: $input) {
     ...SceneData
@@ -136,10 +143,30 @@ mutation SceneUserDataUpdate($input: UserRatingInput!) {
   }
 }
 
+mutation SceneSetWatchLater($ids: [ID!]!, $value: Boolean!) {
+  sceneSetWatchLater(ids: $ids, value: $value)
+}
+
 mutation SceneDuplicatesReject($input: SceneDuplicatePairsInput!) {
   sceneDuplicatesReject(input: $input)
 }
 
 mutation SceneDuplicatesRestore($input: SceneDuplicatePairsInput!) {
   sceneDuplicatesRestore(input: $input)
+}
+
+mutation SceneStashBoxMatchReject($input: SceneStashBoxRejectInput!) {
+  sceneStashBoxMatchReject(input: $input) {
+    rejection {
+      endpoint
+      stash_id
+      reported
+    }
+    reported_count
+    report_note
+  }
+}
+
+mutation SceneStashBoxMatchRestore($input: SceneStashBoxRestoreInput!) {
+  sceneStashBoxMatchRestore(input: $input)
 }

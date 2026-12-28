@@ -129,8 +129,20 @@ func TestUserDataUpdateMissingObjectOnDatabase(t *testing.T) {
 	// and O and plays are counted as before
 	body = storyRequest(t, gql, user, fmt.Sprintf(`mutation { sceneAddO(id:"%d") { count } }`, scene.ID))
 	require.JSONEq(t, `{"data":{"sceneAddO":{"count":1}}}`, body)
-	body = storyRequest(t, gql, user, fmt.Sprintf(`mutation { sceneAddPlay(id:"%d") { count } }`, scene.ID))
+	body = storyRequest(t, gql, user, fmt.Sprintf(`mutation { sceneSetWatchLater(ids:["%d"],value:true) }`, scene.ID))
+	require.JSONEq(t, `{"data":{"sceneSetWatchLater":true}}`, body)
+	watchLater := func() string {
+		return storyRequest(t, gql, user, fmt.Sprintf(`{ findScene(id:"%d") { watch_later_at } }`, scene.ID))
+	}
+	// a play added for a given time, from the history, can be an old one: the
+	// scene stays on the watch later list
+	body = storyRequest(t, gql, user, fmt.Sprintf(`mutation { sceneAddPlay(id:"%d",times:["2020-01-01T00:00:00Z"]) { count } }`, scene.ID))
 	require.JSONEq(t, `{"data":{"sceneAddPlay":{"count":1}}}`, body)
+	require.NotContains(t, watchLater(), `"watch_later_at":null`)
+	// a play now takes it off
+	body = storyRequest(t, gql, user, fmt.Sprintf(`mutation { sceneAddPlay(id:"%d") { count } }`, scene.ID))
+	require.JSONEq(t, `{"data":{"sceneAddPlay":{"count":2}}}`, body)
+	require.Contains(t, watchLater(), `"watch_later_at":null`)
 	body = storyRequest(t, gql, user, fmt.Sprintf(`mutation { sceneSaveActivity(id:"%d",resume_time:5,playDuration:5) }`, scene.ID))
 	require.JSONEq(t, `{"data":{"sceneSaveActivity":true}}`, body)
 	body = storyRequest(t, gql, user, fmt.Sprintf(`mutation { imageIncrementO(id:"%d") }`, img.ID))

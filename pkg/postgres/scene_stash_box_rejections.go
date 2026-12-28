@@ -2,12 +2,14 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
 	"github.com/jmoiron/sqlx"
+	"gopkg.in/guregu/null.v4/zero"
 
 	"github.com/stashapp/stash/pkg/models"
 )
@@ -15,10 +17,11 @@ import (
 var stashBoxRejectionsTable = goqu.T("scene_stash_box_rejections")
 
 type stashBoxRejectionRow struct {
-	SceneID   int       `db:"scene_id"`
-	Endpoint  string    `db:"endpoint"`
-	StashID   string    `db:"stash_id"`
-	CreatedAt Timestamp `db:"created_at"`
+	SceneID   int         `db:"scene_id"`
+	Endpoint  string      `db:"endpoint"`
+	StashID   string      `db:"stash_id"`
+	CreatedAt Timestamp   `db:"created_at"`
+	Reported  zero.String `db:"reported_fingerprints"`
 }
 
 func stashBoxRejectionWhere(sceneID int, endpoint, stashID string) exp.Ex {
@@ -47,13 +50,36 @@ func (qb *SceneStore) RestoreStashBoxMatch(ctx context.Context, sceneID int, end
 	return n > 0, err
 }
 
+// SetStashBoxMatchReport stores which fingerprints were reported to the
+// stash-box for a rejection. None clears it. It returns false if there is
+// no such rejection.
+func (qb *SceneStore) SetStashBoxMatchReport(ctx context.Context, sceneID int, endpoint, stashID string, reported []models.ReportedFingerprint) (bool, error) {
+	var value interface{}
+	if len(reported) > 0 {
+		data, err := json.Marshal(reported)
+		if err != nil {
+			return false, err
+		}
+		value = string(data)
+	}
+	q := dialect.Update(stashBoxRejectionsTable).Prepared(true).
+		Set(goqu.Record{"reported_fingerprints": value}).
+		Where(stashBoxRejectionWhere(sceneID, endpoint, stashID))
+	ret, err := exec(ctx, q)
+	if err != nil {
+		return false, fmt.Errorf("storing reported fingerprints: %w", err)
+	}
+	n, err := ret.RowsAffected()
+	return n > 0, err
+}
+
 // GetManyStashBoxRejections returns the stash-box scenes that each of the
 // scenes isn't.
 func (qb *SceneStore) GetManyStashBoxRejections(ctx context.Context, ids []int) ([][]models.StashBoxRejection, error) {
 	byScene := map[int][]models.StashBoxRejection{}
 	if err := batchExec(ids, defaultBatchSize, func(batch []int) error {
 		q := dialect.From(stashBoxRejectionsTable).Prepared(true).
-			Select(sceneIDColumn, "endpoint", "stash_id", "created_at").
+			Select(sceneIDColumn, "endpoint", "stash_id", "created_at", "reported_fingerprints").
 			Where(goqu.C(sceneIDColumn).In(batch)).
 			Order(goqu.C("created_at").Asc(), goqu.C("endpoint").Asc(), goqu.C("stash_id").Asc())
 
@@ -63,11 +89,17 @@ func (qb *SceneStore) GetManyStashBoxRejections(ctx context.Context, ids []int) 
 			if err := rows.StructScan(&row); err != nil {
 				return err
 			}
-			byScene[row.SceneID] = append(byScene[row.SceneID], models.StashBoxRejection{
+			r := models.StashBoxRejection{
 				Endpoint:  row.Endpoint,
 				StashID:   row.StashID,
 				CreatedAt: row.CreatedAt.Timestamp,
-			})
+			}
+			if row.Reported.String != "" {
+				if err := json.Unmarshal([]byte(row.Reported.String), &r.ReportedFingerprints); err != nil {
+					return fmt.Errorf("reading reported fingerprints: %w", err)
+				}
+			}
+			byScene[row.SceneID] = append(byScene[row.SceneID], r)
 			return nil
 		})
 	}); err != nil {

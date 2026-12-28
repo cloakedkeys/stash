@@ -337,9 +337,9 @@ func (r *mutationResolver) TagDestroy(ctx context.Context, input TagDestroyInput
 }
 
 func (r *mutationResolver) TagsDestroy(ctx context.Context, tagIDs []string) (bool, error) {
-	ids, err := stringslice.StringSliceToIntSlice(tagIDs)
+	ids, err := handleDestroyIDList(tagIDs)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
