@@ -11,20 +11,23 @@ import (
 )
 
 type Tag struct {
-	Name          string                 `json:"name,omitempty"`
-	SortName      string                 `json:"sort_name,omitempty"`
-	Description   string                 `json:"description,omitempty"`
-	Favorite      bool                   `json:"favorite,omitempty"`
-	Rating        int                    `json:"rating,omitempty"`
-	Aliases       []string               `json:"aliases,omitempty"`
-	Image         string                 `json:"image,omitempty"`
-	Parents       []string               `json:"parents,omitempty"`
-	IgnoreAutoTag bool                   `json:"ignore_auto_tag,omitempty"`
-	Organized     bool                   `json:"organized,omitempty"`
-	StashIDs      []models.StashID       `json:"stash_ids,omitempty"`
-	CreatedAt     json.JSONTime          `json:"created_at,omitempty"`
-	UpdatedAt     json.JSONTime          `json:"updated_at,omitempty"`
-	CustomFields  map[string]interface{} `json:"custom_fields,omitempty"`
+	Name            string                 `json:"name,omitempty"`
+	SortName        string                 `json:"sort_name,omitempty"`
+	Description     string                 `json:"description,omitempty"`
+	Color           string                 `json:"color,omitempty"`
+	HideFromPickers bool                   `json:"hide_from_pickers,omitempty"`
+	AppliesTo       []models.TagObjectType `json:"applies_to,omitempty"`
+	Favorite        bool                   `json:"favorite,omitempty"`
+	Rating          int                    `json:"rating,omitempty"`
+	Aliases         []string               `json:"aliases,omitempty"`
+	Image           string                 `json:"image,omitempty"`
+	Parents         []string               `json:"parents,omitempty"`
+	IgnoreAutoTag   bool                   `json:"ignore_auto_tag,omitempty"`
+	StashIDs        []models.StashID       `json:"stash_ids,omitempty"`
+	CreatedAt       json.JSONTime          `json:"created_at,omitempty"`
+	UpdatedAt       json.JSONTime          `json:"updated_at,omitempty"`
+	CustomFields    map[string]interface{} `json:"custom_fields,omitempty"`
+	Organized       bool                   `json:"organized,omitempty"`
 }
 
 func (s Tag) Filename() string {
