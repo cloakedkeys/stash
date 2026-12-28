@@ -22,6 +22,8 @@ import { useConfigurationContext } from "src/hooks/Config";
 import ClearableInput from "../Shared/ClearableInput";
 import useFocus from "src/utils/focus";
 import ScreenUtils from "src/utils/screen";
+import { IThenBy } from "src/models/list-filter/thenBy";
+import { ThenBySelect } from "./ThenBySelect";
 
 interface IMessageValue {
   value: string;
@@ -40,6 +42,9 @@ export const SortBySelect: React.FC<{
   className?: string;
   sortBy: string | undefined;
   sortDirection: SortDirectionEnum;
+  thenBy?: IThenBy[];
+  onChangeThenBy?: (thenBy: IThenBy[]) => void;
+  isRandom?: boolean;
   options: ISortByOption[];
   pinnedOptions?: string[];
   togglePinSortBy?: (sortBy: string) => void;
@@ -50,6 +55,9 @@ export const SortBySelect: React.FC<{
   className,
   sortBy,
   sortDirection,
+  thenBy = [],
+  onChangeThenBy,
+  isRandom = sortBy === "random",
   options,
   pinnedOptions = [],
   togglePinSortBy,
@@ -161,6 +169,7 @@ export const SortBySelect: React.FC<{
           {currentSortBy
             ? intl.formatMessage({ id: currentSortByMessageID })
             : ""}
+          {thenBy.length > 0 && ` +${thenBy.length}`}
         </Dropdown.Toggle>
       </InputGroup.Prepend>
       <Dropdown.Menu className="bg-secondary text-white">
@@ -172,6 +181,15 @@ export const SortBySelect: React.FC<{
             focus={focusRef}
           />
         </div>
+
+        {onChangeThenBy && !filter && (
+          <ThenBySelect
+            sortBy={sortBy}
+            thenBy={thenBy}
+            options={sortedOptions}
+            onChange={onChangeThenBy}
+          />
+        )}
 
         {dropdownItems}
       </Dropdown.Menu>
@@ -188,7 +206,7 @@ export const SortBySelect: React.FC<{
           <SortByIcon sortDirection={sortDirection} />
         </Button>
       </OverlayTrigger>
-      {sortBy === "random" && (
+      {isRandom && (
         <OverlayTrigger
           overlay={
             <Tooltip id="sort-reshuffle-tooltip">

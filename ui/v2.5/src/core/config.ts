@@ -123,6 +123,8 @@ export interface IUIConfig {
   favoriteTagsFirst?: boolean;
   // the gender of new performers if none is given, one of GenderEnum
   defaultGender?: string;
+  // if true, tag pickers group the tags by their parents
+  groupTagsByParent?: boolean;
 
   imageWallOptions?: ImageWallOptions;
 

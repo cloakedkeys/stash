@@ -109,6 +109,9 @@ export class SceneQueue {
       if (queryParams.sortdir) {
         ret.push(`qsortd=${queryParams.sortdir}`);
       }
+      if (queryParams.thenby) {
+        ret.push(`qthen=${queryParams.thenby}`);
+      }
       if (queryParams.q) {
         ret.push(`qfq=${queryParams.q}`);
       }
@@ -156,6 +159,7 @@ export class SceneQueue {
       const translated = {
         sortby: params.get("qsort"),
         sortdir: params.get("qsortd"),
+        thenby: params.get("qthen"),
         q: params.get("qfq"),
         p: params.get("qfp"),
         c: params.getAll("qfc"),
