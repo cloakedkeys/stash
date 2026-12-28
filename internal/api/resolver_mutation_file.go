@@ -174,9 +174,9 @@ func (r *mutationResolver) releasePrimaryFile(ctx context.Context, f models.File
 }
 
 func (r *mutationResolver) DeleteFiles(ctx context.Context, ids []string, allowPrimary *bool) (ret bool, err error) {
-	fileIDs, err := stringslice.StringSliceToIntSlice(ids)
+	fileIDs, err := handleDestroyIDList(ids)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	trashPath := manager.GetInstance().Config.GetDeleteTrashPath()
@@ -265,9 +265,9 @@ func (r *mutationResolver) DeleteFiles(ctx context.Context, ids []string, allowP
 }
 
 func (r *mutationResolver) DestroyFiles(ctx context.Context, ids []string) (ret bool, err error) {
-	fileIDs, err := stringslice.StringSliceToIntSlice(ids)
+	fileIDs, err := handleDestroyIDList(ids)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	destroyer := &file.ZipDestroyer{

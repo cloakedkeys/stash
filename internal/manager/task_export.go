@@ -741,6 +741,18 @@ exportItems:
 			continue
 		}
 
+		newSceneJSON.RejectedStashIDs, err = scene.GetRejectedStashIDsJSON(ctx, sceneReader, s)
+		if err != nil {
+			logger.Errorf("[scenes] <%s> error getting rejected stash-box matches: %v", sceneHash, err)
+			continue
+		}
+
+		newSceneJSON.NotDuplicateOf, err = scene.GetNotDuplicateOfJSON(ctx, sceneReader, s)
+		if err != nil {
+			logger.Errorf("[scenes] <%s> error getting scenes that aren't duplicates: %v", sceneHash, err)
+			continue
+		}
+
 		if t.includeDependencies {
 			if s.StudioID != nil {
 				t.studios.IDs = sliceutil.AppendUnique(t.studios.IDs, *s.StudioID)

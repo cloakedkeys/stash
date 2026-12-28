@@ -11,6 +11,18 @@ input FindFilterType {
   # TODO - this should be refactored to not use a string
   sort: String
   direction: SortDirectionEnum
+  """
+  Several sorts, the most important one first, instead of sort and direction.
+  Up to three, and a random one must be the last.
+  Only scenes use this for now. Other lists use sort and direction.
+  """
+  sorts: [FindSortInput!]
+}
+
+input FindSortInput {
+  sort: String!
+  "ascending by default"
+  direction: SortDirectionEnum
 }
 
 type SavedFindFilterType {
@@ -21,6 +33,13 @@ type SavedFindFilterType {
   """
   per_page: Int
   sort: String
+  direction: SortDirectionEnum
+  "several sorts, instead of sort and direction"
+  sorts: [FindSort!]
+}
+
+type FindSort {
+  sort: String!
   direction: SortDirectionEnum
 }
 
@@ -278,6 +297,8 @@ input SceneMarkerFilterType {
 
 input SceneFilterType {
   favorite: Boolean
+  "Filter by whether the scene is on the current user's watch later list"
+  watch_later: Boolean
   AND: SceneFilterType
   OR: SceneFilterType
   NOT: SceneFilterType

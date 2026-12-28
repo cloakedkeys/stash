@@ -1,6 +1,10 @@
 import React, { useMemo } from "react";
 import { useIntl } from "react-intl";
-import { FrontPageContent, ICustomFilter } from "src/core/config";
+import {
+  FrontPageContent,
+  ICustomFilter,
+  WATCH_LATER_SORT,
+} from "src/core/config";
 import * as GQL from "src/core/generated-graphql";
 import { useFindSavedFilter } from "src/core/StashService";
 import { useConfigurationContext } from "src/hooks/Config";
@@ -14,6 +18,7 @@ import { AudioRecommendationRow } from "../Audios/AudioRecommendationRow";
 import { StudioRecommendationRow } from "../Studios/StudioRecommendationRow";
 import { TagRecommendationRow } from "../Tags/TagRecommendationRow";
 import { SceneMarkerRecommendationRow } from "../Scenes/SceneMarkerRecommendationRow";
+import { WatchLaterCriterion } from "src/models/list-filter/criteria/watch-later";
 
 interface IFilter {
   mode: GQL.FilterMode;
@@ -156,6 +161,11 @@ const CustomFilterResults: React.FC<ICustomFilterProps> = ({
     ret.itemsPerPage = itemsPerPage;
     ret.currentPage = 1;
     ret.randomSeed = -1;
+    if (customFilter.sortBy === WATCH_LATER_SORT) {
+      const criterion = new WatchLaterCriterion();
+      criterion.value = "true";
+      ret.criteria = [criterion];
+    }
     return ret;
   }, [customFilter, config]);
 

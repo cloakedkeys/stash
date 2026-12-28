@@ -242,6 +242,7 @@ export type CriterionType =
   | "disambiguation"
   | "has_chapters"
   | "sort_name"
+  | "watch_later"
   | "custom_fields"
   | "folder"
   | "parent_folder";

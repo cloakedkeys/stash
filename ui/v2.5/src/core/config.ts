@@ -123,6 +123,8 @@ export interface IUIConfig {
   favoriteTagsFirst?: boolean;
   // the gender of new performers if none is given, one of GenderEnum
   defaultGender?: string;
+  // if true, tag pickers group the tags by their parents
+  groupTagsByParent?: boolean;
 
   imageWallOptions?: ImageWallOptions;
 
@@ -196,6 +198,18 @@ function recentlyAdded(
   };
 }
 
+// The sort key of the watch later list. A row with it only has the scenes that
+// are on the list.
+export const WATCH_LATER_SORT = "watch_later_at";
+
+const watchLater: ICustomFilter = {
+  __typename: "CustomFilter",
+  message: { id: "watch_later", values: {} },
+  mode: FilterMode.Scenes,
+  sortBy: WATCH_LATER_SORT,
+  direction: SortDirectionEnum.Asc,
+};
+
 export function generateDefaultFrontPageContent(intl: IntlShape) {
   return [
     recentlyReleased(intl, FilterMode.Scenes, "scenes"),
@@ -208,6 +222,7 @@ export function generateDefaultFrontPageContent(intl: IntlShape) {
 
 export function generatePremadeFrontPageContent(intl: IntlShape) {
   return [
+    watchLater,
     recentlyReleased(intl, FilterMode.Scenes, "scenes"),
     recentlyAdded(intl, FilterMode.Scenes, "scenes"),
     recentlyReleased(intl, FilterMode.Galleries, "galleries"),

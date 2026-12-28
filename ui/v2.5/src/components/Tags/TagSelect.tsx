@@ -24,10 +24,13 @@ import {
   IFilterProps,
   IFilterValueProps,
   Option as SelectOption,
+  OptionList,
   toOption,
 } from "../Shared/FilterSelect";
 import { useCompare } from "src/hooks/state";
 import { canCreateTag, favoritesFirst, mayMissExactTag } from "./tagPicker";
+import { groupByParent } from "./tagGroups";
+import { useTagPaste } from "./useTagPaste";
 import { TagPopover } from "./TagPopover";
 import { Placement } from "react-bootstrap/esm/Overlay";
 import { sortByRelevance } from "src/utils/query";
@@ -45,7 +48,7 @@ export type Tag = Pick<
   GQL.Tag,
   "id" | "name" | "sort_name" | "aliases" | "image_path" | "stash_ids"
 > & {
-  parents?: Pick<GQL.Tag, "id" | "name">[];
+  parents?: Pick<GQL.Tag, "id" | "name" | "sort_name">[];
 };
 type Option = SelectOption<Tag>;
 
@@ -83,11 +86,21 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     configuration?.ui.maxOptionsShown ?? defaultMaxOptionsShown;
   const defaultCreatable = !configuration?.interface.disableDropdownCreate.tag;
   const showFavoritesFirst = configuration?.ui.favoriteTagsFirst ?? false;
+  const grouped = configuration?.ui.groupTagsByParent ?? false;
+  const creatable = props.creatable ?? defaultCreatable;
 
   const exclude = useMemo(() => props.excludeIds ?? [], [props.excludeIds]);
   // tags which match the typed text but can't be chosen here
   const excludedMatches = useRef<Tag[]>([]);
   const lastRequest = useRef(0);
+
+  const { onPaste, dialog } = useTagPaste({
+    values: props.values,
+    onSelect: props.onSelect,
+    excludeIds: exclude,
+    creatable,
+    reservedName: props.reservedName,
+  });
 
   function filterExcluded(tag: Tag) {
     // HACK - we should probably exclude these in the backend query, but
@@ -95,7 +108,20 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     return !exclude.includes(tag.id.toString());
   }
 
-  async function loadTags(input: string): Promise<Option[]> {
+  function toGroups(tags: Tag[], searching: boolean): OptionList<Tag> {
+    type Item = OptionList<Tag>[number];
+    return groupByParent(tags, searching).flatMap<Item>((g, i) => {
+      const options = g.tags.map(toOption);
+      // the first ones need no heading
+      if (!g.parent && i === 0) return options;
+
+      const label =
+        g.parent?.name ?? intl.formatMessage({ id: "tags_without_parent" });
+      return [{ label, options }];
+    });
+  }
+
+  async function loadTags(input: string): Promise<OptionList<Tag>> {
     const request = ++lastRequest.current;
     const filter = new ListFilterModel(GQL.FilterMode.Tags);
     filter.currentPage = 1;
@@ -115,7 +141,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
 
       if (matches.length > 0) {
         // Matches found, return them immediately.
-        return matches.map(toOption);
+        return grouped ? toGroups(matches, true) : matches.map(toOption);
       }
 
       // If no stash_id matches found, continue with standard name/alias search.
@@ -140,9 +166,8 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     }
 
     const sorted = tagSelectSort(input, ret);
-    return (showFavoritesFirst ? favoritesFirst(input, sorted) : sorted).map(
-      toOption
-    );
+    const ordered = showFavoritesFirst ? favoritesFirst(input, sorted) : sorted;
+    return grouped ? toGroups(ordered, !!input) : ordered.map(toOption);
   }
 
   const TagOption: React.FC<OptionProps<Option, boolean>> = (optionProps) => {
@@ -161,7 +186,8 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
       );
     }
 
-    const parents = object.parents?.map((p) => p.name).join(", ");
+    // the heading of the group has it already
+    const parents = !grouped && object.parents?.map((p) => p.name).join(", ");
 
     thisOptionProps = {
       ...optionProps,
@@ -272,39 +298,43 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     );
 
   return (
-    <FilterSelectComponent<Tag, boolean>
-      {...props}
-      className={cx(
-        "tag-select",
-        {
-          "tag-select-active": props.active,
-        },
-        props.className
-      )}
-      loadOptions={loadTags}
-      getNamedObject={getNamedObject}
-      isValidNewOption={isValidNewOption}
-      components={{
-        Option: TagOption,
-        MultiValueLabel: TagMultiValueLabel,
-        SingleValue: TagValueLabel,
-      }}
-      isMulti={props.isMulti ?? false}
-      creatable={props.creatable ?? defaultCreatable}
-      onCreate={onCreate}
-      placeholder={
-        props.noSelectionString ??
-        intl.formatMessage(
-          { id: "actions.select_entity" },
+    <>
+      <FilterSelectComponent<Tag, boolean>
+        {...props}
+        className={cx(
+          "tag-select",
           {
-            entityType: intl.formatMessage({
-              id: props.isMulti ? "tags" : "tag",
-            }),
-          }
-        )
-      }
-      closeMenuOnSelect={!props.isMulti}
-    />
+            "tag-select-active": props.active,
+          },
+          props.className
+        )}
+        loadOptions={loadTags}
+        getNamedObject={getNamedObject}
+        isValidNewOption={isValidNewOption}
+        components={{
+          Option: TagOption,
+          MultiValueLabel: TagMultiValueLabel,
+          SingleValue: TagValueLabel,
+        }}
+        isMulti={props.isMulti ?? false}
+        creatable={creatable}
+        onPaste={props.isMulti ? onPaste : undefined}
+        onCreate={onCreate}
+        placeholder={
+          props.noSelectionString ??
+          intl.formatMessage(
+            { id: "actions.select_entity" },
+            {
+              entityType: intl.formatMessage({
+                id: props.isMulti ? "tags" : "tag",
+              }),
+            }
+          )
+        }
+        closeMenuOnSelect={!props.isMulti}
+      />
+      {dialog}
+    </>
   );
 };
 
