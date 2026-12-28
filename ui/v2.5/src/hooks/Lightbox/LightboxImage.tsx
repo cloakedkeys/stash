@@ -970,6 +970,7 @@ export const LightboxImage: React.FC<IProps> = ({
             onTouchCancel={onTouchEnd}
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
             onPointerMove={onPointerMove}
           />
         </div>

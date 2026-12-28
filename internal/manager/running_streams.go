@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"mime"
 	"net/http"
@@ -12,13 +13,13 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/disintegration/imaging"
 	_ "golang.org/x/image/webp"
 
 	"github.com/stashapp/stash/internal/manager/config"
 	"github.com/stashapp/stash/internal/static"
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/fsutil"
+	pkgimage "github.com/stashapp/stash/pkg/image"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
 	scenePkg "github.com/stashapp/stash/pkg/scene"
@@ -151,15 +152,15 @@ func sceneCoverThumbnail(cover []byte) []byte {
 		return cover
 	}
 
-	img, err := imaging.Decode(bytes.NewReader(cover), imaging.AutoOrientation(true))
+	img, err := pkgimage.DecodeAutoOrient(cover)
 	if err != nil {
 		return cover
 	}
 
-	thumb := imaging.Fit(img, 640, 640, imaging.Lanczos)
+	thumb := pkgimage.Fit(img, 640, 640)
 	var data bytes.Buffer
 	if thumb.Opaque() {
-		err = imaging.Encode(&data, thumb, imaging.JPEG, imaging.JPEGQuality(75))
+		err = jpeg.Encode(&data, thumb, &jpeg.Options{Quality: 75})
 	} else {
 		err = png.Encode(&data, thumb)
 	}

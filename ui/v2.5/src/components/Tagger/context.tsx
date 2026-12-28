@@ -11,7 +11,6 @@ import {
   queryScrapeSceneQueryFragment,
   stashBoxSceneBatchQuery,
   useListSceneScrapers,
-  usePerformerCreate,
   usePerformerUpdate,
   useSceneUpdate,
   useStudioCreate,
@@ -21,6 +20,7 @@ import {
 } from "src/core/StashService";
 import { useToast } from "src/hooks/Toast";
 import { useConfigurationContext } from "src/hooks/Config";
+import { useCreatePerformer } from "src/hooks/useDefaultGender";
 import { useIsAdmin } from "src/hooks/CurrentUser";
 import { ITaggerSource, SCRAPER_PREFIX, STASH_BOX_PREFIX } from "./constants";
 import { errorToString } from "src/utils";
@@ -76,6 +76,8 @@ export interface ITaggerContextState {
     sceneCreateInput: GQL.SceneUpdateInput,
     queueFingerprint: boolean
   ) => Promise<void>;
+  /** the scene that was saved last, and when */
+  lastSaved?: { id: string; at: number };
 }
 
 const dummyFn = () => {
@@ -128,6 +130,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
   const [searchResults, setSearchResults] = useState<
     Record<string, ISceneQueryResult>
   >({});
+  const [lastSaved, setLastSaved] = useState<{ id: string; at: number }>();
 
   const stopping = useRef(false);
 
@@ -140,7 +143,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
   const Toast = useToast();
   const intl = useIntl();
   const [createTag] = useTagCreate();
-  const [createPerformer] = usePerformerCreate();
+  const createPerformer = useCreatePerformer();
   const [updatePerformer] = usePerformerUpdate();
   const [createStudio] = useStudioCreate();
   const [updateStudio] = useStudioUpdate();
@@ -324,7 +327,8 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
         };
       }
 
-      setSearchResults({ ...searchResults, [sceneID]: newResult });
+      // other searches can end in the meantime
+      setSearchResults((current) => ({ ...current, [sceneID]: newResult }));
     } catch (err) {
       Toast.error(err);
     } finally {
@@ -513,6 +517,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
       });
 
       clearSearchResults(sceneCreateInput.id);
+      setLastSaved({ id: sceneCreateInput.id, at: Date.now() });
       // the scene is saved; a failed queue call shouldn't block or fail the save
       if (queueFingerprint) {
         queueFingerprintSubmission(sceneCreateInput.id).catch((err) =>
@@ -594,11 +599,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
     toCreate: GQL.PerformerCreateInput
   ) {
     try {
-      const result = await createPerformer({
-        variables: {
-          input: toCreate,
-        },
-      });
+      const result = await createPerformer(toCreate);
 
       const performerID = result.data?.performerCreate?.id;
       if (performerID === undefined) return undefined;
@@ -949,6 +950,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
         updateTag: updateExistingTag,
         resolveScene,
         saveScene,
+        lastSaved,
         submitFingerprints,
         pendingFingerprintCount:
           pendingFingerprintData?.pendingStashBoxFingerprintCount ?? 0,
