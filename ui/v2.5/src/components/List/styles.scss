@@ -1233,6 +1233,13 @@ ul.selectable-list {
   text-align: center;
 }
 
+// the items an edit in parts couldn't change can be many
+.chunked-run-failed {
+  max-height: 15rem;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+
 .scene-list-toolbar .selected-items-info,
 .gallery-list-toolbar .selected-items-info {
   justify-content: flex-start;
@@ -1309,6 +1316,27 @@ ul.selectable-list {
     .clearable-text-field-clear {
       background-color: unset;
       border: unset;
+    }
+  }
+
+  .then-by-select {
+    border-bottom: solid 1px $textfield-bg;
+    padding: 5px;
+
+    .then-by-row {
+      align-items: center;
+      display: flex;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .then-by-row + .then-by-row {
+      margin-top: 5px;
+    }
+
+    select {
+      flex-grow: 1;
+      width: 0;
     }
   }
 

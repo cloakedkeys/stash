@@ -71,6 +71,7 @@ import {
 } from "../List/FilteredListToolbar";
 import { FilterTags } from "../List/FilterTags";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
+import { useSetWatchLater } from "./watchLater";
 import { selectAllResultsOperation } from "../List/selectAllResults";
 import { StashBoxChangesDialog } from "../Tagger/scenes/StashBoxChangesDialog";
 
@@ -522,15 +523,16 @@ export const FilteredSceneList = PatchComponent(
       result,
     });
 
+    const idsOnly = listSelect.allResults?.idsOnly;
     const onEdit = useCallback(() => {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditScenesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
+          idsOnly={idsOnly}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
+    }, [showModal, selectedItems, onCloseEditDelete, idsOnly]);
 
     const onDelete = useCallback(() => {
       if (listSelect.allResults?.blocks()) return;
@@ -564,6 +566,7 @@ export const FilteredSceneList = PatchComponent(
     const { configuration } = useConfigurationContext();
     const hasStashBox = !!configuration?.general?.stashBoxes.length;
     const playSelected = usePlaySelected(selectedIds);
+    const setWatchLater = useSetWatchLater();
     const playFirst = usePlayFirst();
 
     function onCreateNew() {
@@ -687,6 +690,16 @@ export const FilteredSceneList = PatchComponent(
         isDisplayed: () => totalCount > 1,
       },
       {
+        text: intl.formatMessage({ id: "actions.watch_later" }),
+        onClick: () => setWatchLater(Array.from(selectedIds.values()), true),
+        isDisplayed: () => hasSelection,
+      },
+      {
+        text: intl.formatMessage({ id: "actions.remove_watch_later" }),
+        onClick: () => setWatchLater(Array.from(selectedIds.values()), false),
+        isDisplayed: () => selectedItems.some((s) => s.watch_later_at),
+      },
+      {
         text: `${intl.formatMessage({ id: "actions.generate" })}…`,
         requiredRole: GQL.RoleEnum.Admin,
         onClick: () =>
@@ -755,7 +768,6 @@ export const FilteredSceneList = PatchComponent(
         onDelete={onDelete}
         onPlay={onPlay}
         operationsMenuClassName="scene-list-operations-dropdown"
-        editDisabledReason={listSelect.allResults?.blockedReason}
         deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );

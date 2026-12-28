@@ -46,6 +46,7 @@ test("scene operations opens an unsaved group form for this scene", () => {
     faEllipsisV: {},
     intl: { formatMessage: ({ id }) => id },
     canAdminister: false,
+    canModify: true,
     boxes: [],
     scene: { id: "4", files: [] },
     history: { push: (url) => navigations.push(url) },

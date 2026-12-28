@@ -3,6 +3,7 @@ import {
   CriterionModifier,
   FilterMode,
   FindFilterType,
+  FindSortInput,
   SavedFilterDataFragment,
   SortDirectionEnum,
 } from "src/core/generated-graphql";
@@ -15,11 +16,20 @@ import { getFilterOptions } from "./factory";
 import { CriterionType, DisplayMode, SavedUIOptions } from "./types";
 import { ListFilterOptions } from "./filter-options";
 import { CustomFieldsCriterion } from "./criteria/custom-fields";
+import {
+  decodeThenBy,
+  encodeThenBy,
+  IThenBy,
+  parseThenBy,
+  supportsThenBy,
+  usableThenBy,
+} from "./thenBy";
 
 interface IDecodedParams {
   perPage?: number;
   sortby?: string;
   sortdir?: string;
+  thenby?: string;
   disp?: DisplayMode;
   q?: string;
   p?: number;
@@ -31,6 +41,7 @@ interface IEncodedParams {
   perPage?: string | null;
   sortby?: string | null;
   sortdir?: string | null;
+  thenby?: string | null;
   disp?: string | null;
   q?: string | null;
   p?: string | null;
@@ -217,6 +228,8 @@ export class ListFilterModel {
   public itemsPerPage = DEFAULT_PARAMS.itemsPerPage;
   public sortDirection: SortDirectionEnum = DEFAULT_PARAMS.sortDirection;
   public sortBy?: string;
+  // more sorts, for items that the first one ranks the same
+  public thenBy: IThenBy[] = [];
   public displayMode: DisplayMode = DEFAULT_PARAMS.displayMode;
   public zoomIndex: number = 1;
   public criteria: Array<Criterion> = [];
@@ -275,6 +288,7 @@ export class ListFilterModel {
   public metadataInfo() {
     const clone = this.clone();
     clone.sortBy = undefined;
+    clone.thenBy = [];
     clone.randomSeed = -1;
     clone.currentPage = 1;
     clone.sortDirection = DEFAULT_PARAMS.sortDirection;
@@ -317,6 +331,8 @@ export class ListFilterModel {
           ? SortDirectionEnum.Desc
           : SortDirectionEnum.Asc;
     }
+    // like the direction, this isn't kept if the address has none
+    this.setThenByFromSorts(params.thenby ? decodeThenBy(params.thenby) : []);
     if (params.disp !== undefined) {
       this.displayMode = params.disp;
     }
@@ -387,6 +403,9 @@ export class ListFilterModel {
     }
     if (params.sortdir) {
       ret.sortdir = params.sortdir;
+    }
+    if (params.thenby) {
+      ret.thenby = params.thenby;
     }
     if (params.disp) {
       ret.disp = Number.parseInt(params.disp, 10);
@@ -472,6 +491,7 @@ export class ListFilterModel {
       perPage: query.get("perPage"),
       sortby: query.get("sortby"),
       sortdir: query.get("sortdir"),
+      thenby: query.get("thenby"),
       disp: query.get("disp"),
       q: query.get("q"),
       p: query.get("p"),
@@ -492,14 +512,18 @@ export class ListFilterModel {
     this.itemsPerPage = limitPageSize(
       findFilter?.per_page ?? this.itemsPerPage
     );
-    this.sortBy = findFilter?.sort ?? this.sortBy;
+    // sorts replaces sort and direction when it's set, as in the API
+    const [firstSort] = findFilter?.sorts ?? [];
+    this.sortBy = firstSort?.sort ?? findFilter?.sort ?? this.sortBy;
     // parse the random seed if provided
     const match = this.sortBy?.match(/^random_(\d+)$/);
     if (match) {
       this.sortBy = "random";
       this.randomSeed = Number.parseInt(match[1], 10);
     }
-    this.sortDirection = findFilter?.direction ?? this.sortDirection;
+    this.sortDirection =
+      firstSort?.direction ?? findFilter?.direction ?? this.sortDirection;
+    this.setThenByFromSorts(findFilter?.sorts?.slice(1) ?? []);
     this.searchTerm = findFilter?.q ?? this.searchTerm;
 
     this.displayMode = uiOptions?.display_mode ?? this.displayMode;
@@ -589,8 +613,41 @@ export class ListFilterModel {
     }
   }
 
+  private setThenByFromSorts(sorts: FindSortInput[]) {
+    const { thenBy, seed } = parseThenBy(sorts);
+    this.thenBy = thenBy;
+    if (seed !== undefined) {
+      this.randomSeed = seed;
+    }
+  }
+
+  // the sorts after the first one that are used
+  public getThenBy() {
+    return supportsThenBy(this.mode)
+      ? usableThenBy(this.sortBy, this.thenBy)
+      : [];
+  }
+
+  // whether one of the sorts is random
+  public isRandomSort() {
+    return (
+      this.sortBy === "random" ||
+      this.getThenBy().some((s) => s.sortBy === "random")
+    );
+  }
+
+  // the sorts after the first one, as the server takes them
+  private getThenBySorts(): FindSortInput[] {
+    this.setRandomSeed();
+
+    return this.getThenBy().map((s) => ({
+      sort: s.sortBy === "random" ? `random_${this.randomSeed}` : s.sortBy,
+      direction: s.direction,
+    }));
+  }
+
   private setRandomSeed() {
-    if (this.sortBy === "random") {
+    if (this.isRandomSort()) {
       // #321 - set the random seed if it is not set
       if (this.randomSeed === -1) {
         // generate 8-digit seed
@@ -667,6 +724,7 @@ export class ListFilterModel {
           : this.sortDirection === SortDirectionEnum.Desc
             ? "desc"
             : undefined,
+      thenby: encodeThenBy(this.getThenBySorts()) || undefined,
       disp:
         this.displayMode !== DEFAULT_PARAMS.displayMode
           ? String(this.displayMode)
@@ -702,6 +760,9 @@ export class ListFilterModel {
     if (params.sortdir) {
       query.push(`sortdir=${params.sortdir}`);
     }
+    if (params.thenby) {
+      query.push(`thenby=${params.thenby}`);
+    }
     if (params.perPage) {
       query.push(`perPage=${params.perPage}`);
     }
@@ -731,12 +792,18 @@ export class ListFilterModel {
   }
 
   public makeFindFilter(): FindFilterType {
+    const sort = this.getSortBy();
+    const thenBy = this.getThenBySorts();
+
     return {
       q: this.searchTerm,
       page: this.currentPage,
       per_page: this.itemsPerPage,
-      sort: this.getSortBy(),
+      sort,
       direction: this.sortDirection,
+      ...(sort && thenBy.length > 0
+        ? { sorts: [{ sort, direction: this.sortDirection }, ...thenBy] }
+        : {}),
     };
   }
 
@@ -1021,6 +1088,13 @@ export class ListFilterModel {
     const ret = this.clone();
     ret.itemsPerPage = pageSize;
     ret.currentPage = 1; // reset to first page
+    return ret;
+  }
+
+  public setThenBy(thenBy: IThenBy[]) {
+    const ret = this.clone();
+    ret.thenBy = thenBy;
+    ret.currentPage = 1;
     return ret;
   }
 

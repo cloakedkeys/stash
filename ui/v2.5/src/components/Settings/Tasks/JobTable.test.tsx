@@ -24,3 +24,15 @@ it.each([
   expect(label).toContain(`>${percent}%<`);
   expect(label).toContain('aria-hidden="true"');
 });
+
+it("announces whole percents", () => {
+  const job = {
+    id: "1",
+    status: JobStatus.Running,
+    progress: 0.123456,
+    description: "Scanning",
+  };
+  const html = renderToStaticMarkup(<Task job={job} />);
+  expect(html).toContain('aria-valuenow="12"');
+  expect(html).toContain(">12%<");
+});

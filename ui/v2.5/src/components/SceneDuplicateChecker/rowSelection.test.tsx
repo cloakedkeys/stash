@@ -27,6 +27,7 @@ vi.mock("react-router-dom", async (importOriginal) => ({
   useHistory: () => ({ location: { search: "" }, push: vi.fn() }),
 }));
 vi.mock("src/core/createClient", () => ({ createClient: () => ({}) }));
+vi.mock("src/hooks/CurrentUser", () => ({ useCanModify: () => true }));
 vi.mock("src/hooks/Config", () => ({
   useConfigurationContext: () => ({ configuration: { interface: {} } }),
 }));

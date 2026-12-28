@@ -1,5 +1,6 @@
 fragment SceneData on Scene {
   favorite
+  watch_later_at
   voice_actors {
     id
     name
