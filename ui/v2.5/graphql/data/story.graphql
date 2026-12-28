@@ -20,6 +20,7 @@ fragment SlimStoryData on Story {
   tags {
     id
     name
+    color
   }
 }
 

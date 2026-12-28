@@ -741,7 +741,11 @@ export const PerformerEditPanel: React.FC<IPerformerDetails> = ({
   function renderTagsField() {
     const title = intl.formatMessage({ id: "tags" });
 
-    return renderField("tag_ids", title, tagsControl());
+    return renderField(
+      "tag_ids",
+      title,
+      tagsControl(GQL.TagObjectType.Performer)
+    );
   }
 
   return (

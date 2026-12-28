@@ -218,6 +218,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
     const control = (
       <>
         <TagSelect
+          forType={GQL.TagObjectType.SceneMarker}
           onSelect={(t) => onSetPrimaryTag(t[0])}
           values={primaryTag ? [primaryTag] : []}
           hoverPlacement="right"
@@ -280,6 +281,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
     const title = intl.formatMessage({ id: "tags" });
     const control = (
       <TagSelect
+        forType={GQL.TagObjectType.SceneMarker}
         isMulti
         onSelect={onSetTags}
         values={tags}

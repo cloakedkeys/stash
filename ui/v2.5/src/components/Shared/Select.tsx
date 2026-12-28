@@ -368,7 +368,11 @@ export const GroupSelect: React.FC<IFilterProps> = (props) => {
 };
 
 export const TagSelect: React.FC<
-  IFilterProps & { excludeIds?: string[]; hoverPlacement?: Placement }
+  IFilterProps & {
+    excludeIds?: string[];
+    hoverPlacement?: Placement;
+    forType?: GQL.TagObjectType;
+  }
 > = (props) => {
   return <TagIDSelect {...props} />;
 };

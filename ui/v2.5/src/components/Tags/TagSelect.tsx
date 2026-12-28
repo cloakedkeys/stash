@@ -12,6 +12,7 @@ import {
   useTagCreate,
   useTagDestroy,
   queryFindTagsByIDForSelect,
+  queryFindTagsByName,
   queryFindTagsForSelect,
 } from "src/core/StashService";
 import { useConfigurationContext } from "src/hooks/Config";
@@ -72,6 +73,8 @@ export type TagSelectProps = IFilterProps &
     hoverPlacement?: Placement;
     hoverPlacementLabel?: Placement;
     excludeIds?: string[];
+    /** what tags are chosen for. Leaves out tags that aren't meant for it. */
+    forType?: GQL.TagObjectType;
     /** A name that can't be created, since the tag being edited will have it */
     reservedName?: string;
   };
@@ -100,6 +103,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     excludeIds: exclude,
     creatable,
     reservedName: props.reservedName,
+    forType: props.forType,
   });
 
   function filterExcluded(tag: Tag) {
@@ -136,7 +140,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     if (isUUID(input)) {
       filterByStashID(filter, input);
 
-      const query = await queryFindTagsForSelect(filter);
+      const query = await queryFindTagsForSelect(filter, props.forType);
       const matches = query.data.findTags.tags.filter(filterExcluded);
 
       if (matches.length > 0) {
@@ -150,19 +154,30 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
 
     filter.searchTerm = input;
 
-    const query = await queryFindTagsForSelect(filter);
+    const query = await queryFindTagsForSelect(filter, props.forType);
     let { tags } = query.data.findTags;
     if (mayMissExactTag(input, tags, maxOptionsShown)) {
       filter.searchTerm = "";
       filterByName(filter, input);
-      const exact = (await queryFindTagsForSelect(filter)).data.findTags.tags;
+      const exact = (await queryFindTagsForSelect(filter, props.forType)).data
+        .findTags.tags;
       tags = [...exact, ...tags.slice(0, tags.length - exact.length)];
     }
+
+    // a hidden tag, or one meant for something else, isn't offered but
+    // still has its name, so it mustn't be offered for creating either
+    const unusable =
+      props.forType && input.trim()
+        ? (await queryFindTagsByName(input.trim())).data.findTags.tags
+        : [];
 
     const ret = tags.filter(filterExcluded);
     // an answer to an older text can come later
     if (request === lastRequest.current) {
-      excludedMatches.current = tags.filter((t) => !filterExcluded(t));
+      excludedMatches.current = [
+        ...tags.filter((t) => !filterExcluded(t)),
+        ...unusable,
+      ];
     }
 
     const sorted = tagSelectSort(input, ret);
@@ -340,7 +355,9 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
 
 export const TagSelect = PatchComponent("TagSelect", _TagSelect);
 
-const _TagIDSelect: React.FC<IFilterProps & IFilterIDProps<Tag>> = (props) => {
+const _TagIDSelect: React.FC<
+  IFilterProps & IFilterIDProps<Tag> & Pick<TagSelectProps, "forType">
+> = (props) => {
   const { ids, onSelect: onSelectValues } = props;
 
   const [values, setValues] = useState<Tag[]>([]);

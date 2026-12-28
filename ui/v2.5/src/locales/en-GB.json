@@ -1,4 +1,6 @@
 {
+  "color": "Color",
+  "hide_from_pickers": "Hide when choosing tags",
   "list": {
     "all_results_selected": "All {count, number} results are selected.",
     "chunks": {
@@ -44,6 +46,13 @@
     "image_error": "Could not load page {number}.",
     "page": "Page {number}",
     "end": "End of gallery"
+  },
+  "tag_applies_to": {
+    "change": "Change what they're meant for",
+    "change_color": "Change the color",
+    "everything": "Meant for everything.",
+    "some": "Only offered when choosing tags for these.",
+    "title": "Meant for"
   },
   "voice_actors": "Voice actors",
   "actions": {
@@ -2223,6 +2232,7 @@
     "started_generating": "Started generating",
     "started_importing": "Started importing",
     "tags_created": "Created {count, plural, one {# tag} other {# tags}}",
+    "tags_hidden_here": "{count, plural, one {{names} is hidden here, so it wasn't added.} other {{names} are hidden here, so they weren't added.}}",
     "tag_is_being_edited": "{name} is the tag you're editing, so it can't be added here.",
     "tags_not_found": "These tags don't exist: {names}",
     "undone": "Undone",

@@ -358,7 +358,12 @@ export const AudioEditPanel: React.FC<IProps> = ({
 
   function renderTagsField() {
     const title = intl.formatMessage({ id: "tags" });
-    return renderField("tag_ids", title, tagsControl(), fullWidthProps);
+    return renderField(
+      "tag_ids",
+      title,
+      tagsControl(GQL.TagObjectType.Audio),
+      fullWidthProps
+    );
   }
 
   function renderDetailsField() {

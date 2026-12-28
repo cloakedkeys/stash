@@ -298,6 +298,7 @@ export const EditGalleriesDialog: React.FC<IListOperationProps> = (
           <BulkUpdateFormGroup name="tags" inline={false}>
             <MultiSet
               type={"tags"}
+              tagsFor={GQL.TagObjectType.Gallery}
               disabled={isUpdating}
               onUpdate={(itemIDs) => {
                 setTagIds((c) => ({ ...c, ids: itemIDs }));

@@ -2,6 +2,7 @@ fragment SlimTagData on Tag {
   id
   name
   sort_name
+  color
   aliases
   image_path
   parent_count

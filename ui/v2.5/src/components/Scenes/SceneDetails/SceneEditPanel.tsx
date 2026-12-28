@@ -985,7 +985,10 @@ export const SceneEditPanel: React.FC<IProps> = ({
 
   function renderTagsField() {
     const title = intl.formatMessage({ id: "tags" });
-    const control = autoSaveField("tag_ids", tagsControl());
+    const control = autoSaveField(
+      "tag_ids",
+      tagsControl(GQL.TagObjectType.Scene)
+    );
 
     return renderField(
       "tag_ids",

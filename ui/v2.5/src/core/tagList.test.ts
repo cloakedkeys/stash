@@ -128,6 +128,8 @@ describe("tag list scene counts", () => {
               name: "Parent",
               aliases: [],
               ignore_auto_tag: false,
+              hide_from_pickers: false,
+              applies_to: [],
               organized: false,
               favorite: false,
               stash_ids: [],

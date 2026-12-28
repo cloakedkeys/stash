@@ -462,7 +462,7 @@ export const StudioEditPanel: React.FC<IStudioEditPanel> = ({
 
   function renderTagsField() {
     const title = intl.formatMessage({ id: "tags" });
-    return renderField("tag_ids", title, tagsControl());
+    return renderField("tag_ids", title, tagsControl(GQL.TagObjectType.Studio));
   }
 
   if (isLoading) return <LoadingIndicator />;

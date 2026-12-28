@@ -280,6 +280,7 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
         <BulkUpdateFormGroup name="tags" inline={false}>
           <MultiSet
             type={"tags"}
+            tagsFor={GQL.TagObjectType.Audio}
             disabled={isUpdating}
             onUpdate={(itemIDs) => {
               setTagIds((c) => ({ ...c, ids: itemIDs }));

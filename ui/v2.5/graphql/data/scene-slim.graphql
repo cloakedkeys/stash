@@ -45,6 +45,7 @@ fragment SlimSceneData on Scene {
     primary_tag {
       id
       name
+      color
     }
   }
 
@@ -78,6 +79,7 @@ fragment SlimSceneData on Scene {
   tags {
     id
     name
+    color
   }
 
   performers {
