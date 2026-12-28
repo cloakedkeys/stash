@@ -8,6 +8,7 @@ import (
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/models/jsonschema"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/utils"
 )
 
@@ -58,7 +59,7 @@ func (i *Importer) PreImport(ctx context.Context) error {
 		IgnoreAutoTag:   i.Input.IgnoreAutoTag,
 		Color:           color,
 		HideFromPickers: i.Input.HideFromPickers,
-		AppliesTo:       models.NewRelatedValues(i.Input.AppliesTo),
+		AppliesTo:       models.NewRelatedValues(sliceutil.AppendUniques(nil, i.Input.AppliesTo)),
 		StashIDs:        models.NewRelatedStashIDs(i.Input.StashIDs),
 		CreatedAt:       i.Input.CreatedAt.GetTime(),
 		UpdatedAt:       i.Input.UpdatedAt.GetTime(),
