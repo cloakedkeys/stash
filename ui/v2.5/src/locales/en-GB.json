@@ -323,6 +323,9 @@
       "hash_submissions": "{count} submissions",
       "match_failed_already_tagged": "Scene already tagged",
       "match_failed_no_result": "No results found",
+      "rejected": "Rejected",
+      "rejected_hidden": "{count, plural, one {# rejected match hidden} other {# rejected matches hidden}}",
+      "rejected_matches": "Rejected matches",
       "match_success": "Scene successfully tagged",
       "unnamed": "Unnamed"
     },
@@ -334,6 +337,7 @@
     "verb_scrape_all": "Scrape All",
     "verb_scrape_selected": "Scrape Selected",
     "verb_submit_fp": "Submit Fingerprints ({fpCount, plural, one{# Scene} other{# Scenes}})",
+    "verb_wrong_match": "Wrong match",
     "verb_toggle_config": "{toggle} {configuration}",
     "verb_toggle_unmatched": "{toggle} unmatched scenes"
   },
@@ -2142,6 +2146,8 @@
     "merged_images_failed": "Merged {count} of {total} groups, then stopped: {message}",
     "not_duplicates": "Marked as not duplicates.",
     "not_duplicates_undone": "They can be duplicates again.",
+    "match_rejected": "Marked as a wrong match.",
+    "match_restored": "The match can be found again.",
     "story_not_found": "No story details found at that URL",
     "added_entity": "Added {count, plural, one {{singularEntity}} other {{pluralEntity}}}",
     "added_generation_job_to_queue": "Added generation job to queue",

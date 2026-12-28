@@ -19,6 +19,8 @@ import {
   StashBoxChangesControls,
   useStashBoxChanges,
 } from "./StashBoxChangesPanel";
+import { HiddenMatches, useRejectedMatches } from "./RejectedMatches";
+import { isRejected, visibleResults } from "./matchRejections";
 
 const Scene: React.FC<{
   scene: GQL.SlimSceneDataFragment;
@@ -29,6 +31,9 @@ const Scene: React.FC<{
   selected?: boolean;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   change?: GQL.StashBoxSceneChangeResult;
+  rejected?: Set<string>;
+  onReject?: (stashID: string) => Promise<void>;
+  onRestore?: (stashID: string) => Promise<unknown>;
 }> = ({
   scene,
   searchResult,
@@ -38,8 +43,12 @@ const Scene: React.FC<{
   selected,
   onSelectedChanged,
   change,
+  rejected,
+  onReject,
+  onRestore,
 }) => {
   const intl = useIntl();
+  const [showRejected, setShowRejected] = useState(false);
   const { currentSource, doSceneQuery, doSceneFragmentScrape, loading } =
     useContext(TaggerStateContext);
   const { configuration } = useConfigurationContext();
@@ -52,6 +61,14 @@ const Scene: React.FC<{
         ? queue.makeLink(scene.id, { sceneIndex: index, continue: cont })
         : `/scenes/${scene.id}`,
     [queue, scene.id, index, cont]
+  );
+
+  const endpoint = currentSource?.sourceInput.stash_box_endpoint ?? undefined;
+  const { shown, hidden } = visibleResults(
+    searchResult?.results ?? [],
+    rejected,
+    endpoint,
+    showRejected || !!searchResult?.typed
   );
 
   const errorMessage = useMemo(() => {
@@ -99,9 +116,22 @@ const Scene: React.FC<{
           disabled={loading}
         />
       )}
-      {searchResult?.results?.length ? (
-        <SceneSearchResults scenes={searchResult.results} target={scene} />
+      {shown.length ? (
+        <SceneSearchResults
+          scenes={shown}
+          target={scene}
+          rejection={
+            endpoint && onReject && onRestore
+              ? {
+                  isRejected: (s) => isRejected(rejected, endpoint, s),
+                  onReject,
+                  onRestore,
+                }
+              : undefined
+          }
+        />
       ) : undefined}
+      <HiddenMatches count={hidden} onShow={() => setShowRejected(true)} />
     </TaggerScene>
   );
 };
@@ -141,6 +171,10 @@ export const Tagger: React.FC<ITaggerProps> = ({
   const stashBoxEndpoint =
     currentSource?.sourceInput.stash_box_endpoint ?? undefined;
   const changes = useStashBoxChanges(stashBoxEndpoint);
+  const rejections = useRejectedMatches(
+    scenes.map((s) => s.id),
+    stashBoxEndpoint
+  );
 
   const hasSelection = selectedIds.size > 0;
 
@@ -331,6 +365,9 @@ export const Tagger: React.FC<ITaggerProps> = ({
               scene={s}
               searchResult={searchResults[s.id]}
               change={changes.results?.[s.id]}
+              rejected={rejections.rejected.get(s.id)}
+              onReject={(stashID) => rejections.reject(s.id, stashID)}
+              onRestore={(stashID) => rejections.restore(s.id, stashID)}
               // where it is in the queue of the page, whatever is hidden
               index={scenes.indexOf(s)}
               showLightboxImage={showLightboxImage}

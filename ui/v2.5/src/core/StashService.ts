@@ -2763,6 +2763,22 @@ export const mutateSceneDuplicatesRestore = (
     variables: { input },
   });
 
+export const mutateSceneStashBoxMatchReject = (
+  input: GQL.SceneStashBoxRejectInput
+) =>
+  client.mutate<GQL.SceneStashBoxMatchRejectMutation>({
+    mutation: GQL.SceneStashBoxMatchRejectDocument,
+    variables: { input },
+  });
+
+export const mutateSceneStashBoxMatchRestore = (
+  input: GQL.SceneStashBoxRestoreInput
+) =>
+  client.mutate<GQL.SceneStashBoxMatchRestoreMutation>({
+    mutation: GQL.SceneStashBoxMatchRestoreDocument,
+    variables: { input },
+  });
+
 export const mutatePerformerMerge = (
   destination: string,
   source: string[],
