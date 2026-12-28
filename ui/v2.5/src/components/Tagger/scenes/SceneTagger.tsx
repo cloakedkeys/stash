@@ -66,15 +66,14 @@ const Scene: React.FC<{
   );
 
   const endpoint = currentSource?.sourceInput.stash_box_endpoint ?? undefined;
+  // creating a performer, tag or studio replaces the results array of the
+  // same search, so this follows the array, not the search
+  const results = searchResult?.results;
+  const typed = !!searchResult?.typed;
   const { shown, hidden } = useMemo(
     () =>
-      visibleResults(
-        searchResult?.results ?? [],
-        rejected,
-        endpoint,
-        showRejected || !!searchResult?.typed
-      ),
-    [searchResult, rejected, endpoint, showRejected]
+      visibleResults(results ?? [], rejected, endpoint, showRejected || typed),
+    [results, rejected, endpoint, showRejected, typed]
   );
 
   const errorMessage = useMemo(() => {
