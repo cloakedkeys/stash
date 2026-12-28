@@ -475,14 +475,27 @@ input[type="range"].zoom-slider {
   .tag-item.unsupported {
     background-color: $warning;
   }
+}
 
-  // tags lay out their parts as flex items, which drops spaces at the edges
-  .filter-group-prefix {
-    margin-right: 0.25em;
-  }
+// Overflow badges are rendered in a popover outside .filter-tags.
+.tag-item {
+  .filter-tag-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
 
-  .or-empty-suffix {
-    margin-left: 0.25em;
+    .filter-group-prefix {
+      margin-right: 0.25em;
+    }
+
+    .or-empty-suffix {
+      margin-left: 0.25em;
+    }
+
+    // Cancel the badge's right padding, keeping the whole button inside.
+    & + .btn {
+      margin-right: -6px;
+    }
   }
 }
 
@@ -1162,8 +1175,12 @@ ul.selectable-list {
 
 #more-criteria-popover {
   box-shadow: 0 8px 10px 2px rgb(0 0 0 / 30%);
-  max-width: 400px;
+  max-width: min(400px, 100vw - 16px);
   padding: 0.25rem;
+
+  .tag-item {
+    margin-inline: 0;
+  }
 }
 
 // Duration slider styles
@@ -1206,6 +1223,16 @@ ul.selectable-list {
   justify-content: flex-end;
 }
 
+.disabled-with-reason {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.select-all-results {
+  margin-bottom: 0.5rem;
+  text-align: center;
+}
+
 .scene-list-toolbar .selected-items-info,
 .gallery-list-toolbar .selected-items-info {
   justify-content: flex-start;
@@ -1234,20 +1261,21 @@ ul.selectable-list {
   padding-left: 0.5rem;
   padding-right: 0.5rem;
   position: sticky;
-  top: $navbar-height;
+  top: calc($navbar-height + env(safe-area-inset-top));
   width: fit-content;
   z-index: 10;
 
   @include media-breakpoint-down(xs) {
-    top: 0;
+    @media (orientation: portrait) {
+      top: env(safe-area-inset-top);
+    }
   }
 }
 
-.detail-body .filtered-list-toolbar.has-selection {
-  top: calc($sticky-detail-header-height + $navbar-height);
-
-  @include media-breakpoint-down(xs) {
-    top: 0;
+// The detail header is hidden through 576px. Use the regular list offset there.
+@media (min-width: 576.02px) {
+  .detail-body .filtered-list-toolbar.has-selection {
+    top: calc($sticky-detail-header-height + $navbar-height + env(safe-area-inset-top));
   }
 }
 
@@ -1281,6 +1309,27 @@ ul.selectable-list {
     .clearable-text-field-clear {
       background-color: unset;
       border: unset;
+    }
+  }
+
+  .then-by-select {
+    border-bottom: solid 1px $textfield-bg;
+    padding: 5px;
+
+    .then-by-row {
+      align-items: center;
+      display: flex;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .then-by-row + .then-by-row {
+      margin-top: 5px;
+    }
+
+    select {
+      flex-grow: 1;
+      width: 0;
     }
   }
 

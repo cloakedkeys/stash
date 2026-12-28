@@ -5,6 +5,8 @@ import { ListFilterModel } from "src/models/list-filter/filter";
 import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { PageSizeSelector, SearchTermInput } from "./ListFilter";
 import { SortBySelect } from "./SortBySelect";
+import { supportsThenBy } from "src/models/list-filter/thenBy";
+import { SelectAllResultsBanner } from "./selectAllResults";
 import { ListViewButtonGroup } from "./ListViewOptions";
 import {
   IListFilterOperation,
@@ -186,72 +188,89 @@ export const FilteredListToolbar: React.FC<IFilteredListToolbar> = ({
   );
 
   return (
-    <ButtonToolbar
-      className={cx("filtered-list-toolbar", { "has-selection": hasSelection })}
-    >
-      {hasSelection ? (
-        <SelectionSection
-          filter={filter}
-          selected={selectedIds.size}
-          onSelectAll={onSelectAll}
+    <>
+      <ButtonToolbar
+        className={cx("filtered-list-toolbar", {
+          "has-selection": hasSelection,
+        })}
+      >
+        {hasSelection ? (
+          <SelectionSection
+            filter={filter}
+            selected={selectedIds.size}
+            onSelectAll={onSelectAll}
+            onSelectNone={onSelectNone}
+          />
+        ) : (
+          <>
+            {filterable && (
+              <SearchTermInput filter={filter} onFilterUpdate={setFilter} />
+            )}
+
+            {filterable && (
+              <ButtonGroup>
+                <SavedFilterDropdown
+                  filter={filter}
+                  onSetFilter={setFilter}
+                  view={view}
+                  menuPortalTarget={menuPortalTarget}
+                />
+                <FilterButton
+                  onClick={() => showEditFilter()}
+                  count={filter.count()}
+                />
+              </ButtonGroup>
+            )}
+
+            {sortable && (
+              <SortBySelect
+                sortBy={filter.sortBy}
+                sortDirection={filter.sortDirection}
+                thenBy={filter.getThenBy()}
+                onChangeThenBy={
+                  supportsThenBy(filter.mode)
+                    ? (v) => setFilter(filter.setThenBy(v))
+                    : undefined
+                }
+                isRandom={filter.isRandomSort()}
+                options={filterOptions.sortByOptions}
+                pinnedOptions={pinnedOptions}
+                togglePinSortBy={togglePinSortBy}
+                onChangeSortBy={(e) =>
+                  setFilter(filter.setSortBy(e ?? undefined))
+                }
+                onChangeSortDirection={() =>
+                  setFilter(filter.toggleSortDirection())
+                }
+                onReshuffleRandomSort={() =>
+                  setFilter(filter.reshuffleRandomSort())
+                }
+              />
+            )}
+
+            <PageSizeSelector
+              pageSize={filter.itemsPerPage}
+              setPageSize={(size) => setFilter(filter.setPageSize(size))}
+            />
+          </>
+        )}
+
+        {renderOperations}
+
+        <ListViewButtonGroup
+          displayMode={filter.displayMode}
+          displayModeOptions={filterOptions.displayModeOptions}
+          onSetDisplayMode={setDisplayMode}
+          zoomIndex={zoomable ? filter.zoomIndex : undefined}
+          onSetZoom={zoomable ? setZoom : undefined}
+        />
+      </ButtonToolbar>
+      {listSelect.allResults && (
+        <SelectAllResultsBanner
+          allResults={listSelect.allResults}
           onSelectNone={onSelectNone}
         />
-      ) : (
-        <>
-          {filterable && (
-            <SearchTermInput filter={filter} onFilterUpdate={setFilter} />
-          )}
-
-          {filterable && (
-            <ButtonGroup>
-              <SavedFilterDropdown
-                filter={filter}
-                onSetFilter={setFilter}
-                view={view}
-                menuPortalTarget={menuPortalTarget}
-              />
-              <FilterButton
-                onClick={() => showEditFilter()}
-                count={filter.count()}
-              />
-            </ButtonGroup>
-          )}
-
-          {sortable && (
-            <SortBySelect
-              sortBy={filter.sortBy}
-              sortDirection={filter.sortDirection}
-              options={filterOptions.sortByOptions}
-              pinnedOptions={pinnedOptions}
-              togglePinSortBy={togglePinSortBy}
-              onChangeSortBy={(e) =>
-                setFilter(filter.setSortBy(e ?? undefined))
-              }
-              onChangeSortDirection={() =>
-                setFilter(filter.toggleSortDirection())
-              }
-              onReshuffleRandomSort={() =>
-                setFilter(filter.reshuffleRandomSort())
-              }
-            />
-          )}
-
-          <PageSizeSelector
-            pageSize={filter.itemsPerPage}
-            setPageSize={(size) => setFilter(filter.setPageSize(size))}
-          />
-        </>
       )}
-
-      {renderOperations}
-
-      <ListViewButtonGroup
-        displayMode={filter.displayMode}
-        displayModeOptions={filterOptions.displayModeOptions}
-        onSetDisplayMode={setDisplayMode}
-        zoomIndex={zoomable ? filter.zoomIndex : undefined}
-        onSetZoom={zoomable ? setZoom : undefined}
-      />
-    </ButtonToolbar>
+    </>
   );
 };

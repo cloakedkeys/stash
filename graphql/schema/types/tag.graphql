@@ -25,6 +25,7 @@ type Tag {
   hide_from_pickers: Boolean!
   "What the tag is meant for. Empty means everything."
   applies_to: [TagObjectType!]! # Resolver
+  organized: Boolean!
   # rating expressed as 1-100
   rating100: Int
   created_at: Time!
@@ -62,6 +63,7 @@ input TagCreateInput {
   hide_from_pickers: Boolean
   "What the tag is meant for. Empty means everything."
   applies_to: [TagObjectType!]
+  organized: Boolean @hasRole(role: ADMIN)
   favorite: Boolean
   # rating expressed as 1-100
   rating100: Int
@@ -89,6 +91,7 @@ input TagUpdateInput {
   hide_from_pickers: Boolean
   "What the tag is meant for. Empty means everything."
   applies_to: [TagObjectType!]
+  organized: Boolean @hasRole(role: ADMIN)
   favorite: Boolean
   # rating expressed as 1-100
   rating100: Int
@@ -129,6 +132,7 @@ input BulkTagUpdateInput {
   hide_from_pickers: Boolean
   "What the tag is meant for. Empty means everything."
   applies_to: [TagObjectType!]
+  organized: Boolean @hasRole(role: ADMIN)
   favorite: Boolean
   # rating expressed as 1-100
   rating100: Int

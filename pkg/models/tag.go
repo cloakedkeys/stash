@@ -49,7 +49,8 @@ type TagFilterType struct {
 	// Filter to tags that are meant for this object type, or for everything
 	AppliesTo *TagObjectType `json:"applies_to"`
 	// Filter by color
-	Color *StringCriterionInput `json:"color"`
+	Color     *StringCriterionInput `json:"color"`
+	Organized *bool                 `json:"organized"`
 	// Filter by StashID Endpoint
 	StashIDEndpoint *StashIDCriterionInput `json:"stash_id_endpoint"`
 	// Filter by StashIDs Endpoint

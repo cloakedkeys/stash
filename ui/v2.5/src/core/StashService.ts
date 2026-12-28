@@ -631,6 +631,18 @@ export const queryFindTagsForSelect = (
     },
   });
 
+// finds the tags with this name or alias
+export const queryFindTagsByName = (name: string) => {
+  const equals = { value: name, modifier: GQL.CriterionModifier.Equals };
+  return client.query<GQL.FindTagsForSelectQuery>({
+    query: GQL.FindTagsForSelectDocument,
+    variables: {
+      filter: { per_page: -1 },
+      tag_filter: { name: equals, OR: { aliases: equals } },
+    },
+  });
+};
+
 export const useFindSavedFilter = (id: string) =>
   GQL.useFindSavedFilterQuery({
     variables: { id },
@@ -753,6 +765,9 @@ export const useSceneUpdate = () =>
       evictQueries(cache, sceneMutationImpactedQueries);
     },
   });
+
+// the scene in the cache gets the new time of its match
+export const useSceneStashIDSeen = () => GQL.useSceneStashIdSeenMutation();
 
 export const useSceneUserDataUpdate = () =>
   GQL.useSceneUserDataUpdateMutation({
@@ -1849,6 +1864,32 @@ export const useImagesDestroy = (input: GQL.ImagesDestroyInput) =>
     },
   });
 
+export const mutateImagesMerge = (input: GQL.ImagesMergeInput) =>
+  client.mutate<GQL.ImagesMergeMutation>({
+    mutation: GQL.ImagesMergeDocument,
+    variables: { input },
+    update(cache, result) {
+      if (!result.data?.imagesMerge) return;
+
+      const source = Array.isArray(input.source)
+        ? input.source
+        : [input.source];
+      for (const id of source) {
+        const obj = { __typename: "Image", id };
+        deleteObject(cache, obj, GQL.FindImageDocument);
+      }
+      cache.evict({
+        id: cache.identify({ __typename: "Image", id: input.destination }),
+      });
+
+      evictTypeFields(cache, imageMutationImpactedTypeFields);
+      evictQueries(cache, [
+        ...imageMutationImpactedQueries,
+        GQL.StatsDocument, // images size, images count
+      ]);
+    },
+  });
+
 function updateImageIncrementO(id: string) {
   return (
     cache: ApolloCache<Record<string, StoreObject>>,
@@ -2725,6 +2766,22 @@ export const usePerformersDestroy = (
     },
   });
 
+export const mutateSceneDuplicatesReject = (
+  input: GQL.SceneDuplicatePairsInput
+) =>
+  client.mutate<GQL.SceneDuplicatesRejectMutation>({
+    mutation: GQL.SceneDuplicatesRejectDocument,
+    variables: { input },
+  });
+
+export const mutateSceneDuplicatesRestore = (
+  input: GQL.SceneDuplicatePairsInput
+) =>
+  client.mutate<GQL.SceneDuplicatesRestoreMutation>({
+    mutation: GQL.SceneDuplicatesRestoreDocument,
+    variables: { input },
+  });
+
 export const mutatePerformerMerge = (
   destination: string,
   source: string[],
@@ -2881,6 +2938,46 @@ export const useStudiosDestroy = (input: GQL.StudiosDestroyMutationVariables) =>
     },
   });
 
+// what can have a studio
+const studioContentTypeFields = {
+  Scene: ["studio"],
+  Image: ["studio"],
+  Gallery: ["studio"],
+  Group: ["studio"],
+  Audio: ["studio"],
+};
+
+export const useStudioMerge = () =>
+  GQL.useStudioMergeMutation({
+    update(cache, result, { variables }) {
+      if (!result.data?.studioMerge || !variables) return;
+
+      const { source, destination } = variables.input;
+      const ids = Array.isArray(source) ? source : [source];
+      for (const id of ids) {
+        const obj = { __typename: "Studio", id };
+        deleteObject(cache, obj, GQL.FindStudioDocument);
+      }
+      cache.evict({
+        id: cache.identify({ __typename: "Studio", id: destination }),
+      });
+
+      updateStats(cache, "studio_count", -ids.length);
+
+      evictTypeFields(cache, {
+        ...studioMutationImpactedTypeFields,
+        ...studioContentTypeFields,
+        Studio: ["child_studios", "parent_studio"],
+        Tag: ["studio_count"],
+      });
+      evictQueries(cache, [
+        ...studioMutationImpactedQueries,
+        GQL.FindAudiosDocument, // filter by studio
+        GQL.FindTagsDocument, // filter by studio count
+      ]);
+    },
+  });
+
 const tagMutationImpactedTypeFields = {
   Tag: ["parents", "children"],
 };
@@ -2966,10 +3063,10 @@ export const useBulkTagUpdate = (input: GQL.BulkTagUpdateInput) =>
 export const useTagDestroy = (input: GQL.TagDestroyInput) =>
   GQL.useTagDestroyMutation({
     variables: input,
-    update(cache, result) {
+    update(cache, result, { variables }) {
       if (!result.data?.tagDestroy) return;
 
-      const obj = { __typename: "Tag", id: input.id };
+      const obj = { __typename: "Tag", id: variables?.id ?? input.id };
       deleteObject(cache, obj, GQL.FindTagDocument);
 
       // update stats
@@ -3070,6 +3167,10 @@ export function savedFilterFields(filter: GQL.SavedFilterDataFragment) {
           per_page: findFilter.per_page,
           sort: findFilter.sort,
           direction: findFilter.direction,
+          sorts: findFilter.sorts?.map(({ sort, direction }) => ({
+            sort,
+            direction,
+          })),
         }
       : null,
     object_filter: filter.object_filter,
@@ -3115,10 +3216,10 @@ export const useSavedFilterDestroy = () =>
     },
   });
 
-export const mutateDeleteFiles = (ids: string[]) =>
+export const mutateDeleteFiles = (ids: string[], allowPrimary?: boolean) =>
   client.mutate<GQL.DeleteFilesMutation>({
     mutation: GQL.DeleteFilesDocument,
-    variables: { ids },
+    variables: { ids, allow_primary: allowPrimary },
     update(cache, result) {
       if (!result.data?.deleteFiles) return;
 
@@ -3163,6 +3264,32 @@ export const mutateRevealFolderInFileManager = (id: string) =>
 /// Scrapers
 
 export const useListSceneScrapers = () => GQL.useListSceneScrapersQuery();
+
+export const queryStashBoxSceneChanges = (
+  stash_box_endpoint: string,
+  scene_ids: string[]
+) =>
+  client.query<GQL.StashBoxSceneChangesQuery>({
+    query: GQL.StashBoxSceneChangesDocument,
+    variables: { input: { stash_box_endpoint, scene_ids } },
+    fetchPolicy: "network-only",
+  });
+
+export const mutateStashBoxSceneChangesJob = (
+  stash_box_endpoint: string,
+  scene_ids: string[]
+) =>
+  client.mutate<GQL.StashBoxSceneChangesJobMutation>({
+    mutation: GQL.StashBoxSceneChangesJobDocument,
+    variables: { input: { stash_box_endpoint, scene_ids } },
+  });
+
+export const queryStashBoxSceneChangesJobResult = (job_id: string) =>
+  client.query<GQL.StashBoxSceneChangesJobResultQuery>({
+    query: GQL.StashBoxSceneChangesJobResultDocument,
+    variables: { job_id },
+    fetchPolicy: "network-only",
+  });
 
 export const queryScrapeScene = (
   source: GQL.ScraperSourceInput,
@@ -3503,6 +3630,19 @@ export const useJobsSubscribe = () => GQL.useJobsSubscribeSubscription();
 
 export const useLoggingSubscribe = () => GQL.useLoggingSubscribeSubscription();
 
+export const usePluginErrorSubscribe = (
+  skip: boolean,
+  onError: (
+    error: GQL.PluginErrorSubscribeSubscription["pluginErrorSubscribe"]
+  ) => void
+) =>
+  GQL.usePluginErrorSubscribeSubscription({
+    skip,
+    onData: ({ data }) => {
+      if (data.data) onError(data.data.pluginErrorSubscribe);
+    },
+  });
+
 // all scraper-related queries
 export const scraperMutationImpactedQueries = [
   GQL.ListGroupScrapersDocument,
@@ -3653,6 +3793,13 @@ export const useDisableDLNA = () => GQL.useDisableDlnaMutation();
 export const useAddTempDLNAIP = () => GQL.useAddTempDlnaipMutation();
 
 export const useRemoveTempDLNAIP = () => GQL.useRemoveTempDlnaipMutation();
+
+// editors can stop their own check, which mutateStopJob only lets admins do
+export const mutateStopStashBoxSceneChangesJob = (jobID: string) =>
+  client.mutate<GQL.StopStashBoxSceneChangesJobMutation>({
+    mutation: GQL.StopStashBoxSceneChangesJobDocument,
+    variables: { job_id: jobID },
+  });
 
 export const mutateStopJob = (jobID: string) =>
   client.mutate<GQL.StopJobMutation>({

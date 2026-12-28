@@ -143,10 +143,21 @@
   }
 }
 
+.create-tags-list {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
 .tag-select {
   .alias {
     font-weight: bold;
     white-space: pre;
+  }
+
+  .tag-parents {
+    font-size: 0.8em;
+    margin-left: 0.5em;
+    opacity: 0.65;
   }
 }
 

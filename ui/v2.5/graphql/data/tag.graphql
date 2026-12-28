@@ -4,6 +4,7 @@ fragment TagData on Tag {
   sort_name
   description
   aliases
+  organized
   ignore_auto_tag
   color
   hide_from_pickers
@@ -75,6 +76,7 @@ fragment TagListData on Tag {
   sort_name
   description
   aliases
+  organized
   ignore_auto_tag
   color
   hide_from_pickers

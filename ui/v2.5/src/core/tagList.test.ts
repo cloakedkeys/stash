@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Children, ReactElement } from "react";
 import "src/components/Tags/TagCard";
 import { components } from "src/patch";
+import { renderPatched } from "src/utils/renderPatched";
 import * as GQL from "./generated-graphql";
 import { useFindTagsForList } from "./StashService";
 import { ListFilterModel } from "src/models/list-filter/filter";
@@ -54,7 +55,7 @@ describe("tag list scene counts", () => {
         ? { scene_count: 1, scene_count_all: 2 }
         : { scene_count: setting ? 2 : 1 }),
     };
-    const popovers = components["TagCard.Popovers"]({ tag }) as ReactElement;
+    const popovers = renderPatched(components["TagCard.Popovers"], { tag });
     const group = Children.toArray(popovers.props.children)[1] as ReactElement;
     const sceneButton = Children.toArray(
       group.props.children
@@ -129,6 +130,7 @@ describe("tag list scene counts", () => {
               ignore_auto_tag: false,
               hide_from_pickers: false,
               applies_to: [],
+              organized: false,
               favorite: false,
               stash_ids: [],
               image_path: "",

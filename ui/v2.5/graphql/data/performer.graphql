@@ -2,6 +2,7 @@ fragment PerformerDetails on Performer {
   id
   name
   disambiguation
+  sort_name
   urls
   gender
   birthdate
@@ -19,6 +20,7 @@ fragment PerformerDetails on Performer {
   piercings
   alias_list
   favorite
+  organized
   ignore_auto_tag
   image_path
   performer_count

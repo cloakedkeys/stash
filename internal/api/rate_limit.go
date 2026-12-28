@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -196,6 +197,9 @@ func reserveLoginAttempt(ip, username string) (func(failed bool), bool) {
 // KeyByRealIP is susceptible to spoof attacks
 // We key by our trusted ip address instead.
 func keyByIP(r *http.Request) (string, error) {
+	if ip, ok := r.Context().Value(limitIPCtxKey).(net.IP); ok {
+		return ip.String(), nil
+	}
 	ip, err := getRequestIPFromCtx(r.Context())
 	if err != nil {
 		return "", err
