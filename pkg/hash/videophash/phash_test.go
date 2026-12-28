@@ -4,12 +4,11 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/disintegration/imaging"
 
 	"github.com/stashapp/stash/pkg/ffmpeg"
 	"github.com/stashapp/stash/pkg/models"
@@ -129,7 +128,9 @@ func TestCombineImages(t *testing.T) {
 		// position of every frame in the montage can be verified
 		images := make([]image.Image, chunkCount)
 		for i := range images {
-			images[i] = imaging.New(frameSize, frameSize, color.NRGBA{R: uint8(i + 1), A: 255})
+			img := image.NewNRGBA(image.Rect(0, 0, frameSize, frameSize))
+			draw.Draw(img, img.Bounds(), &image.Uniform{C: color.NRGBA{R: uint8(i + 1), A: 255}}, image.Point{}, draw.Src)
+			images[i] = img
 		}
 
 		montage := combineImages(images, columns)

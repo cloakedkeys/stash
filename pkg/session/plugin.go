@@ -25,7 +25,7 @@ func (s *Store) VisitedPluginHandler() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// get the visited plugins from the cookie and set in the context
-			session, err := s.sessionStore.Get(r, cookieName)
+			session, err := s.getCookieSession(r)
 
 			// ignore errors
 			if err == nil {

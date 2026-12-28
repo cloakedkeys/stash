@@ -807,6 +807,7 @@ declare namespace PluginApi {
     TagLink: React.FC<any>;
     TagList: React.FC<any>;
     TagMergeModal: React.FC<any>;
+    StudioMergeModal: React.FC<any>;
     TagPage: React.FC<any>;
     TagRecommendationRow: React.FC<any>;
     TagSelect: React.FC<any>;

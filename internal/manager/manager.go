@@ -89,6 +89,12 @@ type Manager struct {
 	// Shared across all generation jobs started by scans.
 	generateSlots     chan struct{}
 	generateSlotsOnce sync.Once
+
+	savedMarkers markerQueue
+
+	// stops the scheduled backups
+	stopBackups    context.CancelFunc
+	backupsStopped bool
 }
 
 var instance *Manager
@@ -197,7 +203,7 @@ func (s *Manager) RefreshPluginSourceManager() {
 
 func setSetupDefaults(input *SetupInput) {
 	if input.ConfigLocation == "" {
-		input.ConfigLocation = filepath.Join(fsutil.GetHomeDirectory(), ".stash", "config.yml")
+		input.ConfigLocation = filepath.Join(paths.GetNewStashDirectory(), "config.yml")
 	}
 
 	configDir := filepath.Dir(input.ConfigLocation)
@@ -445,6 +451,7 @@ func (s *Manager) GetSystemStatus() *SystemStatus {
 		Os:               runtime.GOOS,
 		WorkingDir:       workingDir,
 		HomeDir:          homeDir,
+		DefaultConfigDir: paths.GetNewStashDirectory(),
 		DatabaseSchema:   &dbSchema,
 		DatabasePath:     &dbPath,
 		AppSchema:        appSchema,
@@ -460,6 +467,12 @@ func (s *Manager) GetSystemStatus() *SystemStatus {
 // Shutdown gracefully stops the manager
 func (s *Manager) Shutdown() {
 	// TODO: Each part of the manager needs to gracefully stop at some point
+
+	if s.stopBackups != nil {
+		s.stopBackups()
+	}
+	// one that's running needs the database
+	s.stopAutomaticBackups()
 
 	// Closing the database under a running migration would leave it half
 	// upgraded, so wait for the migration to finish. No new one starts after

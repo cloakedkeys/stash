@@ -40,6 +40,7 @@
 | `Ctrl + Home` | Go to first page of results |
 | `Ctrl + End` | Go to last page of results |
 | `s a` | Select all on page |
+| `s r` | Select all results |
 | `s n` | Unselect all |
 | `s i` | Invert selection |
 | `e` | Edit selected |

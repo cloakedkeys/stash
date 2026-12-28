@@ -193,8 +193,10 @@ func (t changesetTranslator) bool(value *bool) bool {
 	return *value
 }
 
+// optionalBool treats null like a field that isn't there, since none of the
+// values can be empty.
 func (t changesetTranslator) optionalBool(value *bool, field string) models.OptionalBool {
-	if !t.hasField(field) {
+	if value == nil || !t.hasField(field) {
 		return models.OptionalBool{}
 	}
 

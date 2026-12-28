@@ -13,6 +13,7 @@ type SystemStatus struct {
 	Os               string           `json:"os"`
 	WorkingDir       string           `json:"working_dir"`
 	HomeDir          string           `json:"home_dir"`
+	DefaultConfigDir string           `json:"defaultConfigDir"`
 	FfmpegPath       *string          `json:"ffmpegPath"`
 	FfprobePath      *string          `json:"ffprobePath"`
 	FfmpegDownloaded bool             `json:"ffmpegDownloaded"`
@@ -20,7 +21,8 @@ type SystemStatus struct {
 }
 
 type SetupInput struct {
-	// Empty to indicate $HOME/.stash/config.yml default
+	// Empty for the default, which is $XDG_CONFIG_HOME/stash/config.yml if this
+	// variable is set, and $HOME/.stash/config.yml otherwise
 	ConfigLocation string                     `json:"configLocation"`
 	Stashes        []*config.StashConfigInput `json:"stashes"`
 	SFWContentMode bool                       `json:"sfwContentMode"`
