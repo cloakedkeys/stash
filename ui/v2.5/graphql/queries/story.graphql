@@ -28,3 +28,13 @@ query FindStoriesByURL($url: String!) {
     }
   }
 }
+
+# the files deleting a story removes, when only its id is loaded
+query FindStoryPaths($id: ID!) {
+  findStory(id: $id) {
+    id
+    files {
+      path
+    }
+  }
+}

@@ -86,3 +86,13 @@ query FindFullAudios($ids: [ID!]) {
     }
   }
 }
+
+# the files deleting an audio removes, when only its id is loaded
+query FindAudioPaths($id: ID!) {
+  findAudio(id: $id) {
+    id
+    files {
+      path
+    }
+  }
+}

@@ -36,3 +36,13 @@ query FindGalleryImageID($id: ID!, $index: Int!) {
     }
   }
 }
+
+# the files deleting a gallery removes, when only its id is loaded
+query FindGalleryPaths($id: ID!) {
+  findGallery(id: $id) {
+    id
+    files {
+      path
+    }
+  }
+}

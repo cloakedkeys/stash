@@ -1,6 +1,11 @@
 import React, { useState } from "react";
 import { Form } from "react-bootstrap";
-import { useScenesDestroy } from "src/core/StashService";
+import {
+  evictDeletedScenes,
+  mutateScenesDestroyPart,
+  queryScenePaths,
+  useScenesDestroy,
+} from "src/core/StashService";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "src/components/Shared/Modal";
 import { useToast } from "src/hooks/Toast";
@@ -8,10 +13,36 @@ import { useConfigurationContext } from "src/hooks/Config";
 import { FormattedMessage, useIntl } from "react-intl";
 import { faTrashAlt } from "@fortawesome/free-solid-svg-icons";
 import { objectPath } from "src/core/files";
+import { useIdsOnlyDelete } from "../List/idsOnlyDelete";
+
+interface ISceneFiles {
+  interactive: boolean;
+  files: { path: string }[];
+}
+
+function funscriptPath(sp: string) {
+  const extIndex = sp.lastIndexOf(".");
+  if (extIndex !== -1) {
+    return sp.substring(0, extIndex + 1) + "funscript";
+  }
+
+  return sp;
+}
+
+// the files deleting the scene removes
+function scenePaths(s: ISceneFiles) {
+  const paths = s.files.map((f) => f.path);
+  if (s.interactive && s.files.length) {
+    paths.push(funscriptPath(objectPath(s)));
+  }
+  return paths;
+}
 
 interface IDeleteSceneDialogProps {
   selected: GQL.SlimSceneDataFragment[];
   onClose: (confirmed: boolean) => void;
+  /** whether only the ids of the selected scenes are loaded */
+  idsOnly?: boolean;
 }
 
 export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
@@ -45,6 +76,21 @@ export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
 
   const Toast = useToast();
   const [deleteScene] = useScenesDestroy(getScenesDeleteInput());
+  const del = useIdsOnlyDelete({
+    idsOnly: props.idsOnly,
+    ids: props.selected.map((scene) => scene.id),
+    header,
+    singularEntity: singularEntity.toLocaleLowerCase(),
+    pluralEntity: pluralEntity.toLocaleLowerCase(),
+    typeName: "scene",
+    loadPaths: async (id) => {
+      const scene = await queryScenePaths(id);
+      return scene ? scenePaths(scene) : undefined;
+    },
+    mutate: mutateScenesDestroyPart,
+    evict: evictDeletedScenes,
+    onClose: props.onClose,
+  });
 
   // Network state
   const [isDeleting, setIsDeleting] = useState(false);
@@ -58,6 +104,10 @@ export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
   }
 
   async function onDelete() {
+    if (del.idsOnly) {
+      del.start(getScenesDeleteInput());
+      return;
+    }
     setIsDeleting(true);
     try {
       await deleteScene();
@@ -70,34 +120,18 @@ export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
     setIsDeleting(false);
   }
 
-  function funscriptPath(sp: string) {
-    const extIndex = sp.lastIndexOf(".");
-    if (extIndex !== -1) {
-      return sp.substring(0, extIndex + 1) + "funscript";
-    }
-
-    return sp;
-  }
-
   function maybeRenderDeleteFileAlert() {
     if (!deleteFile) {
       return;
     }
 
-    const deletedFiles: string[] = [];
-
-    props.selected.forEach((s) => {
-      const paths = s.files.map((f) => f.path);
-      deletedFiles.push(...paths);
-      if (s.interactive && s.files.length) {
-        deletedFiles.push(funscriptPath(objectPath(s)));
-      }
-    });
-
     const deleteTrashPath = config?.general.deleteTrashPath;
     const deleteAlertId = deleteTrashPath
       ? "dialogs.delete_alert_to_trash"
       : "dialogs.delete_alert";
+    if (del.idsOnly) return del.files(deleteAlertId);
+
+    const deletedFiles = props.selected.flatMap(scenePaths);
 
     return (
       <div className="delete-dialog alert alert-danger text-break">
@@ -130,6 +164,8 @@ export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
     );
   }
 
+  if (del.runDialog) return del.runDialog;
+
   return (
     <ModalComponent
       show
@@ -138,7 +174,7 @@ export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
       accept={{
         variant: "danger",
         onClick: onDelete,
-        text: intl.formatMessage({ id: "actions.delete" }),
+        text: del.deleteText,
       }}
       cancel={{
         onClick: () => props.onClose(false),
@@ -146,6 +182,7 @@ export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
         variant: "secondary",
       }}
       isRunning={isDeleting}
+      disabled={!del.confirmed}
     >
       <p>{message}</p>
       {maybeRenderDeleteFileAlert()}
@@ -167,6 +204,7 @@ export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
           onChange={() => setDeleteGenerated(!deleteGenerated)}
         />
       </Form>
+      {del.confirmation()}
     </ModalComponent>
   );
 };
