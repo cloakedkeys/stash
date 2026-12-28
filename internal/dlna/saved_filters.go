@@ -3,6 +3,7 @@ package dlna
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,28 +22,38 @@ func (me *contentDirectoryService) savedFilterQuery(f *models.SavedFilter) (*sce
 		return nil, err
 	}
 
-	ret := &sceneQuery{filter: filter, sort: me.VideoSortOrder}
+	today := time.Now().Format("20060102")
+	ret := &sceneQuery{filter: filter, sort: dailyRandomSort(me.VideoSortOrder, today)}
 	ff := f.FindFilter
 	if ff == nil {
 		return ret, nil
 	}
 
-	if ff.Sort != nil && *ff.Sort != "" {
-		ret.sort = *ff.Sort
-		ret.direction = models.SortDirectionEnumAsc
-		if ff.Direction != nil {
-			ret.direction = *ff.Direction
-		}
+	sorts, err := ff.GetSorts()
+	if err != nil {
+		return nil, err
 	}
-	if isRandomSort(ret.sort) {
-		// the same order for a day, so that every scene is on one of the pages,
-		// and another one the next day
-		ret.sort = "random_" + time.Now().Format("20060102")
+	if len(sorts) > 0 {
+		sorts = slices.Clone(sorts)
+		for i := range sorts {
+			sorts[i].Sort = dailyRandomSort(sorts[i].Sort, today)
+		}
+		ret.sort = sorts[0].Sort
+		ret.sorts = sorts
 	}
 	if ff.Q != nil {
 		ret.search = *ff.Q
 	}
 	return ret, nil
+}
+
+// dailyRandomSort gives a random order the same seed for a day, so that every
+// scene is on one of the pages, and another one the next day.
+func dailyRandomSort(sort, today string) string {
+	if isRandomSort(sort) {
+		return "random_" + today
+	}
+	return sort
 }
 
 // isRandomSort returns true for a random order, which the interface saves with
