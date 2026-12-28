@@ -759,7 +759,10 @@ func (t *ImportTask) ImportScenes(ctx context.Context) {
 			continue
 		}
 
+		// kept only if the scene's transaction commits
+		var pending *notDuplicate
 		if err := r.WithTxn(ctx, func(ctx context.Context) error {
+			pending = nil
 			sceneImporter := &scene.Importer{
 				Paths:            instance.Paths,
 				VoiceActorWriter: r.VoiceActor,
@@ -787,7 +790,7 @@ func (t *ImportTask) ImportScenes(ctx context.Context) {
 			}
 
 			if len(sceneJSON.NotDuplicateOf) > 0 {
-				notDuplicates = append(notDuplicates, notDuplicate{sceneImporter.ID, fi.Name(), sceneJSON.NotDuplicateOf})
+				pending = &notDuplicate{sceneImporter.ID, fi.Name(), sceneJSON.NotDuplicateOf}
 			}
 
 			// import the scene markers
@@ -808,6 +811,8 @@ func (t *ImportTask) ImportScenes(ctx context.Context) {
 			return nil
 		}); err != nil {
 			logger.Errorf("[scenes] <%s> import failed: %v", fi.Name(), err)
+		} else if pending != nil {
+			notDuplicates = append(notDuplicates, *pending)
 		}
 	}
 

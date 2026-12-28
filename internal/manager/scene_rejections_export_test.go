@@ -276,3 +276,66 @@ func TestSceneRejectionsImportOldAndMissing(t *testing.T) {
 		return err
 	}))
 }
+
+// A scene whose import fails, here at a marker, leaves no pairs behind, even
+// when the next scene is given its id. A scene skipped as already there adds
+// none either.
+func TestSceneRejectionsImportFailedScene(t *testing.T) {
+	config.InitializeEmpty()
+	previous := instance
+	instance = &Manager{}
+	t.Cleanup(func() { instance = previous })
+
+	library := t.TempDir()
+	dir := t.TempDir()
+	paths.EnsureJSONDirs(dir)
+	j := jsonUtils{json: *paths.GetJSONPaths(dir)}
+	file := func(name string) string { return filepath.Join(library, name) }
+
+	for _, name := range []string{"a.mp4", "b.mp4", "c.mp4"} {
+		f := jsonschema.VideoFile{BaseFile: &jsonschema.BaseFile{BaseDirEntry: jsonschema.BaseDirEntry{Type: jsonschema.DirEntryTypeVideo, Path: file(name)}}, Format: "mp4", Width: 1, Height: 1, Duration: 30}
+		require.NoError(t, j.saveFile(f.Filename(), f))
+	}
+
+	// scenes are imported in the order of their file names
+	save := func(name string, s jsonschema.Scene) {
+		t.Helper()
+		require.NoError(t, j.saveScene(name, &s))
+	}
+	save("1.json", jsonschema.Scene{Files: []string{file("a.mp4")}})
+	save("2.json", jsonschema.Scene{
+		Files:          []string{file("b.mp4")},
+		NotDuplicateOf: []jsonschema.SceneFileRef{{Path: file("a.mp4")}},
+		Markers:        []jsonschema.SceneMarker{{Title: "fails", Seconds: "1", PrimaryTag: "missing tag"}},
+	})
+	save("3.json", jsonschema.Scene{Files: []string{file("c.mp4")}})
+
+	dst := openRejectionTestDB(t, "destination.sqlite")
+	importRejectionTestScenes(t, dst, dir)
+
+	count := func() int {
+		var n int
+		require.NoError(t, repoOf(dst).WithReadTxn(t.Context(), func(ctx context.Context) error {
+			var err error
+			n, err = dst.Scene().Count(ctx)
+			return err
+		}))
+		return n
+	}
+	require.Equal(t, 2, count(), "the scene with the failing marker isn't imported")
+	assert.Empty(t, readRejectionState(t, dst).NotDuplicate)
+
+	// again, skipping scenes that are there: only the new scene's pair is added
+	save("2.json", jsonschema.Scene{Files: []string{file("b.mp4")}, NotDuplicateOf: []jsonschema.SceneFileRef{{Path: file("a.mp4")}}})
+	save("3.json", jsonschema.Scene{Files: []string{file("c.mp4")}, NotDuplicateOf: []jsonschema.SceneFileRef{{Path: file("a.mp4")}}})
+	ignore := ImportTask{
+		repository:          dst.Repository(),
+		BaseDir:             dir,
+		json:                j,
+		DuplicateBehaviour:  ImportDuplicateEnumIgnore,
+		MissingRefBehaviour: models.ImportMissingRefEnumFail,
+	}
+	ignore.ImportScenes(t.Context())
+	require.Equal(t, 3, count())
+	assert.Equal(t, map[[2]string]bool{{"a.mp4", "b.mp4"}: true}, readRejectionState(t, dst).NotDuplicate)
+}
