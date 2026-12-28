@@ -1,6 +1,6 @@
 import type { SceneDataFragment } from "src/core/generated-graphql";
 
-type SceneRange = Pick<SceneDataFragment, "start_time" | "end_time">;
+type SceneRange = Partial<Pick<SceneDataFragment, "start_time" | "end_time">>;
 
 export function isPartScene(scene: SceneRange) {
   return scene.start_time != null || scene.end_time != null;

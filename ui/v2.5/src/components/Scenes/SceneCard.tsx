@@ -43,6 +43,7 @@ import { FileSize } from "../Shared/FileSize";
 import { OCounterButton } from "../Shared/CountButton";
 import { defaultPreviewVolume } from "src/core/config";
 import { IPreviewRange, restartTime } from "src/utils/previewRange";
+import { scenePlaybackDuration } from "src/utils/scenePlayback";
 
 interface IScenePreviewProps {
   isPortrait: boolean;
@@ -454,6 +455,7 @@ export const SceneSpecsOverlay: React.FC<ISceneSpecsOverlay> = React.memo(
   PatchComponent("SceneCard.SceneSpecs", ({ scene }) => {
     const file = scene.files?.[0];
     if (!file) return null;
+    const duration = scenePlaybackDuration(scene, file.duration);
     return (
       <div className="scene-specs-overlay">
         <span className="overlay-filesize extra-scene-info">
@@ -466,9 +468,9 @@ export const SceneSpecsOverlay: React.FC<ISceneSpecsOverlay> = React.memo(
         ) : (
           ""
         )}
-        {file.duration > 0 ? (
+        {duration > 0 ? (
           <span className="overlay-duration">
-            {TextUtils.secondsToTimestamp(file.duration)}
+            {TextUtils.secondsToTimestamp(duration)}
           </span>
         ) : (
           ""
@@ -584,7 +586,9 @@ export const SceneCard = React.memo(
         linkClassName="scene-card-link"
         thumbnailSectionClassName="video-section"
         resumeTime={props.scene.resume_time ?? undefined}
-        duration={file?.duration ?? undefined}
+        duration={
+          file ? scenePlaybackDuration(props.scene, file.duration) : undefined
+        }
         interactiveHeatmap={
           props.scene.interactive_speed
             ? (props.scene.paths.interactive_heatmap ?? undefined)

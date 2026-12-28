@@ -14,6 +14,7 @@ import { useSceneUserDataUpdate } from "src/core/StashService";
 import { IColumn, ListTable } from "../List/ListTable";
 import { useTableColumns } from "src/hooks/useTableColumns";
 import { FileSize } from "../Shared/FileSize";
+import { scenePlaybackDuration } from "src/utils/scenePlayback";
 
 interface ISceneListTableProps {
   scenes: GQL.SlimSceneDataFragment[];
@@ -90,7 +91,9 @@ export const SceneListTable: React.FC<ISceneListTableProps> = (
 
   const DurationCell = (scene: GQL.SlimSceneDataFragment) => {
     const file = scene.files.length > 0 ? scene.files[0] : undefined;
-    return file?.duration && TextUtils.secondsToTimestamp(file.duration);
+    if (!file) return undefined;
+    const duration = scenePlaybackDuration(scene, file.duration);
+    return duration > 0 ? TextUtils.secondsToTimestamp(duration) : undefined;
   };
 
   const TagCell = (scene: GQL.SlimSceneDataFragment) => (
