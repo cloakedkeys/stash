@@ -186,6 +186,7 @@ func (qb *sceneFilterHandler) criterionHandler() criterionHandler {
 		qb.tagsCriterionHandler(sceneFilter.Tags),
 		qb.tagCountCriterionHandler(sceneFilter.TagCount),
 		qb.performersCriterionHandler(sceneFilter.Performers),
+		qb.performerCreditCriterionHandler(sceneFilter.PerformerCredit),
 		qb.performerCountCriterionHandler(sceneFilter.PerformerCount),
 		studioCriterionHandler(sceneTable, sceneFilter.Studios),
 

@@ -298,3 +298,62 @@ func TestScenePerformerRolesOnDatabase(t *testing.T) {
 	body = customFieldsRequest(t, f.gql, reader, `{ scenePerformerRoles }`, "{}")
 	require.JSONEq(t, `{"data":{"scenePerformerRoles":["Extra","Lead"]}}`, body)
 }
+
+// performer_credit matches a scene when one performer's credit meets every
+// part of the criterion: a performer with the tag and another without it, in
+// the same scene, in both orders. Runs on SQLite, or PostgreSQL when
+// PGSQL_TEST is set.
+func TestScenePerformerCreditFilterOnDatabase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	f := newPerformerCreditsFixture(ctx, t)
+	p, tg := f.performers, f.tags
+
+	create := func(title, input string) {
+		t.Helper()
+		body := f.request(t, fmt.Sprintf(`mutation { sceneCreate(input:{title:%q,%s}) { id } }`, title, input))
+		require.NotContains(t, body, "errors")
+	}
+	// A: P0 is the blonde one. B: P1 is, with P0 there too. C: the scene is
+	// tagged blonde, and P0 has no tags. D: P0 alone, a main role.
+	create("A", fmt.Sprintf(`performer_credits:[{performer_id:"%d",tag_ids:["%d"],role:"Lead"},{performer_id:"%d"}]`, p[0], tg[0], p[1]))
+	create("B", fmt.Sprintf(`performer_credits:[{performer_id:"%d"},{performer_id:"%d",tag_ids:["%d"]}]`, p[0], p[1], tg[0]))
+	create("C", fmt.Sprintf(`tag_ids:["%d"],performer_credits:[{performer_id:"%d",credited_as:"Janey"}]`, tg[0], p[0]))
+	create("D", fmt.Sprintf(`performer_credits:[{performer_id:"%d",main:true,tag_ids:["%d","%d"]}]`, p[0], tg[0], tg[1]))
+
+	find := func(filter string) string {
+		t.Helper()
+		body := f.request(t, fmt.Sprintf(`{ findScenes(scene_filter:%s, filter:{sort:"title",direction:ASC,per_page:-1}) { scenes { title } } }`, filter))
+		require.NotContains(t, body, "errors")
+		var titles []string
+		for _, part := range strings.Split(body, `"title":"`)[1:] {
+			title, _, _ := strings.Cut(part, `"`)
+			titles = append(titles, title)
+		}
+		return strings.Join(titles, ",")
+	}
+	credit := func(fields string) string {
+		return "{performer_credit:{" + fields + "}}"
+	}
+
+	p0, p1 := fmt.Sprintf(`performer_ids:["%d"]`, p[0]), fmt.Sprintf(`performer_ids:["%d"]`, p[1])
+	blonde, both := fmt.Sprintf(`tag_ids:["%d"]`, tg[0]), fmt.Sprintf(`tag_ids:["%d","%d"]`, tg[0], tg[1])
+
+	require.Equal(t, "A,D", find(credit(p0+","+blonde)))
+	require.Equal(t, "B", find(credit(p1+","+blonde)))
+	require.Equal(t, "A,C,D", find(credit(p0+","+blonde+",include_scene_tags:true")))
+	require.Equal(t, "D", find(credit(p0+","+both)))
+	require.Equal(t, "A,B,C,D", find(credit(p0)))
+	require.Equal(t, "A,B,D", find(credit(fmt.Sprintf(`performer_ids:["%d","%d"],%s`, p[0], p[1], blonde))))
+	require.Equal(t, "A", find(credit(p0+`,role:{value:"lead",modifier:EQUALS}`)))
+	require.Equal(t, "C", find(credit(p0+`,credited_as:{value:"jan",modifier:INCLUDES}`)))
+	require.Equal(t, "D", find(credit(p0+",main:true")))
+	require.Equal(t, "A,B,C", find(credit(p0+",main:false")))
+	require.Equal(t, "", find(credit(`performer_ids:[]`)))
+	// inside NOT, as any other criterion
+	require.Equal(t, "A scene,B,C", find(`{NOT:`+credit(p0+","+blonde)+`}`))
+
+	// the search box finds a credited name
+	body := f.request(t, `{ findScenes(filter:{q:"Janey"}) { scenes { title } } }`)
+	require.JSONEq(t, `{"data":{"findScenes":{"scenes":[{"title":"C"}]}}}`, body)
+}

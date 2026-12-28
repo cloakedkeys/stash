@@ -1816,7 +1816,9 @@
     "main": "Main role",
     "main_role": "main role",
     "role": "Role",
-    "tags": "Tags for this performer"
+    "tags": "Tags for this performer",
+    "tags_apply": "Tags apply to this performer",
+    "tags_apply_description": "A tag in the filter must be on what this performer was in the scene, or on the scene itself"
   },
   "performer_favorite": "Performer Favourited",
   "performer_image": "Performer Image",
