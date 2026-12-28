@@ -389,14 +389,19 @@ export const FilteredAudioList = PatchComponent(
     });
 
     const onEdit = useCallback(() => {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditAudiosDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
+          idsOnly={listSelect.allResults?.idsOnly}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
+    }, [
+      showModal,
+      selectedItems,
+      onCloseEditDelete,
+      listSelect.allResults?.idsOnly,
+    ]);
 
     const onDelete = useCallback(() => {
       if (listSelect.allResults?.blocks()) return;
@@ -551,7 +556,6 @@ export const FilteredAudioList = PatchComponent(
         onDelete={onDelete}
         onPlay={onPlay}
         operationsMenuClassName="audio-list-operations-dropdown"
-        editDisabledReason={listSelect.allResults?.blockedReason}
         deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );

@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Form } from "react-bootstrap";
 import { useIntl } from "react-intl";
-import { useBulkImageUpdate } from "src/core/StashService";
+import {
+  evictUpdatedImages,
+  mutateBulkImageUpdateIDs,
+  useBulkImageUpdate,
+} from "src/core/StashService";
+import { BulkUpdateRating, useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import * as GQL from "src/core/generated-graphql";
 import { StudioSelect } from "../Shared/Select";
 import { ModalComponent } from "../Shared/Modal";
@@ -9,9 +14,7 @@ import { MultiSet, MultiSetModeButtons } from "../Shared/MultiSet";
 import { URLListInput } from "../Shared/URLField";
 import { useToast } from "src/hooks/Toast";
 import { useIsAdmin } from "src/hooks/CurrentUser";
-import { RatingSystem } from "../Shared/Rating/RatingSystem";
 import {
-  getAggregateInputValue,
   getAggregatePerformerIds,
   getAggregateStateObject,
   getAggregateTagIds,
@@ -27,6 +30,9 @@ import { getDateError } from "src/utils/yup";
 interface IListOperationProps {
   selected: GQL.SlimImageDataFragment[];
   onClose: (applied: boolean) => void;
+  // Only the ids of the selected items are loaded, so their current values
+  // aren't shown, and the edit is sent in parts.
+  idsOnly?: boolean;
 }
 
 const imageFields = [
@@ -38,6 +44,9 @@ const imageFields = [
   "photographer",
   "date",
 ];
+
+// what the current values are worked out from when only ids are loaded
+const noItems: never[] = [];
 
 export const EditImagesDialog: React.FC<IListOperationProps> = (
   props: IListOperationProps
@@ -64,6 +73,20 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
 
   const unsetDisabled = props.selected.length < 2;
 
+  const edit = useIdsOnlyEdit({
+    idsOnly: props.idsOnly,
+    count: props.selected.length,
+    singularId: "image",
+    pluralId: "images",
+    typeName: "image",
+    icon: faPencilAlt,
+    mutate: mutateBulkImageUpdateIDs,
+    evict: evictUpdatedImages,
+    onClose: props.onClose,
+  });
+  const { idsOnly } = edit;
+  const loaded = idsOnly ? noItems : props.selected;
+
   const [dateError, setDateError] = useState<string | undefined>();
 
   const [updateImages] = useBulkImageUpdate();
@@ -73,11 +96,11 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
 
   const aggregateState = useMemo(() => {
     const updateState: Partial<GQL.BulkImageUpdateInput> = {};
-    const state = props.selected;
-    updateState.studio_id = getAggregateStudioId(props.selected);
-    const updateTagIds = getAggregateTagIds(props.selected);
-    const updatePerformerIds = getAggregatePerformerIds(props.selected);
-    const updateGalleryIds = getAggregateGalleryIds(props.selected);
+    const state = loaded;
+    updateState.studio_id = getAggregateStudioId(loaded);
+    const updateTagIds = getAggregateTagIds(loaded);
+    const updatePerformerIds = getAggregatePerformerIds(loaded);
+    const updateGalleryIds = getAggregateGalleryIds(loaded);
     let first = true;
 
     state.forEach((image: GQL.SlimImageDataFragment) => {
@@ -91,7 +114,7 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
       performerIds: updatePerformerIds,
       galleryIds: updateGalleryIds,
     };
-  }, [props.selected]);
+  }, [loaded]);
 
   // update initial state from aggregate
   useEffect(() => {
@@ -116,7 +139,7 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
 
     // we don't have unset functionality for the rating star control
     // so need to determine if we are setting a rating or not
-    imageInput.rating100 = getAggregateInputValue(
+    imageInput.rating100 = edit.ratingInput(
       updateInput.rating100,
       aggregateState.state.rating100
     );
@@ -130,6 +153,11 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
   }
 
   async function onSave() {
+    if (idsOnly) {
+      edit.start(getImageInput());
+      return;
+    }
+
     setIsUpdating(true);
     try {
       await updateImages({ variables: { input: getImageInput() } });
@@ -147,21 +175,16 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
   }
 
   function render() {
+    if (edit.runDialog) return edit.runDialog;
+
     return (
       <ModalComponent
         show
         icon={faPencilAlt}
-        header={intl.formatMessage(
-          { id: "dialogs.edit_entity_count_title" },
-          {
-            count: props?.selected?.length ?? 1,
-            singularEntity: intl.formatMessage({ id: "image" }),
-            pluralEntity: intl.formatMessage({ id: "images" }),
-          }
-        )}
+        header={edit.header}
         accept={{
           onClick: onSave,
-          text: intl.formatMessage({ id: "actions.apply" }),
+          text: edit.applyText,
         }}
         disabled={isUpdating || !!dateError}
         cancel={{
@@ -171,6 +194,7 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
         }}
         isRunning={isUpdating}
       >
+        {edit.note()}
         <Form>
           <Form.Group controlId="favorite">
             <IndeterminateCheckbox
@@ -180,12 +204,19 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
             />
           </Form.Group>
           <BulkUpdateFormGroup name="rating">
-            <RatingSystem
+            <BulkUpdateRating
               value={updateInput.rating100}
-              onSetRating={(value) =>
-                setUpdateField({ rating100: value ?? undefined })
-              }
+              idsOnly={idsOnly}
+              changed={edit.ratingChanged}
               disabled={isUpdating}
+              onSetRating={(value) => {
+                setUpdateField({ rating100: value });
+                edit.setRatingChanged(true);
+              }}
+              onUnset={() => {
+                setUpdateField({ rating100: undefined });
+                edit.setRatingChanged(false);
+              }}
             />
           </BulkUpdateFormGroup>
 
@@ -219,6 +250,7 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
               }
               readOnly={isUpdating}
             />
+            {edit.setWarning(updateInput.urls?.mode, "urls")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="date">
@@ -267,6 +299,7 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
               mode={performerIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(performerIds.mode, "performers")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="galleries" inline={false}>
@@ -284,6 +317,7 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
               mode={galleryIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(galleryIds.mode, "galleries")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="tags" inline={false}>
@@ -301,6 +335,7 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
               mode={tagIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(tagIds.mode, "tags")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="details" inline={false}>

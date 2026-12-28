@@ -20,6 +20,13 @@ mutation BulkPerformerUpdate($input: BulkPerformerUpdateInput!) {
   }
 }
 
+# the same, for an edit of many in parts: only the ids come back
+mutation BulkPerformerUpdateIDs($input: BulkPerformerUpdateInput!) {
+  bulkPerformerUpdate(input: $input) {
+    id
+  }
+}
+
 mutation PerformerDestroy($id: ID!) {
   performerDestroy(input: { id: $id })
 }

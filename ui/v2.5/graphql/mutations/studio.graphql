@@ -16,6 +16,13 @@ mutation BulkStudioUpdate($input: BulkStudioUpdateInput!) {
   }
 }
 
+# the same, for an edit of many in parts: only the ids come back
+mutation BulkStudioUpdateIDs($input: BulkStudioUpdateInput!) {
+  bulkStudioUpdate(input: $input) {
+    id
+  }
+}
+
 mutation StudioDestroy($id: ID!) {
   studioDestroy(input: { id: $id })
 }

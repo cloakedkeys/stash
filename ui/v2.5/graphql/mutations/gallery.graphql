@@ -16,6 +16,13 @@ mutation BulkGalleryUpdate($input: BulkGalleryUpdateInput!) {
   }
 }
 
+# the same, for an edit of many in parts: only the ids come back
+mutation BulkGalleryUpdateIDs($input: BulkGalleryUpdateInput!) {
+  bulkGalleryUpdate(input: $input) {
+    id
+  }
+}
+
 mutation GalleriesUpdate($input: [GalleryUpdateInput!]!) {
   galleriesUpdate(input: $input) {
     ...GalleryData

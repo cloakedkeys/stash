@@ -32,6 +32,8 @@ vi.mock("react-intl", () => ({
 }));
 vi.mock("src/core/StashService", () => ({
   useBulkImageUpdate: () => [page.update],
+  mutateBulkImageUpdateIDs: vi.fn(),
+  evictUpdatedImages: vi.fn(),
 }));
 vi.mock("src/hooks/Toast", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
