@@ -935,6 +935,7 @@ div.dropdown-menu {
   right: calc(2rem + env(safe-area-inset-right));
   top: 4rem;
   transition: right 0.5s;
+  width: 100%;
   z-index: 1051;
 
   .toast-undo {
@@ -944,8 +945,10 @@ div.dropdown-menu {
     text-decoration: underline;
   }
 
-  &.hidden {
-    right: -350px;
+  @include media-breakpoint-up(sm) {
+    &.hidden {
+      right: -350px;
+    }
   }
 
   .success {
@@ -961,7 +964,7 @@ div.dropdown-menu {
   }
 
   .toast {
-    width: 350px;
+    width: 100%;
   }
 
   .toast-header {
@@ -971,9 +974,15 @@ div.dropdown-menu {
     padding: 1rem;
     white-space: pre-wrap;
 
+    > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
     .close,
     .expand-error-button {
       color: $text-color;
+      flex-shrink: 0;
       text-shadow: none;
     }
 
@@ -1007,16 +1016,16 @@ div.dropdown-menu {
 
 @include media-breakpoint-down(xs) {
   .toast-container {
-    bottom: 4rem;
-    left: 50%;
-    margin-left: -175px;
-    right: unset;
-    top: unset;
-
-    transition: left 0.5s;
+    bottom: calc(4rem + env(safe-area-inset-bottom));
+    left: calc(0.75rem + env(safe-area-inset-left));
+    margin: 0 auto;
+    right: calc(0.75rem + env(safe-area-inset-right));
+    top: auto;
+    transition: transform 0.5s;
+    width: auto;
 
     &.hidden {
-      left: -350px;
+      transform: translateX(-100vw);
     }
   }
 }
