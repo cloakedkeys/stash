@@ -535,11 +535,11 @@ export const FilteredSceneList = PatchComponent(
     }, [showModal, selectedItems, onCloseEditDelete, idsOnly]);
 
     const onDelete = useCallback(() => {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteScenesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
+          idsOnly={listSelect.allResults?.idsOnly}
         />
       );
     }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
@@ -768,7 +768,6 @@ export const FilteredSceneList = PatchComponent(
         onDelete={onDelete}
         onPlay={onPlay}
         operationsMenuClassName="scene-list-operations-dropdown"
-        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

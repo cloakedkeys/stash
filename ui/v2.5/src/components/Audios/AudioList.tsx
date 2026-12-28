@@ -404,11 +404,11 @@ export const FilteredAudioList = PatchComponent(
     ]);
 
     const onDelete = useCallback(() => {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteAudiosDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
+          idsOnly={listSelect.allResults?.idsOnly}
         />
       );
     }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
@@ -556,7 +556,6 @@ export const FilteredAudioList = PatchComponent(
         onDelete={onDelete}
         onPlay={onPlay}
         operationsMenuClassName="audio-list-operations-dropdown"
-        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

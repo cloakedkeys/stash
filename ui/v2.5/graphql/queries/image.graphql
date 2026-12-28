@@ -35,3 +35,15 @@ query FindImage($id: ID!, $checksum: String) {
     ...ImageData
   }
 }
+
+# the files deleting an image removes, when only its id is loaded
+query FindImagePaths($id: ID!) {
+  findImage(id: $id) {
+    id
+    visual_files {
+      ... on BaseFile {
+        path
+      }
+    }
+  }
+}

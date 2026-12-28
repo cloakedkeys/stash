@@ -1,12 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Form } from "react-bootstrap";
-import { useImagesDestroy } from "src/core/StashService";
+import {
+  evictDeletedImages,
+  mutateImagesDestroyPart,
+  queryImagePaths,
+  useImagesDestroy,
+} from "src/core/StashService";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "src/components/Shared/Modal";
 import { useToast } from "src/hooks/Toast";
 import { useConfigurationContext } from "src/hooks/Config";
 import { FormattedMessage, useIntl } from "react-intl";
 import { faTrashAlt } from "@fortawesome/free-solid-svg-icons";
+import { useIdsOnlyDelete } from "../List/idsOnlyDelete";
 
 interface IImageForDeletion {
   id: string;
@@ -16,6 +22,8 @@ interface IImageForDeletion {
 interface IDeleteImageDialogProps {
   selected: IImageForDeletion[];
   onClose: (confirmed: boolean) => void;
+  /** whether only the ids of the selected images are loaded */
+  idsOnly?: boolean;
 }
 
 export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
@@ -49,6 +57,20 @@ export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
 
   const Toast = useToast();
   const [deleteImage] = useImagesDestroy(getImagesDeleteInput());
+  const del = useIdsOnlyDelete({
+    idsOnly: props.idsOnly,
+    ids: props.selected.map((image) => image.id),
+    header,
+    pluralEntity: pluralEntity.toLocaleLowerCase(),
+    typeName: "image",
+    loadPaths: async (id) =>
+      (await queryImagePaths(id))?.visual_files.flatMap((f) =>
+        "path" in f ? [f.path] : []
+      ),
+    mutate: mutateImagesDestroyPart,
+    evict: evictDeletedImages,
+    onClose: props.onClose,
+  });
 
   // Network state
   const [isDeleting, setIsDeleting] = useState(false);
@@ -73,6 +95,10 @@ export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
   }
 
   async function onDelete() {
+    if (del.idsOnly) {
+      del.start(getImagesDeleteInput());
+      return;
+    }
     setIsDeleting(true);
     try {
       await deleteImage();
@@ -87,6 +113,14 @@ export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
   function maybeRenderDeleteFileAlert() {
     if (!deleteFile) {
       return;
+    }
+
+    if (del.idsOnly) {
+      return del.files(
+        config?.general.deleteTrashPath
+          ? "dialogs.delete_alert_to_trash"
+          : "dialogs.delete_alert"
+      );
     }
 
     const deletedFiles: string[] = [];
@@ -132,6 +166,8 @@ export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
     );
   }
 
+  if (del.runDialog) return del.runDialog;
+
   return (
     <ModalComponent
       show
@@ -140,7 +176,7 @@ export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
       accept={{
         variant: "danger",
         onClick: onDelete,
-        text: intl.formatMessage({ id: "actions.delete" }),
+        text: del.deleteText,
       }}
       cancel={{
         onClick: () => props.onClose(false),
@@ -148,6 +184,7 @@ export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
         variant: "secondary",
       }}
       isRunning={isDeleting}
+      disabled={!del.confirmed}
     >
       <p>{message}</p>
       {maybeRenderDeleteFileAlert()}
@@ -167,6 +204,7 @@ export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
           onChange={() => setDeleteGenerated(!deleteGenerated)}
         />
       </Form>
+      {del.confirmation()}
     </ModalComponent>
   );
 };

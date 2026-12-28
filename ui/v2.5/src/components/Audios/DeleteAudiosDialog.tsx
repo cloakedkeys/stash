@@ -1,16 +1,24 @@
 import React, { useState } from "react";
 import { Form } from "react-bootstrap";
-import { useAudiosDestroy } from "src/core/StashService";
+import {
+  evictDeletedAudios,
+  mutateAudiosDestroyPart,
+  queryAudioPaths,
+  useAudiosDestroy,
+} from "src/core/StashService";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "src/components/Shared/Modal";
 import { useToast } from "src/hooks/Toast";
 import { useConfigurationContext } from "src/hooks/Config";
 import { FormattedMessage, useIntl } from "react-intl";
 import { faTrashAlt } from "@fortawesome/free-solid-svg-icons";
+import { useIdsOnlyDelete } from "../List/idsOnlyDelete";
 
 interface IDeleteAudioDialogProps {
   selected: GQL.SlimAudioDataFragment[];
   onClose: (confirmed: boolean) => void;
+  /** whether only the ids of the selected audios are loaded */
+  idsOnly?: boolean;
 }
 
 export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
@@ -41,6 +49,18 @@ export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
 
   const Toast = useToast();
   const [deleteAudio] = useAudiosDestroy(getAudiosDeleteInput());
+  const del = useIdsOnlyDelete({
+    idsOnly: props.idsOnly,
+    ids: props.selected.map((audio) => audio.id),
+    header,
+    pluralEntity: pluralEntity.toLocaleLowerCase(),
+    typeName: "audio",
+    loadPaths: async (id) =>
+      (await queryAudioPaths(id))?.files.map((f) => f.path),
+    mutate: mutateAudiosDestroyPart,
+    evict: evictDeletedAudios,
+    onClose: props.onClose,
+  });
 
   // Network state
   const [isDeleting, setIsDeleting] = useState(false);
@@ -53,6 +73,10 @@ export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
   }
 
   async function onDelete() {
+    if (del.idsOnly) {
+      del.start(getAudiosDeleteInput());
+      return;
+    }
     setIsDeleting(true);
     try {
       await deleteAudio();
@@ -70,16 +94,17 @@ export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
       return;
     }
 
+    const deleteTrashPath = config?.general.deleteTrashPath;
+    const deleteAlertId = deleteTrashPath
+      ? "dialogs.delete_alert_to_trash"
+      : "dialogs.delete_alert";
+    if (del.idsOnly) return del.files(deleteAlertId);
+
     const deletedFiles: string[] = [];
 
     props.selected.forEach((a) => {
       deletedFiles.push(...a.files.map((f) => f.path));
     });
-
-    const deleteTrashPath = config?.general.deleteTrashPath;
-    const deleteAlertId = deleteTrashPath
-      ? "dialogs.delete_alert_to_trash"
-      : "dialogs.delete_alert";
 
     return (
       <div className="delete-dialog alert alert-danger text-break">
@@ -112,6 +137,8 @@ export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
     );
   }
 
+  if (del.runDialog) return del.runDialog;
+
   return (
     <ModalComponent
       show
@@ -120,7 +147,7 @@ export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
       accept={{
         variant: "danger",
         onClick: onDelete,
-        text: intl.formatMessage({ id: "actions.delete" }),
+        text: del.deleteText,
       }}
       cancel={{
         onClick: () => props.onClose(false),
@@ -128,6 +155,7 @@ export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
         variant: "secondary",
       }}
       isRunning={isDeleting}
+      disabled={!del.confirmed}
     >
       <p>{message}</p>
       {maybeRenderDeleteFileAlert()}
@@ -141,6 +169,7 @@ export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
           onChange={() => setDeleteFile(!deleteFile)}
         />
       </Form>
+      {del.confirmation()}
     </ModalComponent>
   );
 };

@@ -165,3 +165,14 @@ query SceneRejectedMatches($ids: [ID!]) {
     }
   }
 }
+
+# the files deleting a scene removes, when only its id is loaded
+query FindScenePaths($id: ID!) {
+  findScene(id: $id) {
+    id
+    interactive
+    files {
+      path
+    }
+  }
+}

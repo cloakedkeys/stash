@@ -640,11 +640,11 @@ export const FilteredImageList = PatchComponent(
     ]);
 
     const onDelete = useCallback(() => {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteImagesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
+          idsOnly={listSelect.allResults?.idsOnly}
         />
       );
     }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
@@ -734,7 +734,6 @@ export const FilteredImageList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="image-list-operations-dropdown"
-        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

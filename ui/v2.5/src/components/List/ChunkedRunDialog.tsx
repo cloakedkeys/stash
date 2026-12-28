@@ -10,14 +10,17 @@ export const ChunkedRunSummary: React.FC<{
   result: IChunkResult;
   /** the items, in lower case: "scenes" */
   pluralEntity: string;
-}> = ({ result, pluralEntity }) => {
+  /** whether the run deleted the items, rather than changed them */
+  deleting?: boolean;
+}> = ({ result, pluralEntity, deleting }) => {
   const { total, applied, missing, failed, stopped, error, unanswered } =
     result;
+  const prefix = deleting ? "list.chunks.delete." : "list.chunks.";
   return (
     <div className="chunked-run-result">
       <p>
         <FormattedMessage
-          id="list.chunks.applied"
+          id={`${prefix}applied`}
           values={{ total, applied, entity: pluralEntity }}
         />
       </p>
@@ -33,16 +36,16 @@ export const ChunkedRunSummary: React.FC<{
         <p>
           {unanswered ? (
             <FormattedMessage
-              id="list.chunks.stopped_unreachable"
+              id={`${prefix}stopped_unreachable`}
               values={{ error, count: unanswered }}
             />
           ) : error ? (
             <FormattedMessage
-              id="list.chunks.stopped_error"
+              id={`${prefix}stopped_error`}
               values={{ error }}
             />
           ) : (
-            <FormattedMessage id="list.chunks.stopped" />
+            <FormattedMessage id={`${prefix}stopped`} />
           )}
         </p>
       )}
@@ -79,6 +82,8 @@ interface IChunkedRunDialog {
   isMissing?: (id: string, e: unknown) => boolean;
   /** the items, in lower case: "scenes" */
   pluralEntity: string;
+  /** whether the run deletes the items, rather than changes them */
+  deleting?: boolean;
   /** called once when the run has ended, however it ended */
   onDone?: (result: IChunkResult) => void;
   onClose: (applied: boolean) => void;
@@ -96,6 +101,7 @@ export const ChunkedRunDialog: React.FC<IChunkedRunDialog> = ({
   chunkSize,
   isMissing,
   pluralEntity,
+  deleting,
   onDone,
   onClose,
 }) => {
@@ -186,7 +192,11 @@ export const ChunkedRunDialog: React.FC<IChunkedRunDialog> = ({
       disabled={!result}
     >
       {result ? (
-        <ChunkedRunSummary result={result} pluralEntity={pluralEntity} />
+        <ChunkedRunSummary
+          result={result}
+          pluralEntity={pluralEntity}
+          deleting={deleting}
+        />
       ) : (
         renderProgress()
       )}

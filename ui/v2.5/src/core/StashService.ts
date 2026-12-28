@@ -923,6 +923,83 @@ export const evictUpdatedTags = (ids: string[]) =>
     tagMutationImpactedQueries
   );
 
+// One part of a delete of many items. As with an edit in parts, the cache is
+// left alone until the whole delete is done, and then evictDeleted... drops
+// the deleted items once.
+function mutateDestroyPart(mutation: DocumentNode, variables: object) {
+  return client.mutate({ mutation, variables });
+}
+
+// What a delete of many items lists: the files of one item, loaded on its own
+// when only its id is. Nothing goes into the cache.
+async function queryPaths<T>(query: DocumentNode, id: string) {
+  const { data } = await client.query<T>({
+    query,
+    variables: { id },
+    fetchPolicy: "no-cache",
+  });
+  return data;
+}
+
+export const mutateScenesDestroyPart = (input: GQL.ScenesDestroyInput) =>
+  mutateDestroyPart(GQL.ScenesDestroyDocument, input);
+export const evictDeletedScenes = (ids: string[]) =>
+  evictUpdated("Scene", ids, sceneMutationImpactedTypeFields, [
+    ...sceneMutationImpactedQueries,
+    GQL.FindSceneMarkersDocument, // filter by scene tags
+    GQL.StatsDocument, // scenes size, scene count, etc
+  ]);
+export const queryScenePaths = async (id: string) =>
+  (await queryPaths<GQL.FindScenePathsQuery>(GQL.FindScenePathsDocument, id))
+    .findScene;
+
+export const mutateImagesDestroyPart = (input: GQL.ImagesDestroyInput) =>
+  mutateDestroyPart(GQL.ImagesDestroyDocument, input);
+export const evictDeletedImages = (ids: string[]) =>
+  evictUpdated("Image", ids, imageMutationImpactedTypeFields, [
+    ...imageMutationImpactedQueries,
+    GQL.StatsDocument, // images size, images count
+  ]);
+export const queryImagePaths = async (id: string) =>
+  (await queryPaths<GQL.FindImagePathsQuery>(GQL.FindImagePathsDocument, id))
+    .findImage;
+
+export const mutateGalleriesDestroyPart = (input: GQL.GalleryDestroyInput) =>
+  mutateDestroyPart(GQL.GalleryDestroyDocument, input);
+export const evictDeletedGalleries = (ids: string[]) =>
+  evictUpdated("Gallery", ids, galleryMutationImpactedTypeFields, [
+    ...galleryMutationImpactedQueries,
+    GQL.FindImagesDocument, // filter by gallery
+    GQL.StatsDocument, // images size, gallery count, etc
+  ]);
+export const queryGalleryPaths = async (id: string) =>
+  (
+    await queryPaths<GQL.FindGalleryPathsQuery>(
+      GQL.FindGalleryPathsDocument,
+      id
+    )
+  ).findGallery;
+
+export const mutateAudiosDestroyPart = (input: GQL.AudiosDestroyInput) =>
+  mutateDestroyPart(GQL.AudiosDestroyDocument, input);
+export const evictDeletedAudios = (ids: string[]) =>
+  evictUpdated("Audio", ids, audioMutationImpactedTypeFields, [
+    ...audioMutationImpactedQueries,
+    GQL.StatsDocument, // audios size, audio count, etc
+  ]);
+export const queryAudioPaths = async (id: string) =>
+  (await queryPaths<GQL.FindAudioPathsQuery>(GQL.FindAudioPathsDocument, id))
+    .findAudio;
+
+export const mutateStoriesDestroyPart = (
+  input: GQL.StoriesDestroyMutationVariables
+) => mutateDestroyPart(GQL.StoriesDestroyDocument, input);
+export const evictDeletedStories = (ids: string[]) =>
+  evictUpdated("Story", ids, {}, storyMutationImpactedQueries);
+export const queryStoryPaths = async (id: string) =>
+  (await queryPaths<GQL.FindStoryPathsQuery>(GQL.FindStoryPathsDocument, id))
+    .findStory;
+
 export const useScenesUpdate = (input: GQL.SceneUpdateInput[]) =>
   GQL.useScenesUpdateMutation({
     variables: { input },

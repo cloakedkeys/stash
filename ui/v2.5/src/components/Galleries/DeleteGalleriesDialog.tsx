@@ -1,16 +1,24 @@
 import React, { useState } from "react";
 import { Form } from "react-bootstrap";
-import { useGalleryDestroy } from "src/core/StashService";
+import {
+  evictDeletedGalleries,
+  mutateGalleriesDestroyPart,
+  queryGalleryPaths,
+  useGalleryDestroy,
+} from "src/core/StashService";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "../Shared/Modal";
 import { useToast } from "src/hooks/Toast";
 import { useConfigurationContext } from "src/hooks/Config";
 import { FormattedMessage, useIntl } from "react-intl";
 import { faTrashAlt } from "@fortawesome/free-solid-svg-icons";
+import { useIdsOnlyDelete } from "../List/idsOnlyDelete";
 
 interface IDeleteGalleryDialogProps {
   selected: GQL.SlimGalleryDataFragment[];
   onClose: (confirmed: boolean) => void;
+  /** whether only the ids of the selected galleries are loaded */
+  idsOnly?: boolean;
 }
 
 export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
@@ -44,6 +52,18 @@ export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
 
   const Toast = useToast();
   const [deleteGallery] = useGalleryDestroy(getGalleriesDeleteInput());
+  const del = useIdsOnlyDelete({
+    idsOnly: props.idsOnly,
+    ids: props.selected.map((gallery) => gallery.id!),
+    header,
+    pluralEntity: pluralEntity.toLocaleLowerCase(),
+    typeName: "gallery",
+    loadPaths: async (id) =>
+      (await queryGalleryPaths(id))?.files.map((f) => f.path),
+    mutate: mutateGalleriesDestroyPart,
+    evict: evictDeletedGalleries,
+    onClose: props.onClose,
+  });
 
   // Network state
   const [isDeleting, setIsDeleting] = useState(false);
@@ -57,6 +77,10 @@ export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
   }
 
   async function onDelete() {
+    if (del.idsOnly) {
+      del.start(getGalleriesDeleteInput());
+      return;
+    }
     setIsDeleting(true);
     try {
       await deleteGallery();
@@ -71,6 +95,17 @@ export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
   function maybeRenderDeleteFileAlert() {
     if (!deleteFile) {
       return;
+    }
+
+    if (del.idsOnly) {
+      return del.files(
+        config?.general.deleteTrashPath
+          ? "dialogs.delete_alert_to_trash"
+          : "dialogs.delete_alert",
+        <li>
+          <FormattedMessage id="dialogs.delete_galleries_extra" />
+        </li>
+      );
     }
 
     const deletedFiles: string[] = [];
@@ -123,6 +158,8 @@ export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
     );
   }
 
+  if (del.runDialog) return del.runDialog;
+
   return (
     <ModalComponent
       show
@@ -131,7 +168,7 @@ export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
       accept={{
         variant: "danger",
         onClick: onDelete,
-        text: intl.formatMessage({ id: "actions.delete" }),
+        text: del.deleteText,
       }}
       cancel={{
         onClick: () => props.onClose(false),
@@ -139,6 +176,7 @@ export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
         variant: "secondary",
       }}
       isRunning={isDeleting}
+      disabled={!del.confirmed}
     >
       <p>{message}</p>
       {maybeRenderDeleteFileAlert()}
@@ -160,6 +198,7 @@ export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
           onChange={() => setDeleteGenerated(!deleteGenerated)}
         />
       </Form>
+      {del.confirmation()}
     </ModalComponent>
   );
 };
