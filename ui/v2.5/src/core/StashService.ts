@@ -643,6 +643,25 @@ export const queryFindTagsByName = (name: string) => {
   });
 };
 
+/** true if the tag with this exact name isn't hidden and is meant for this */
+export const queryTagUsableFor = async (
+  name: string,
+  forType: GQL.TagObjectType
+) => {
+  const { data } = await client.query<GQL.FindTagsForSelectQuery>({
+    query: GQL.FindTagsForSelectDocument,
+    variables: {
+      filter: { per_page: 1 },
+      tag_filter: {
+        name: { value: name, modifier: GQL.CriterionModifier.Equals },
+        hide_from_pickers: false,
+        applies_to: forType,
+      },
+    },
+  });
+  return data.findTags.tags.length > 0;
+};
+
 export const useFindSavedFilter = (id: string) =>
   GQL.useFindSavedFilterQuery({
     variables: { id },

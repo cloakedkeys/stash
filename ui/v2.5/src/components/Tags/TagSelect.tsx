@@ -12,6 +12,7 @@ import {
   useTagCreate,
   useTagDestroy,
   queryFindTagsByIDForSelect,
+  queryFindTagsByName,
   queryFindTagsForSelect,
 } from "src/core/StashService";
 import { useConfigurationContext } from "src/hooks/Config";
@@ -102,6 +103,7 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     excludeIds: exclude,
     creatable,
     reservedName: props.reservedName,
+    forType: props.forType,
   });
 
   function filterExcluded(tag: Tag) {
@@ -162,10 +164,20 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
       tags = [...exact, ...tags.slice(0, tags.length - exact.length)];
     }
 
+    // a hidden tag, or one meant for something else, isn't offered but
+    // still has its name, so it mustn't be offered for creating either
+    const unusable =
+      props.forType && input.trim()
+        ? (await queryFindTagsByName(input.trim())).data.findTags.tags
+        : [];
+
     const ret = tags.filter(filterExcluded);
     // an answer to an older text can come later
     if (request === lastRequest.current) {
-      excludedMatches.current = tags.filter((t) => !filterExcluded(t));
+      excludedMatches.current = [
+        ...tags.filter((t) => !filterExcluded(t)),
+        ...unusable,
+      ];
     }
 
     const sorted = tagSelectSort(input, ret);
