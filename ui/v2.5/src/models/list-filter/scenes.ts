@@ -38,6 +38,7 @@ import { PathCriterionOption } from "./criteria/path";
 import { OrientationCriterionOption } from "./criteria/orientation";
 import { CustomFieldsCriterionOption } from "./criteria/custom-fields";
 import { FolderCriterionOption } from "./criteria/folder";
+import { WatchLaterCriterionOption } from "./criteria/watch-later";
 
 const defaultSortBy = "date";
 const sortByOptions = [
@@ -58,6 +59,7 @@ const sortByOptions = [
   "perceptual_similarity",
   "performer_age",
   "studio",
+  "watch_later_at",
   ...MediaSortByOptions,
 ]
   .map(ListFilterOptions.createSortBy)
@@ -112,6 +114,7 @@ const criterionOptions = [
   PhashCriterionOption,
   DuplicatedCriterionOption,
   OrganizedCriterionOption,
+  WatchLaterCriterionOption,
   RatingCriterionOption,
   createMandatoryNumberCriterionOption("o_counter", "o_count", {
     sfwMessageID: "o_count_sfw",

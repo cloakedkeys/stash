@@ -64,12 +64,14 @@ func (s *Service) Merge(ctx context.Context, sourceIDs []int, destinationID int,
 		}
 	}
 
-	if _, err := s.Repository.UpdatePartial(ctx, destinationID, audioPartial); err != nil {
-		return fmt.Errorf("updating audio: %w", err)
-	}
-
+	// merge the user data first, so that the provided values
+	// take precedence for the current user.
 	if err := s.Repository.MergeUserData(ctx, destinationID, sourceIDs, options.IncludePlayHistory, options.IncludeOHistory); err != nil {
 		return fmt.Errorf("merging audio user data: %w", err)
+	}
+
+	if _, err := s.Repository.UpdatePartial(ctx, destinationID, audioPartial); err != nil {
+		return fmt.Errorf("updating audio: %w", err)
 	}
 
 	// delete old audios

@@ -143,10 +143,27 @@ mutation SceneUserDataUpdate($input: UserRatingInput!) {
   }
 }
 
+mutation SceneSetWatchLater($ids: [ID!]!, $value: Boolean!) {
+  sceneSetWatchLater(ids: $ids, value: $value)
+}
+
 mutation SceneDuplicatesReject($input: SceneDuplicatePairsInput!) {
   sceneDuplicatesReject(input: $input)
 }
 
 mutation SceneDuplicatesRestore($input: SceneDuplicatePairsInput!) {
   sceneDuplicatesRestore(input: $input)
+}
+
+mutation SceneStashBoxMatchReject($input: SceneStashBoxRejectInput!) {
+  sceneStashBoxMatchReject(input: $input) {
+    rejection {
+      endpoint
+      stash_id
+    }
+  }
+}
+
+mutation SceneStashBoxMatchRestore($input: SceneStashBoxRestoreInput!) {
+  sceneStashBoxMatchRestore(input: $input)
 }

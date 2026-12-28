@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/sliceutil/stringslice"
 )
 
@@ -36,6 +37,20 @@ func handleFindIDList(idList []string, field string) ([]int, error) {
 	}
 
 	return ids, nil
+}
+
+// handleDestroyIDList converts the ids of a destroy mutation, keeping each id
+// once. The interface can list an object twice, for example when it shows up
+// twice on a page, and destroying it a second time would fail as not found.
+// Ids that are the same number written differently, such as "1" and "01",
+// are the same object.
+func handleDestroyIDList(idList []string) ([]int, error) {
+	ids, err := stringslice.StringSliceToIntSlice(idList)
+	if err != nil {
+		return nil, fmt.Errorf("converting ids: %w", err)
+	}
+
+	return sliceutil.Unique(ids), nil
 }
 
 // validateIDList returns an error if there are any duplicate ids in the list

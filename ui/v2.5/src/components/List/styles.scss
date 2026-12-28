@@ -1319,6 +1319,27 @@ ul.selectable-list {
     }
   }
 
+  .then-by-select {
+    border-bottom: solid 1px $textfield-bg;
+    padding: 5px;
+
+    .then-by-row {
+      align-items: center;
+      display: flex;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .then-by-row + .then-by-row {
+      margin-top: 5px;
+    }
+
+    select {
+      flex-grow: 1;
+      width: 0;
+    }
+  }
+
   .sort-by-option {
     align-items: center;
     display: flex;

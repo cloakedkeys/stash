@@ -8,6 +8,7 @@ import {
   OptionsOrGroups,
   Options,
   InputActionMeta,
+  InputProps,
   SelectInstance,
 } from "react-select";
 import AsyncSelect from "react-select/async";
@@ -36,6 +37,7 @@ interface ISelectProps<T, IsMulti extends boolean>
   groupHeader?: string;
   noOptionsMessageText?: string | null;
   selectRef?: React.Ref<SelectInstance<Option<T>, IsMulti>>;
+  onPaste?: React.ClipboardEventHandler<HTMLInputElement>;
 }
 
 interface IFilterSelectProps<T, IsMulti extends boolean>
@@ -71,6 +73,21 @@ const LockIndicatorsContainer = <T, IsMulti extends boolean>(
     {props.children}
   </reactSelectComponents.IndicatorsContainer>
 );
+
+// has to stay the same component, or typing would lose the focus. So the
+// handler comes from the properties of the select.
+const PasteInput = <T, IsMulti extends boolean>(
+  props: InputProps<Option<T>, IsMulti, GroupBase<Option<T>>>
+) => {
+  const { onPaste } = props.selectProps as unknown as ISelectProps<T, IsMulti>;
+  return <reactSelectComponents.Input {...props} onPaste={onPaste} />;
+};
+
+export type OptionList<T> = OptionsOrGroups<Option<T>, GroupBase<Option<T>>>;
+
+function flattenOptions<T>(options: OptionList<T>): Option<T>[] {
+  return options.flatMap((o) => ("options" in o ? o.options : o));
+}
 
 const SelectComponent = <T, IsMulti extends boolean>(
   props: ISelectProps<T, IsMulti>
@@ -116,6 +133,7 @@ const SelectComponent = <T, IsMulti extends boolean>(
     placeholder: isDisabled ? "" : placeholder,
     components: {
       IndicatorsContainer: LockIndicatorsContainer,
+      ...(props.onPaste && { Input: PasteInput }),
       ...components,
       IndicatorSeparator: () => null,
       ...((!showDropdown || isDisabled) && { DropdownIndicator: () => null }),
@@ -144,10 +162,11 @@ export interface IFilterProps {
   isDisabled?: boolean;
   creatable?: boolean;
   menuPortalTarget?: HTMLElement | null;
+  onPaste?: React.ClipboardEventHandler<HTMLInputElement>;
 }
 
 export interface IFilterComponentProps<T> extends IFilterProps {
-  loadOptions: (inputValue: string) => Promise<Option<T>[]>;
+  loadOptions: (inputValue: string) => Promise<OptionList<T>>;
   onCreate?: (name: string) => Promise<{
     value: string;
     item: T;
@@ -320,14 +339,10 @@ export const FilterSelectComponent = <
 
   const validNewOption =
     creatable && isValidNewOption
-      ? (
-          input: string,
-          value: Options<Option<T>>,
-          options: OptionsOrGroups<Option<T>, GroupBase<Option<T>>>
-        ) => {
+      ? (input: string, value: Options<Option<T>>, options: OptionList<T>) => {
           return isValidNewOption(
             input,
-            (options as Options<Option<T>>).map((o) => o.object),
+            flattenOptions(options).map((o) => o.object),
             value.map((o) => o.object)
           );
         }
@@ -339,7 +354,9 @@ export const FilterSelectComponent = <
     const request = ++lastRequest.current;
     loadOptions(input).then((options) => {
       // an answer to an older text can come later, and isn't shown
-      if (request === lastRequest.current) loadedOptions.current = options;
+      if (request === lastRequest.current) {
+        loadedOptions.current = flattenOptions(options);
+      }
       callback(options);
     });
   }, debounceDelay);

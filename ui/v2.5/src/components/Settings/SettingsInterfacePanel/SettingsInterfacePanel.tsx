@@ -1163,6 +1163,13 @@ export const SettingsInterfacePanel: React.FC = PatchComponent(
             checked={ui.favoriteTagsFirst ?? false}
             onChange={(v) => saveUI({ favoriteTagsFirst: v })}
           />
+          <BooleanSetting
+            id="group-tags-by-parent"
+            headingID="config.ui.editing.group_tags_by_parent.heading"
+            subHeadingID="config.ui.editing.group_tags_by_parent.description"
+            checked={ui.groupTagsByParent ?? false}
+            onChange={(v) => saveUI({ groupTagsByParent: v })}
+          />
           <SelectSetting
             id="rating_system"
             headingID="config.ui.editing.rating_system.type.label"

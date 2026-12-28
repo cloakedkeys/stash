@@ -329,19 +329,24 @@ func (r *mutationResolver) BulkImageUpdate(ctx context.Context, input BulkImageU
 	return newRet, nil
 }
 
+// newImageFileDeleter makes the deleter for images' and galleries' files.
+// It reads the manager's settings, so the tests swap it to run without a manager.
+var newImageFileDeleter = func() *image.FileDeleter {
+	mgr := manager.GetInstance()
+	return &image.FileDeleter{
+		Deleter: file.NewDeleterWithTrash(mgr.Config.GetDeleteTrashPath()),
+		Paths:   mgr.Paths,
+	}
+}
+
 func (r *mutationResolver) ImageDestroy(ctx context.Context, input models.ImageDestroyInput) (ret bool, err error) {
 	imageID, err := strconv.Atoi(input.ID)
 	if err != nil {
 		return false, fmt.Errorf("converting id: %w", err)
 	}
 
-	trashPath := manager.GetInstance().Config.GetDeleteTrashPath()
-
 	var i *models.Image
-	fileDeleter := &image.FileDeleter{
-		Deleter: file.NewDeleterWithTrash(trashPath),
-		Paths:   manager.GetInstance().Paths,
-	}
+	fileDeleter := newImageFileDeleter()
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		i, err = r.repository.Image.Find(ctx, imageID)
 		if err != nil {
@@ -376,18 +381,13 @@ func (r *mutationResolver) ImageDestroy(ctx context.Context, input models.ImageD
 }
 
 func (r *mutationResolver) ImagesDestroy(ctx context.Context, input models.ImagesDestroyInput) (ret bool, err error) {
-	imageIDs, err := stringslice.StringSliceToIntSlice(input.Ids)
+	imageIDs, err := handleDestroyIDList(input.Ids)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
-
-	trashPath := manager.GetInstance().Config.GetDeleteTrashPath()
 
 	var images []*models.Image
-	fileDeleter := &image.FileDeleter{
-		Deleter: file.NewDeleterWithTrash(trashPath),
-		Paths:   manager.GetInstance().Paths,
-	}
+	fileDeleter := newImageFileDeleter()
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.Image
 
