@@ -252,6 +252,9 @@ func TestScenePerformerCreditsKeptByPerformerIDsOnDatabase(t *testing.T) {
 	update(`locked_fields:[PERFORMERS]`)
 	update(fmt.Sprintf(`performer_credits:[{performer_id:"%d"},{performer_id:"%d"}]`, p[0], p[2]))
 	require.Contains(t, f.credits(t, f.sceneID), janeCredit)
+	// unless they are unlocked in the same save
+	update(fmt.Sprintf(`locked_fields:[],performer_credits:[{performer_id:"%d",credited_as:"J"},{performer_id:"%d"}]`, p[0], p[2]))
+	require.Contains(t, f.credits(t, f.sceneID), `{"performer":"P0","credited_as":"J","role":null,"main":null,"tags":[]}`)
 }
 
 // A reader limited to part of the library sees the tags on the credits of the
@@ -270,3 +273,4 @@ func TestScenePerformerCreditTagsWithLibraryLimitOnDatabase(t *testing.T) {
 	body = customFieldsRequest(t, f.gql, reader, fmt.Sprintf(`{ findScene(id:"%d") { performer_credits { tags { name } } } }`, f.sceneID), "{}")
 	require.JSONEq(t, `{"data":{"findScene":{"performer_credits":[{"tags":[{"name":"Tall"}]}]}}}`, body)
 }
+
