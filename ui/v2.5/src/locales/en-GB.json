@@ -963,6 +963,10 @@
           "description": "List favourite tags at the top when choosing tags.",
           "heading": "Favourite tags first"
         },
+        "group_tags_by_parent": {
+          "description": "List tags under their parent tags when choosing tags. The sort name of a parent decides its place.",
+          "heading": "Group tags by parent"
+        },
         "max_options_shown": {
           "label": "Maximum number of items to show in select dropdowns"
         },
@@ -1277,6 +1281,10 @@
     "clear_o_history_confirm": "Are you sure you want to clear the O history?",
     "clear_o_history_confirm_sfw": "Are you sure you want to clear the like history?",
     "clear_play_history_confirm": "Are you sure you want to clear the play history?",
+    "create_tags": {
+      "description": "These tags don't exist yet:",
+      "heading": "Create {count, plural, one {# tag} other {# tags}}?"
+    },
     "create_new_entity": "Create new {entity}",
     "delete_alert": "The following {count, plural, one {{singularEntity}} other {{pluralEntity}}} will be deleted permanently:",
     "delete_alert_to_trash": "The following {count, plural, one {{singularEntity}} other {{pluralEntity}}} will be moved to trash:",
@@ -1977,6 +1985,7 @@
     },
     "welcome_to_stash": "Welcome to Stash"
   },
+  "sort_then_by": "Then by",
   "split_scene": {
     "copy_markers": "Copy the original scene's {count, plural, one {# marker} other {# markers}}",
     "copy_markers_note": "Marker times come from the original scene's files and may not match this file."
@@ -2133,6 +2142,7 @@
     }
   },
   "tags": "Tags",
+  "tags_without_parent": "Tags without a parent",
   "tattoos": "Tattoos",
   "time": "Time",
   "time_end": "End Time",
@@ -2172,6 +2182,9 @@
     "started_auto_tagging": "Started auto tagging",
     "started_generating": "Started generating",
     "started_importing": "Started importing",
+    "tags_created": "Created {count, plural, one {# tag} other {# tags}}",
+    "tag_is_being_edited": "{name} is the tag you're editing, so it can't be added here.",
+    "tags_not_found": "These tags don't exist: {names}",
     "undone": "Undone",
     "updated_entity": "Updated {entity}",
     "video_clip_picture": "Video clips can't be used as a picture"

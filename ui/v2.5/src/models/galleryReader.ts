@@ -86,16 +86,21 @@ export interface ReaderDimensions {
 // Keep two viewport heights of decoded images on either side. All other
 // pages retain exactly the same layout height, including after a resize.
 export function readerLayout(
-  pages: ReaderDimensions[],
+  pages: (ReaderDimensions & { isVideo?: boolean })[],
   width: number,
   scrollTop: number,
   viewportHeight: number
 ) {
   let top = 0;
   return pages.map((page, index) => {
-    const height =
+    const naturalHeight =
       width *
       (page.width > 0 && page.height > 0 ? page.height / page.width : 1.5);
+    // Use the space below the reader toolbar for both the video and its placeholder.
+    const height =
+      page.isVideo && viewportHeight > 0
+        ? Math.min(naturalHeight, viewportHeight)
+        : naturalHeight;
     const mounted =
       top + height >= scrollTop - viewportHeight * 2 &&
       top <= scrollTop + viewportHeight * 3;

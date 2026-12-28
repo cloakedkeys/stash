@@ -28,6 +28,16 @@ $audioPlayerSize: 520px;
     background-color: $card-bg;
     height: 100%;
     width: 100%;
+
+    // Let Video.js fade the floating buttons over the cover on idle.
+    // Keep the audio bar and any keyboard-focused controls usable.
+    &.vjs-user-inactive.vjs-playing {
+      .vjs-control-bar,
+      .vjs-big-button-group:has(:focus-visible) {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
   }
 
   // the box is narrower than the scene player's, so the controls have to be
@@ -37,7 +47,7 @@ $audioPlayerSize: 520px;
       display: none;
     }
 
-    .vjs-control:not(.vjs-progress-control):not(.vjs-time-control) {
+    .vjs-control:not(.vjs-progress-control, .vjs-time-control) {
       width: 2.9em;
     }
   }
@@ -70,14 +80,24 @@ $audioPlayerSize: 520px;
 // same control size the scene player uses on a phone
 @media (max-width: 576px) {
   .AudioPlayer .vjs-control-bar {
-    .vjs-control:not(.vjs-progress-control):not(.vjs-time-control) {
+    .vjs-control:not(.vjs-progress-control, .vjs-time-control) {
       width: 2.5em;
     }
   }
 }
+
+// Use the same compact layout as video so the floating controls take
+// over both 10-second skips when the bar runs out of room.
 @media (max-width: 380px) {
-  .AudioPlayer .vjs-control-bar .vjs-skip-backward-10,
-  .AudioPlayer .vjs-control-bar .vjs-skip-forward-10 {
-    display: none;
+  .AudioPlayer {
+    container: scene-player / inline-size;
+
+    .vjs-control-bar .vjs-control.vjs-playback-rate {
+      width: 3em;
+
+      > .vjs-menu-button {
+        width: 100%;
+      }
+    }
   }
 }
