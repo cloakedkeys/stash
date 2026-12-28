@@ -130,7 +130,7 @@ func TestPerformerImageAddFormsAndProtection(t *testing.T) {
 		db.Performer.On("Find", mock.Anything, 1).Return(&models.Performer{ID: 1}, nil)
 		db.Performer.On("AddAlternateImage", mock.Anything, 1, data).Return(true, nil).Once()
 		db.Performer.On("UpdatePartial", mock.Anything, 1, mock.Anything).Return(&models.Performer{ID: 1}, nil).Once()
-		_, err := r.Mutation().PerformerImageAdd(context.Background(), "1", input)
+		_, err := r.Mutation().PerformerImageAdd(context.Background(), "1", input, nil)
 		require.NoError(t, err)
 		db.AssertExpectations(t)
 	}
@@ -138,7 +138,7 @@ func TestPerformerImageAddFormsAndProtection(t *testing.T) {
 	db := mocks.NewDatabase()
 	r := newResolver(db)
 	for _, input := range []string{"data:text/html;base64,PGh0bWw+", server.URL, "", "data:image/png;base64,!!!!"} {
-		_, err := r.Mutation().PerformerImageAdd(context.Background(), "1", input)
+		_, err := r.Mutation().PerformerImageAdd(context.Background(), "1", input, nil)
 		require.Error(t, err)
 	}
 	// No storage call is expected for invalid data.

@@ -149,6 +149,7 @@ func missingParentMutations(ids missingParentIDs) map[string]string {
 		`performerImageRemove(id:"999",checksum:"abc") { id }`:                                                                                                            "performer with id 999 not found",
 		`performerImageSetPrimary(id:"999",checksum:"abc") { id }`:                                                                                                        "performer with id 999 not found",
 		`performerImagesReorder(id:"999",checksums:["abc"]) { id }`:                                                                                                       "performer with id 999 not found",
+		`performerImageSetKind(id:"999",checksum:"abc",kind:"face") { id }`:                                                                                               "performer with id 999 not found",
 		`performerMerge(input:{source:["` + strconv.Itoa(ids.performer) + `"],destination:"999"}) { id }`:                                                                 "performer with id 999 not found",
 		`tagsMerge(input:{source:["999"],destination:"` + strconv.Itoa(ids.tag) + `"}) { id }`:                                                                            "tag with id 999 not found",
 		`sceneAssignFile(input:{scene_id:"999",file_id:"` + strconv.Itoa(ids.videoFile) + `"})`:                                                                           "assigning file to scene: scene with id 999 not found",

@@ -381,6 +381,29 @@ func (_m *PerformerReaderWriter) GetAlternateImage(ctx context.Context, performe
 	return r0, r1
 }
 
+// GetAlternateImageKinds provides a mock function with given fields: ctx
+func (_m *PerformerReaderWriter) GetAlternateImageKinds(ctx context.Context) ([]string, error) {
+	ret := _m.Called(ctx)
+
+	var r0 []string
+	if rf, ok := ret.Get(0).(func(context.Context) []string); ok {
+		r0 = rf(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = rf(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // GetAlternateImages provides a mock function with given fields: ctx, performerID
 func (_m *PerformerReaderWriter) GetAlternateImages(ctx context.Context, performerID int) ([]models.PerformerImage, error) {
 	ret := _m.Called(ctx, performerID)
@@ -397,6 +420,29 @@ func (_m *PerformerReaderWriter) GetAlternateImages(ctx context.Context, perform
 	var r1 error
 	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
 		r1 = rf(ctx, performerID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// GetAlternateImagesBulk provides a mock function with given fields: ctx, performerIDs
+func (_m *PerformerReaderWriter) GetAlternateImagesBulk(ctx context.Context, performerIDs []int) ([][]models.PerformerImage, error) {
+	ret := _m.Called(ctx, performerIDs)
+
+	var r0 [][]models.PerformerImage
+	if rf, ok := ret.Get(0).(func(context.Context, []int) [][]models.PerformerImage); ok {
+		r0 = rf(ctx, performerIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([][]models.PerformerImage)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, []int) error); ok {
+		r1 = rf(ctx, performerIDs)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -466,6 +512,29 @@ func (_m *PerformerReaderWriter) GetImage(ctx context.Context, performerID int) 
 	var r1 error
 	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
 		r1 = rf(ctx, performerID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// GetImageByKind provides a mock function with given fields: ctx, performerID, kind
+func (_m *PerformerReaderWriter) GetImageByKind(ctx context.Context, performerID int, kind string) ([]byte, error) {
+	ret := _m.Called(ctx, performerID, kind)
+
+	var r0 []byte
+	if rf, ok := ret.Get(0).(func(context.Context, int, string) []byte); ok {
+		r0 = rf(ctx, performerID, kind)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]byte)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int, string) error); ok {
+		r1 = rf(ctx, performerID, kind)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -577,6 +646,27 @@ func (_m *PerformerReaderWriter) Merge(ctx context.Context, source []int, destin
 	return r0
 }
 
+// OCount provides a mock function with given fields: ctx, performerID, scope
+func (_m *PerformerReaderWriter) OCount(ctx context.Context, performerID int, scope *models.StudioScopeInput) (int, error) {
+	ret := _m.Called(ctx, performerID, scope)
+
+	var r0 int
+	if rf, ok := ret.Get(0).(func(context.Context, int, *models.StudioScopeInput) int); ok {
+		r0 = rf(ctx, performerID, scope)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int, *models.StudioScopeInput) error); ok {
+		r1 = rf(ctx, performerID, scope)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // Query provides a mock function with given fields: ctx, performerFilter, findFilter
 func (_m *PerformerReaderWriter) Query(ctx context.Context, performerFilter *models.PerformerFilterType, findFilter *models.FindFilterType) ([]*models.Performer, int, error) {
 	ret := _m.Called(ctx, performerFilter, findFilter)
@@ -679,6 +769,20 @@ func (_m *PerformerReaderWriter) ReorderAlternateImages(ctx context.Context, per
 	return r0
 }
 
+// SetAlternateImageKind provides a mock function with given fields: ctx, performerID, checksum, kind
+func (_m *PerformerReaderWriter) SetAlternateImageKind(ctx context.Context, performerID int, checksum string, kind *string) error {
+	ret := _m.Called(ctx, performerID, checksum, kind)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, int, string, *string) error); ok {
+		r0 = rf(ctx, performerID, checksum, kind)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // SetPrimaryImage provides a mock function with given fields: ctx, performerID, checksum
 func (_m *PerformerReaderWriter) SetPrimaryImage(ctx context.Context, performerID int, checksum string) error {
 	ret := _m.Called(ctx, performerID, checksum)
@@ -741,32 +845,5 @@ func (_m *PerformerReaderWriter) UpdatePartial(ctx context.Context, id int, upda
 		r1 = ret.Error(1)
 	}
 
-	return r0, r1
-}
-
-func (_m *PerformerReaderWriter) GetAlternateImagesBulk(ctx context.Context, ids []int) ([][]models.PerformerImage, error) {
-	ret := _m.Called(ctx, ids)
-	var rows [][]models.PerformerImage
-	if ret.Get(0) != nil {
-		rows = ret.Get(0).([][]models.PerformerImage)
-	}
-	return rows, ret.Error(1)
-}
-
-// OCount provides a mock function with given fields: ctx, performerID, scope
-func (_m *PerformerReaderWriter) OCount(ctx context.Context, performerID int, scope *models.StudioScopeInput) (int, error) {
-	ret := _m.Called(ctx, performerID, scope)
-	var r0 int
-	if rf, ok := ret.Get(0).(func(context.Context, int, *models.StudioScopeInput) int); ok {
-		r0 = rf(ctx, performerID, scope)
-	} else {
-		r0 = ret.Get(0).(int)
-	}
-	var r1 error
-	if rf, ok := ret.Get(1).(func(context.Context, int, *models.StudioScopeInput) error); ok {
-		r1 = rf(ctx, performerID, scope)
-	} else {
-		r1 = ret.Error(1)
-	}
 	return r0, r1
 }

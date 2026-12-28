@@ -19,6 +19,7 @@ type PerformerFinder interface {
 	models.PerformerGetter
 	GetImage(ctx context.Context, performerID int) ([]byte, error)
 	GetAlternateImage(ctx context.Context, performerID int, checksum string) ([]byte, error)
+	GetImageByKind(ctx context.Context, performerID int, kind string) ([]byte, error)
 }
 
 type sfwConfig interface {
@@ -46,11 +47,19 @@ func (rs performerRoutes) Routes() chi.Router {
 func (rs performerRoutes) Image(w http.ResponseWriter, r *http.Request) {
 	performer := r.Context().Value(performerKey).(*models.Performer)
 	defaultParam := r.URL.Query().Get("default")
+	// with a kind, the first other picture of that kind, or else the main one
+	kind := r.URL.Query().Get("kind")
 
 	var image []byte
-	if defaultParam != "true" {
+	if defaultParam != "true" || kind != "" {
 		readTxnErr := rs.withReadTxn(r, func(ctx context.Context) error {
 			var err error
+			if kind != "" {
+				image, err = rs.performerFinder.GetImageByKind(ctx, performer.ID, kind)
+				if err != nil || len(image) > 0 || defaultParam == "true" {
+					return err
+				}
+			}
 			image, err = rs.performerFinder.GetImage(ctx, performer.ID)
 			return err
 		})

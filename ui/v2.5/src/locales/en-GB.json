@@ -1781,7 +1781,12 @@
     "move_right": "Move image right",
     "image": "{name}: other image {number}",
     "confirm_remove": "Remove this image from the performer?",
-    "file_error": "Could not add {name}: {error}"
+    "file_error": "Could not add {name}: {error}",
+    "kind": "Kind of image {number}"
+  },
+  "image_kind": {
+    "placeholder": "Kind",
+    "invalid": "Use at most 32 letters, digits, spaces, - or _"
   },
   "pagination": {
     "current_total": "{current} of {total}",

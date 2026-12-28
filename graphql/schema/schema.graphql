@@ -313,6 +313,8 @@ type Query {
   allGalleries: [Gallery!]! @deprecated(reason: "Use findGalleries instead")
 
   allPerformers: [Performer!]!
+  "Every kind that performers' other pictures have, sorted"
+  performerImageKinds: [String!]!
   allTags: [Tag!]! @deprecated(reason: "Use findTags instead")
   allStudios: [Studio!]! @deprecated(reason: "Use findStudios instead")
   allMovies: [Movie!]! @deprecated(reason: "Use findGroups instead")
@@ -534,8 +536,12 @@ type Mutation {
     @hasRole(role: MODIFY)
   performerUpdate(input: PerformerUpdateInput!): Performer
     @hasRole(role: MODIFY)
-  "Add a portrait from a data URL or HTTP URL."
-  performerImageAdd(id: ID!, image: String!): Performer! @hasRole(role: MODIFY)
+  "Add a portrait from a data URL or HTTP URL, with what kind of picture it is, such as face."
+  performerImageAdd(id: ID!, image: String!, kind: String): Performer!
+    @hasRole(role: MODIFY)
+  "Set what kind of picture one of the other portraits is, such as face. Null or empty clears it."
+  performerImageSetKind(id: ID!, checksum: String!, kind: String): Performer!
+    @hasRole(role: MODIFY)
   performerImageRemove(id: ID!, checksum: String!): Performer! @hasRole(role: MODIFY)
   performerImageSetPrimary(id: ID!, checksum: String!): Performer! @hasRole(role: MODIFY)
   "Supply every alternate checksum exactly once, in display order."

@@ -441,7 +441,7 @@ func (r *performerResolver) AlternateImages(ctx context.Context, obj *models.Per
 	builder := urlbuilders.NewPerformerURLBuilder(baseURL, obj)
 	ret := make([]*PerformerAlternateImage, 0, len(images))
 	for _, image := range images {
-		ret = append(ret, &PerformerAlternateImage{Checksum: image.Checksum, Path: builder.GetAlternateImageURL(image.Checksum)})
+		ret = append(ret, &PerformerAlternateImage{Checksum: image.Checksum, Path: builder.GetAlternateImageURL(image.Checksum), Kind: image.Kind})
 	}
 	return ret, nil
 }

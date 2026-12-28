@@ -414,7 +414,7 @@ WHERE tc.table_name = 'studios'`
 // add it to studioContentTables of both databases.
 func TestStudioMergeMovesAllTables(t *testing.T) {
 	// the studio's own details, which TestStudioMergeDetails checks
-	own := []string{"studio_aliases", "studio_custom_fields", "studio_stash_ids", "studio_urls", "studios_image", "studios_tags", "studios_user_data"}
+	own := []string{"studio_aliases", "studio_custom_fields", "studio_images", "studio_stash_ids", "studio_urls", "studios_image", "studios_tags", "studios_user_data"}
 
 	runWithRollbackTxn(t, "tables", func(t *testing.T, ctx context.Context) {
 		src, dest := createMergeStudio(ctx, t, "src", nil), createMergeStudio(ctx, t, "dest", nil)

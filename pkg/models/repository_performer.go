@@ -91,6 +91,10 @@ type PerformerReader interface {
 	GetAlternateImagesBulk(ctx context.Context, performerIDs []int) ([][]PerformerImage, error)
 	// GetAlternateImage returns an error if the checksum is not an alternate of this performer.
 	GetAlternateImage(ctx context.Context, performerID int, checksum string) ([]byte, error)
+	// GetImageByKind returns the first other picture of a kind by position, or nil if there's none.
+	GetImageByKind(ctx context.Context, performerID int, kind string) ([]byte, error)
+	// GetAlternateImageKinds returns every kind that other pictures have, sorted.
+	GetAlternateImageKinds(ctx context.Context) ([]string, error)
 }
 
 // PerformerWriter provides all methods to modify performers.
@@ -101,6 +105,9 @@ type PerformerWriter interface {
 
 	// AddAlternateImage returns false when the bytes already belong to the primary or an alternate.
 	AddAlternateImage(ctx context.Context, performerID int, image []byte) (bool, error)
+	// SetAlternateImageKind sets what an alternate is; nil or empty clears it. It returns an error
+	// when the kind isn't allowed (NormalizeImageKind) or the checksum is not an alternate of this performer.
+	SetAlternateImageKind(ctx context.Context, performerID int, checksum string, kind *string) error
 	// RemoveAlternateImage returns an error when the checksum is not an alternate of this performer.
 	RemoveAlternateImage(ctx context.Context, performerID int, checksum string) error
 	// SetPrimaryImage exchanges an alternate with the primary, retaining its position for the old primary.
