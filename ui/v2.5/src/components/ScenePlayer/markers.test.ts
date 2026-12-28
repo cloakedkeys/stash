@@ -2,6 +2,28 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import MarkersPlugin from "./markers";
 
+// elements with only what the plugin uses, since there's no browser
+vi.mock("video.js", async (importOriginal) => {
+  const videojs = (await importOriginal<typeof import("video.js")>()).default;
+  const createEl = () => {
+    const attributes = new Set<string>();
+    return {
+      style: {},
+      addEventListener: () => {},
+      toggleAttribute: (name: string, force: boolean) =>
+        force ? attributes.add(name) : attributes.delete(name),
+      hasAttribute: (name: string) => attributes.has(name),
+      remove: () => {},
+    };
+  };
+  return {
+    default: new Proxy(videojs, {
+      get: (target, key) =>
+        key === "dom" ? { ...target.dom, createEl } : Reflect.get(target, key),
+    }),
+  };
+});
+
 describe("scene marker tooltips", () => {
   it.each([
     -50, 15, 480, 945, 1000,
@@ -64,6 +86,29 @@ describe("scene marker tooltips", () => {
     expect(range.remove).toHaveBeenCalledOnce();
     expect(markerTooltip.style.visibility).toBe("hidden");
     expect(defaultTooltip.style.visibility).toBe("visible");
+  });
+
+  it("keeps another marker's tooltip when a dot that wasn't hovered is removed", () => {
+    const markerTooltip = { style: { visibility: "visible" } };
+    const defaultTooltip = { style: { visibility: "hidden" } };
+    const plugin = Object.assign(Object.create(MarkersPlugin.prototype), {
+      player: {
+        el: () => ({ querySelector: () => null }),
+        duration: () => 0,
+      },
+      markers: [],
+      markerDivs: [],
+      tagColors: {},
+      markerTooltip,
+      defaultTooltip,
+    }) as MarkersPlugin;
+    const marker = { title: "Dot", seconds: 1, primaryTag: { name: "" } };
+    plugin.addDotMarker(marker);
+    // the tooltip shown is of another marker, which is still hovered
+    plugin.removeMarker(marker);
+
+    expect(markerTooltip.style.visibility).toBe("visible");
+    expect(defaultTooltip.style.visibility).toBe("hidden");
   });
 
   it("wraps a long unbroken title inside the timeline", () => {
