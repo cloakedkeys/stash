@@ -157,7 +157,8 @@ const _TagSelect: React.FC<TagSelectProps> = (props) => {
     if (mayMissExactTag(input, tags, maxOptionsShown)) {
       filter.searchTerm = "";
       filterByName(filter, input);
-      const exact = (await queryFindTagsForSelect(filter, props.forType)).data.findTags.tags;
+      const exact = (await queryFindTagsForSelect(filter, props.forType)).data
+        .findTags.tags;
       tags = [...exact, ...tags.slice(0, tags.length - exact.length)];
     }
 
