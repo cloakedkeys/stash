@@ -130,6 +130,14 @@ func (r *mutationResolver) ConfigureGeneral(ctx context.Context, input ConfigGen
 		return makeConfigGeneralResult(), err
 	}
 
+	// before anything is changed, such as the directory of the backups
+	if input.ScheduledBackupHours != nil && *input.ScheduledBackupHours < 0 {
+		return makeConfigGeneralResult(), errors.New("the hours between backups must not be negative")
+	}
+	if input.AutomaticBackupKeep != nil && *input.AutomaticBackupKeep < 1 {
+		return makeConfigGeneralResult(), errors.New("at least one automatic backup must be kept")
+	}
+
 	// #4709 - allow stash paths even if they do not exist, so that users may configure stash
 	// for disconnected drives or network storage.
 	existingPaths := c.GetStashPaths()
@@ -528,6 +536,12 @@ func (r *mutationResolver) ConfigureGeneral(ctx context.Context, input ConfigGen
 	}
 
 	r.setConfigBool(config.DrawFunscriptHeatmapRange, input.DrawFunscriptHeatmapRange)
+	r.setConfigBool(config.GenerateMarkersOnSave, input.GenerateMarkersOnSave)
+	r.setConfigBool(config.FlatVRPreviews, input.FlatVRPreviews)
+
+	r.setConfigInt(config.ScheduledBackupHours, input.ScheduledBackupHours)
+	r.setConfigBool(config.BackupBeforePlugins, input.BackupBeforePlugins)
+	r.setConfigInt(config.AutomaticBackupKeep, input.AutomaticBackupKeep)
 
 	if input.ScraperPackageSources != nil {
 		c.SetInterface(config.ScraperPackageSources, input.ScraperPackageSources)

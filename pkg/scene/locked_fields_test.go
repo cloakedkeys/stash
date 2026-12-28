@@ -114,6 +114,8 @@ func TestMerge_keepsLockedFields(t *testing.T) {
 	db.Scene.On("GetURLs", mock.Anything, destID).Return(nil, nil)
 	db.Scene.On("FindMany", mock.Anything, mock.Anything).Return([]*models.Scene{}, nil)
 	db.Scene.On("MergeUserData", mock.Anything, destID, []int{3}, false, false).Return(nil)
+	db.Scene.On("MergeDuplicateRejections", mock.Anything, destID, []int{3}).Return(nil)
+	db.Scene.On("MergeStashBoxRejections", mock.Anything, destID, []int{3}).Return(nil)
 	db.Scene.On("UpdatePartial", mock.Anything, destID, mock.MatchedBy(func(p models.ScenePartial) bool {
 		return !p.Title.Set && p.Details.Set
 	})).Return(&models.Scene{ID: destID}, nil)

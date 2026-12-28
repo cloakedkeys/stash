@@ -67,7 +67,7 @@ export const DirectorySelectionDialog: React.FC<
       <div className="dialog-container">
         {paths.map((p) => (
           <Row className="align-items-center mb-1" key={p}>
-            <Form.Label column xs={10}>
+            <Form.Label column xs={10} className="selected-directory-path">
               {p}
             </Form.Label>
             <Col xs={2} className="d-flex justify-content-end">
