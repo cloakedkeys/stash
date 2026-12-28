@@ -772,6 +772,27 @@ export const useSceneUserDataUpdate = () =>
     },
   });
 
+export const mutateSceneSetWatchLater = (ids: string[], value: boolean) =>
+  client.mutate<GQL.SceneSetWatchLaterMutation>({
+    mutation: GQL.SceneSetWatchLaterDocument,
+    variables: { ids, value },
+    update(cache, result) {
+      if (!result.data?.sceneSetWatchLater) return;
+
+      for (const id of ids) {
+        cache.modify({
+          id: cache.identify({ __typename: "Scene", id }),
+          fields: {
+            watch_later_at: () => (value ? new Date().toISOString() : null),
+          },
+        });
+      }
+      evictQueries(cache, [
+        GQL.FindScenesDocument, // filter by watch later
+      ]);
+    },
+  });
+
 export const useBulkSceneUpdate = () =>
   GQL.useBulkSceneUpdateMutation({
     update(cache, result) {
@@ -1158,6 +1179,11 @@ export const useSceneIncrementPlayCount = () =>
           },
           play_history() {
             return history;
+          },
+          // playing a scene removes it from the list. A play added for a
+          // given time can be an old one, so the server keeps it then.
+          watch_later_at(value) {
+            return variables.times?.length ? value : null;
           },
         },
       });

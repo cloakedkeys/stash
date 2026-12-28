@@ -35,6 +35,8 @@
   },
   "voice_actors": "Voice actors",
   "actions": {
+    "remove_watch_later": "Remove from watch later",
+    "watch_later": "Watch later",
     "add": "Add",
     "add_directory": "Add directory",
     "add_entity": "Add {entityType}",
@@ -2152,6 +2154,8 @@
   "time_end": "End Time",
   "title": "Title",
   "toast": {
+    "not_watch_later": "Removed {count, plural, one {the scene} other {# scenes}} from watch later",
+    "watch_later": "Added {count, plural, one {the scene} other {# scenes}} to watch later",
     "merged_images": "Merged {count, plural, one {the images} other {# groups of images}}",
     "merged_images_failed": "Merged {count} of {total} groups, then stopped: {message}",
     "not_duplicates": "Marked as not duplicates.",
@@ -2215,6 +2219,8 @@
   "videos": "Videos",
   "view_all": "View All",
   "watch_history": "Watch history",
+  "watch_later": "Watch later",
+  "watch_later_at": "Watch later (added)",
   "weight": "Weight",
   "weight_kg": "Weight (kg)",
   "years_old": "years old",

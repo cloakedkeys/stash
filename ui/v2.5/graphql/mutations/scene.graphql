@@ -136,6 +136,10 @@ mutation SceneUserDataUpdate($input: UserRatingInput!) {
   }
 }
 
+mutation SceneSetWatchLater($ids: [ID!]!, $value: Boolean!) {
+  sceneSetWatchLater(ids: $ids, value: $value)
+}
+
 mutation SceneDuplicatesReject($input: SceneDuplicatePairsInput!) {
   sceneDuplicatesReject(input: $input)
 }
