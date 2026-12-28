@@ -81,12 +81,16 @@ func TestSceneStashBoxRejections(t *testing.T) {
 
 func TestSceneStashBoxRejectionReports(t *testing.T) {
 	const box = "https://one"
-	fps := []models.ReportedFingerprint{{Algorithm: "OSHASH", Hash: "a", Duration: 60}, {Algorithm: "PHASH", Hash: "b", Duration: 61}}
+	fpA := models.ReportedFingerprint{Algorithm: "OSHASH", Hash: "a", Duration: 60}
+	fpB := models.ReportedFingerprint{Algorithm: "PHASH", Hash: "b", Duration: 61}
+	fpC := models.ReportedFingerprint{Algorithm: "MD5", Hash: "c", Duration: 60}
+	fpD := models.ReportedFingerprint{Algorithm: "OSHASH", Hash: "d", Duration: 62}
+	fps := []models.ReportedFingerprint{fpA, fpB}
 
 	runWithRollbackTxn(t, "rejection reports", func(t *testing.T, ctx context.Context) {
 		qb := db.Scene()
 		var ids []int
-		for i := 0; i < 2; i++ {
+		for i := 0; i < 4; i++ {
 			s := models.NewScene()
 			require.NoError(t, qb.Create(ctx, &s, nil))
 			ids = append(ids, s.ID)
@@ -96,6 +100,14 @@ func TestSceneStashBoxRejectionReports(t *testing.T) {
 			got, err := qb.GetManyStashBoxRejections(ctx, []int{id})
 			require.NoError(t, err)
 			return got[0]
+		}
+		reportedFor := func(id int) map[string][]models.ReportedFingerprint {
+			t.Helper()
+			ret := map[string][]models.ReportedFingerprint{}
+			for _, r := range get(id) {
+				ret[r.StashID] = r.ReportedFingerprints
+			}
+			return ret
 		}
 
 		require.NoError(t, qb.RejectStashBoxMatch(ctx, ids[0], box, "x"))
@@ -124,11 +136,49 @@ func TestSceneStashBoxRejectionReports(t *testing.T) {
 
 		// a merge keeps what was reported
 		require.NoError(t, qb.MergeStashBoxRejections(ctx, ids[1], []int{ids[0]}))
-		for _, r := range get(ids[1]) {
-			if r.StashID == "x" {
-				assert.Equal(t, fps, r.ReportedFingerprints)
-			}
+		assert.Equal(t, fps, reportedFor(ids[1])["x"])
+
+		// merging scenes that both rejected the same match keeps and combines
+		// reported fingerprints whether the destination or a source reported it
+		dest, src1, src2 := ids[1], ids[2], ids[3]
+		// dest rejected without reporting; src1 rejected and reported
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, dest, box, "source-reported"))
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, src1, box, "source-reported"))
+		require.True(t, set(src1, "source-reported", fps))
+		// dest rejected and reported; src1 rejected without reporting
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, dest, box, "dest-reported"))
+		require.True(t, set(dest, "dest-reported", []models.ReportedFingerprint{fpA}))
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, src1, box, "dest-reported"))
+		// dest and both sources reported overlapping fingerprints
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, dest, box, "both-reported"))
+		require.True(t, set(dest, "both-reported", []models.ReportedFingerprint{fpA, fpB}))
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, src1, box, "both-reported"))
+		require.True(t, set(src1, "both-reported", []models.ReportedFingerprint{fpB, fpC}))
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, src2, box, "both-reported"))
+		require.True(t, set(src2, "both-reported", []models.ReportedFingerprint{fpD}))
+		// only sources rejected: first source unreported, second source reported
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, src1, box, "second-source-reported"))
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, src2, box, "second-source-reported"))
+		require.True(t, set(src2, "second-source-reported", []models.ReportedFingerprint{fpC}))
+		// destination already has this stash ID: real match still wins
+		partial := models.NewScenePartial()
+		partial.StashIDs = &models.UpdateStashIDs{
+			Mode:     models.RelationshipUpdateModeSet,
+			StashIDs: []models.StashID{{Endpoint: box, StashID: "applied"}},
 		}
+		_, err := qb.UpdatePartial(ctx, dest, partial)
+		require.NoError(t, err)
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, src1, box, "applied"))
+		require.True(t, set(src1, "applied", fps))
+
+		require.NoError(t, qb.MergeStashBoxRejections(ctx, dest, []int{src1, src2}))
+		got := reportedFor(dest)
+		assert.Equal(t, fps, got["source-reported"])
+		assert.Equal(t, []models.ReportedFingerprint{fpA}, got["dest-reported"])
+		assert.Equal(t, []models.ReportedFingerprint{fpA, fpB, fpC, fpD}, got["both-reported"])
+		assert.Equal(t, []models.ReportedFingerprint{fpC}, got["second-source-reported"])
+		_, hasApplied := got["applied"]
+		assert.False(t, hasApplied)
 
 		assert.True(t, set(ids[0], "x", nil))
 		for _, r := range get(ids[0]) {

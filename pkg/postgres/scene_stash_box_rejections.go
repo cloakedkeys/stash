@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
@@ -114,11 +115,14 @@ func (qb *SceneStore) GetManyStashBoxRejections(ctx context.Context, ids []int) 
 }
 
 // MergeStashBoxRejections gives the destination the rejected stash-box matches
-// of the sources, except for its own stash IDs.
+// of the sources, except for its own stash IDs, combining any reported
+// fingerprints when scenes rejected the same match.
 func (qb *SceneStore) MergeStashBoxRejections(ctx context.Context, destinationID int, sourceIDs []int) error {
-	// a mark added to a source meanwhile would be deleted with it
-	if err := lockRows(ctx, sceneTable, sourceIDs); err != nil {
-		return err
+	if len(sourceIDs) > 0 {
+		// a mark or report added meanwhile would be lost when the source is deleted
+		if err := lockRows(ctx, sceneTable, append([]int{destinationID}, sourceIDs...)); err != nil {
+			return err
+		}
 	}
 	for _, id := range sourceIDs {
 		if _, err := dbWrapper.Exec(ctx, `INSERT INTO scene_stash_box_rejections (scene_id, endpoint, stash_id, reported_fingerprints, created_at)
@@ -127,7 +131,61 @@ ON CONFLICT DO NOTHING`, destinationID, id); err != nil {
 			return fmt.Errorf("merging rejected stash-box matches: %w", err)
 		}
 	}
+	if err := qb.combineMergedStashBoxReports(ctx, destinationID, sourceIDs); err != nil {
+		return err
+	}
 	return qb.removeAppliedRejections(ctx, destinationID)
+}
+
+func (qb *SceneStore) combineMergedStashBoxReports(ctx context.Context, destinationID int, sourceIDs []int) error {
+	if len(sourceIDs) == 0 {
+		return nil
+	}
+	all, err := qb.GetManyStashBoxRejections(ctx, append([]int{destinationID}, sourceIDs...))
+	if err != nil {
+		return err
+	}
+
+	type matchKey struct {
+		endpoint string
+		stashID  string
+	}
+	dest := make(map[matchKey][]models.ReportedFingerprint, len(all[0]))
+	for _, r := range all[0] {
+		dest[matchKey{r.Endpoint, r.StashID}] = slices.Clone(r.ReportedFingerprints)
+	}
+
+	var changed []matchKey
+	seenChanged := make(map[matchKey]bool)
+	for _, rejections := range all[1:] {
+		for _, r := range rejections {
+			if len(r.ReportedFingerprints) == 0 {
+				continue
+			}
+			key := matchKey{r.Endpoint, r.StashID}
+			combined := dest[key]
+			before := len(combined)
+			for _, fp := range r.ReportedFingerprints {
+				if !slices.Contains(combined, fp) {
+					combined = append(combined, fp)
+				}
+			}
+			if len(combined) > before {
+				dest[key] = combined
+				if !seenChanged[key] {
+					seenChanged[key] = true
+					changed = append(changed, key)
+				}
+			}
+		}
+	}
+
+	for _, key := range changed {
+		if _, err := qb.SetStashBoxMatchReport(ctx, destinationID, key.endpoint, key.stashID, dest[key]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // removeAppliedRejections removes the rejections of stash IDs that the scene
