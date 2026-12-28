@@ -1009,31 +1009,34 @@ var performerSortOptions = sortOptions{
 }
 
 func (qb *PerformerStore) getPerformerSort(ctx context.Context, findFilter *models.FindFilterType, studioScope *models.StudioScopeInput) (string, error) {
-	var sort string
-	var direction string
-	if findFilter == nil {
-		sort = "name"
-		direction = "ASC"
-	} else {
-		sort = findFilter.GetSort("name")
-		direction = findFilter.GetDirection()
+	sorts, err := findFilter.GetSortsOr("name")
+	if err != nil {
+		return "", err
 	}
-
-	// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-	if err := performerSortOptions.validateSort(sort); err != nil {
+	sortQuery, err := orderBy(sorts, performerSortOptions, func(sort, direction string) (string, error) {
+		return qb.performerSortKey(ctx, studioScope, sort, direction)
+	})
+	if err != nil {
 		return "", err
 	}
 
-	sortQuery := ""
+	// Whatever the sorting, always use sort_name/name/id as a final sort
+	sortQuery += ", COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC"
+	return sortQuery, nil
+}
+
+// performerSortKey returns the ORDER BY clause of one performer sort.
+// The sort must be one of performerSortOptions.
+func (qb *PerformerStore) performerSortKey(ctx context.Context, studioScope *models.StudioScopeInput, sort, direction string) (string, error) {
 	switch sort {
 	case "tag_count":
-		sortQuery += getCountSort(performerTable, performersTagsTable, performerIDColumn, direction)
+		return getCountSort(performerTable, performersTagsTable, performerIDColumn, direction), nil
 	case "scenes_count":
 		lhs, err := performerMediaCountSQL(ctx, sceneTable, performersScenesTable, sceneIDColumn, studioScope)
 		if err != nil {
 			return "", err
 		}
-		sortQuery += " ORDER BY " + lhs + " " + getSortDirection(direction)
+		return " ORDER BY " + lhs + " " + getSortDirection(direction), nil
 	case "o_counter", "play_count", "scenes_duration", "scenes_size", "audios_duration", "audios_size":
 		templates := map[string]string{
 			"o_counter":       selectPerformerOCountSQL,
@@ -1047,47 +1050,43 @@ func (qb *PerformerStore) getPerformerSort(ctx context.Context, findFilter *mode
 		if err != nil {
 			return "", err
 		}
-		sortQuery += " ORDER BY (" + lhs + ") " + getSortDirection(direction)
+		return " ORDER BY (" + lhs + ") " + getSortDirection(direction), nil
 	case "audios_count":
 		lhs, err := performerMediaCountSQL(ctx, audioTable, performersAudiosTable, audioIDColumn, studioScope)
 		if err != nil {
 			return "", err
 		}
-		sortQuery += " ORDER BY " + lhs + " " + getSortDirection(direction)
+		return " ORDER BY " + lhs + " " + getSortDirection(direction), nil
 	case "images_count":
 		lhs, err := performerMediaCountSQL(ctx, imageTable, performersImagesTable, imageIDColumn, studioScope)
 		if err != nil {
 			return "", err
 		}
-		sortQuery += " ORDER BY " + lhs + " " + getSortDirection(direction)
+		return " ORDER BY " + lhs + " " + getSortDirection(direction), nil
 	case "galleries_count":
 		lhs, err := performerMediaCountSQL(ctx, galleryTable, performersGalleriesTable, galleryIDColumn, studioScope)
 		if err != nil {
 			return "", err
 		}
-		sortQuery += " ORDER BY " + lhs + " " + getSortDirection(direction)
+		return " ORDER BY " + lhs + " " + getSortDirection(direction), nil
 	case "last_played_at":
-		sortQuery += qb.sortByLastPlayedAt(ctx, direction)
+		return qb.sortByLastPlayedAt(ctx, direction), nil
 	case "last_o_at":
-		sortQuery += qb.sortByLastOAt(ctx, direction)
+		return qb.sortByLastOAt(ctx, direction), nil
 	case "latest_scene":
-		sortQuery += qb.sortByLatestScene(direction)
+		return qb.sortByLatestScene(direction), nil
 	case "birthdate":
 		colName := getColumn(performerTable, "birthdate")
-		sortQuery += " ORDER BY " + colName + " IS NULL, " + colName + " " + getSortDirection(direction)
+		return " ORDER BY " + colName + " IS NULL, " + colName + " " + getSortDirection(direction), nil
 	case "rating", "favorite":
-		sortQuery += performerUserData.orderBy(ctx, sort, direction)
+		return performerUserData.orderBy(ctx, sort, direction), nil
 	case "latest_audio":
-		sortQuery += qb.sortByLatestAudio(direction)
+		return qb.sortByLatestAudio(direction), nil
 	case "name":
-		sortQuery += " ORDER BY COALESCE(performers.sort_name, performers.name) COLLATE NATURAL_CI " + getSortDirection(direction)
+		return " ORDER BY COALESCE(performers.sort_name, performers.name) COLLATE NATURAL_CI " + getSortDirection(direction), nil
 	default:
-		sortQuery += getSort(sort, direction, "performers")
+		return getSort(sort, direction, "performers"), nil
 	}
-
-	// Whatever the sorting, always use sort_name/name/id as a final sort
-	sortQuery += ", COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC"
-	return sortQuery, nil
 }
 
 func (qb *PerformerStore) GetTagIDs(ctx context.Context, id int) ([]int, error) {

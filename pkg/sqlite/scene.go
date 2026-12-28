@@ -1393,21 +1393,13 @@ func (qb *SceneStore) setSceneSort(ctx context.Context, query *queryBuilder, fin
 		return err
 	}
 
-	for i, s := range sorts {
-		// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-		if err := sceneSortOptions.validateSort(s.Sort); err != nil {
-			return err
-		}
-
-		key := qb.sceneSortKey(ctx, query, s.Sort, s.GetDirection())
-		if i < len(sorts)-1 {
-			key = sortBeforeAnother(key)
-		}
-		if i > 0 {
-			key = ", " + strings.TrimPrefix(key, " ORDER BY ")
-		}
-		query.sortAndPagination += key
+	sort, err := orderBy(sorts, sceneSortOptions, func(sort, direction string) (string, error) {
+		return qb.sceneSortKey(ctx, query, sort, direction), nil
+	})
+	if err != nil {
+		return err
 	}
+	query.sortAndPagination += sort
 
 	// Whatever the sorting, always use title/id as a final sort
 	query.sortAndPagination += ", COALESCE(scenes.title, scenes.id) COLLATE NATURAL_CI ASC"

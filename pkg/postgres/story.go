@@ -634,18 +634,23 @@ func (qb *StoryStore) makeQuery(ctx context.Context, filter *models.StoryFilterT
 	if err := q.addFilter(filterBuilderFromHandler(ctx, &storyFilterHandler{filter})); err != nil {
 		return nil, err
 	}
-	sort := find.GetSort("title")
-	if err := storySortOptions.validateSort(sort); err != nil {
+	sorts, err := find.GetSortsOr("title")
+	if err != nil {
 		return nil, err
 	}
-	sortTable := storyTable
-	if sort == "rating" {
-		storyUserData.joinSort(ctx, &q)
-		sortTable = storiesUserDataTable
+	q.sort, err = orderBy(sorts, storySortOptions, func(sort, direction string) (string, error) {
+		sortTable := storyTable
+		if sort == "rating" {
+			storyUserData.joinSort(ctx, &q)
+			sortTable = storiesUserDataTable
+		}
+		add, group := getSort(sort, direction, sortTable)
+		q.addGroupBy(group...)
+		return add, nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	add, group := getSort(sort, find.GetDirection(), sortTable)
-	q.sort = add
-	q.addGroupBy(group...)
 	// the query adds the id as the last key, the way SQLite orders same titles
 	q.addGroupBy("stories.id")
 	q.pagination = getPagination(find)
