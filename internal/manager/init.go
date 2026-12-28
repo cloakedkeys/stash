@@ -55,6 +55,7 @@ func Initialize(openCtx context.Context, cfg *config.Config, l *log.Logger) (*Ma
 
 	scraperRepository := scraper.NewRepository(repo)
 	scraperCache := scraper.NewCache(cfg, scraperRepository)
+	utils.SetImageCertCheck(cfg.GetScraperCertCheck)
 
 	pluginCache := plugin.NewCache(cfg)
 
@@ -192,6 +193,10 @@ func Initialize(openCtx context.Context, cfg *config.Config, l *log.Logger) (*Ma
 
 		logger.Warnf("config file %snot found. Assuming new system...", cfgFile)
 	}
+
+	backupCtx, stopBackups := context.WithCancel(ctx)
+	mgr.stopBackups = stopBackups
+	go mgr.runScheduledBackups(backupCtx)
 
 	instance = mgr
 	return mgr, nil

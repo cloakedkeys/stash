@@ -188,3 +188,20 @@ export function getAggregateStateObject<O, I>(
     );
   });
 }
+
+/**
+ * Leaves out the fields that are the same as when the dialog was opened. They
+ * would overwrite what someone else has changed in the meantime.
+ */
+export function omitUnchanged<T extends object>(
+  input: T,
+  initial: T,
+  fields: string[]
+): T {
+  const ret = { ...input };
+  for (const key of fields) {
+    const k = key as keyof T;
+    if (isEqual(input[k], initial[k])) delete ret[k];
+  }
+  return ret;
+}

@@ -23,6 +23,11 @@ func (rs downloadsRoutes) Routes() chi.Router {
 }
 
 func (rs downloadsRoutes) file(w http.ResponseWriter, r *http.Request) {
+	if !currentUserIsAdmin(r.Context()) {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
+
 	hash := r.Context().Value(downloadKey).(string)
 	if hash == "" {
 		http.Error(w, http.StatusText(404), 404)

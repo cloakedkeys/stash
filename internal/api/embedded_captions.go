@@ -63,14 +63,27 @@ func (rs sceneRoutes) EmbeddedCaption(w http.ResponseWriter, r *http.Request, ra
 		http.NotFound(w, r)
 		return
 	}
-	target, err := embeddedCache(s.ID, f).Extract(r.Context(), index)
+	serveConvertedCaption(w, r, embeddedCache(s.ID, f), index)
+}
+
+// serveASSCaption serves the text of an .ass or .ssa file next to a scene. It
+// has one subtitle stream, like the ones inside of a video.
+func (rs sceneRoutes) serveASSCaption(w http.ResponseWriter, r *http.Request, path string) {
+	s := r.Context().Value(sceneKey).(*models.Scene)
+	c := embeddedCache(s.ID, s.Files.Primary())
+	c.Source = path
+	serveConvertedCaption(w, r, c, 0)
+}
+
+func serveConvertedCaption(w http.ResponseWriter, r *http.Request, c embedded.Cache, index int) {
+	target, err := c.Extract(r.Context(), index)
 	if errors.Is(err, embedded.ErrTrackNotFound) {
 		http.NotFound(w, r)
 		return
 	}
 	if err != nil {
 		if r.Context().Err() == nil {
-			http.Error(w, "could not extract embedded caption", http.StatusInternalServerError)
+			http.Error(w, "could not convert caption", http.StatusInternalServerError)
 		}
 		return
 	}

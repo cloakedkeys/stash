@@ -36,6 +36,7 @@ func (s *StringOrStringList) UnmarshalJSON(data []byte) error {
 type Performer struct {
 	Name           string   `json:"name,omitempty"`
 	Disambiguation string   `json:"disambiguation,omitempty"`
+	SortName       string   `json:"sort_name,omitempty"`
 	Gender         string   `json:"gender,omitempty"`
 	URLs           []string `json:"urls,omitempty"`
 	Birthdate      string   `json:"birthdate,omitempty"`
@@ -67,6 +68,7 @@ type Performer struct {
 	Weight          int                `json:"weight,omitempty"`
 	StashIDs        []models.StashID   `json:"stash_ids,omitempty"`
 	IgnoreAutoTag   bool               `json:"ignore_auto_tag,omitempty"`
+	Organized       bool               `json:"organized,omitempty"`
 
 	CustomFields map[string]interface{} `json:"custom_fields,omitempty"`
 

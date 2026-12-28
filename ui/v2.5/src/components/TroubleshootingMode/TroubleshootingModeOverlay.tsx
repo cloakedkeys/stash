@@ -6,7 +6,8 @@ import { Icon } from "src/components/Shared/Icon";
 import { useTroubleshootingMode } from "./useTroubleshootingMode";
 
 export const TroubleshootingModeOverlay: React.FC = () => {
-  const { isActive, isLoading, disable } = useTroubleshootingMode();
+  const { isActive, isOverridden, isLoading, disable } =
+    useTroubleshootingMode();
 
   if (!isActive) {
     return null;
@@ -19,9 +20,15 @@ export const TroubleshootingModeOverlay: React.FC = () => {
           <Icon icon={faBug} className="mr-2" />
           <FormattedMessage id="config.ui.troubleshooting_mode.overlay_message" />
         </span>
-        <Button variant="link" onClick={disable} disabled={isLoading}>
-          <FormattedMessage id="config.ui.troubleshooting_mode.exit" />
-        </Button>
+        {isOverridden ? (
+          <span className="ml-3">
+            <FormattedMessage id="config.ui.troubleshooting_mode.exit_overridden" />
+          </span>
+        ) : (
+          <Button variant="link" onClick={disable} disabled={isLoading}>
+            <FormattedMessage id="config.ui.troubleshooting_mode.exit" />
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -36,17 +36,17 @@ func getAudioFileTagger(s *models.Audio, cache *match.Cache) tagger {
 
 // AudioPerformers tags the provided audio with performers whose name matches the audio's path.
 func AudioPerformers(ctx context.Context, s *models.Audio, rw AudioPerformerUpdater, performerReader models.PerformerAutoTagQueryer, cache *match.Cache) error {
-	return audioPerformers(ctx, s, rw, performerReader, cache, false)
+	return audioPerformers(ctx, s, rw, performerReader, cache, match.PerformerOptions{})
 }
 
 // AudioPerformersAtPath applies this tagger's performer matching options to audio.
 func (tagger *Tagger) AudioPerformersAtPath(ctx context.Context, s *models.Audio, rw AudioPerformerUpdater, performerReader models.PerformerAutoTagQueryer) error {
-	return audioPerformers(ctx, s, rw, performerReader, tagger.Cache, tagger.LongestMatchOnly)
+	return audioPerformers(ctx, s, rw, performerReader, tagger.Cache, tagger.PerformerOptions)
 }
 
-func audioPerformers(ctx context.Context, s *models.Audio, rw AudioPerformerUpdater, performerReader models.PerformerAutoTagQueryer, cache *match.Cache, longestMatchOnly bool) error {
+func audioPerformers(ctx context.Context, s *models.Audio, rw AudioPerformerUpdater, performerReader models.PerformerAutoTagQueryer, cache *match.Cache, performerOptions match.PerformerOptions) error {
 	t := getAudioFileTagger(s, cache)
-	t.longestMatchOnly = longestMatchOnly
+	t.performerOptions = performerOptions
 
 	return t.tagPerformers(ctx, performerReader, func(subjectID, otherID int) (bool, error) {
 		if err := s.LoadPerformerIDs(ctx, rw); err != nil {
