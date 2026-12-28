@@ -117,6 +117,8 @@ export type IScrapedScene = GQL.ScrapedScene & { resolved?: boolean };
 export interface ISceneQueryResult {
   results?: IScrapedScene[];
   error?: string;
+  // the user typed the search, so rejected matches are shown too
+  typed?: boolean;
 }
 
 export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
@@ -324,6 +326,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
             ...r,
             resolved,
           })),
+          typed: true,
         };
       }
 

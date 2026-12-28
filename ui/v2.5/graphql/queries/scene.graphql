@@ -150,3 +150,15 @@ query SceneFileStreams($id: ID!, $file_id: ID!) {
     resolution
   }
 }
+
+query SceneRejectedMatches($ids: [ID!]) {
+  findScenes(ids: $ids, filter: { per_page: -1 }) {
+    scenes {
+      id
+      rejected_stash_box_matches {
+        endpoint
+        stash_id
+      }
+    }
+  }
+}

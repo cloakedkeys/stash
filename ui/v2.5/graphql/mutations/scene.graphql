@@ -147,3 +147,16 @@ mutation SceneDuplicatesReject($input: SceneDuplicatePairsInput!) {
 mutation SceneDuplicatesRestore($input: SceneDuplicatePairsInput!) {
   sceneDuplicatesRestore(input: $input)
 }
+
+mutation SceneStashBoxMatchReject($input: SceneStashBoxRejectInput!) {
+  sceneStashBoxMatchReject(input: $input) {
+    rejection {
+      endpoint
+      stash_id
+    }
+  }
+}
+
+mutation SceneStashBoxMatchRestore($input: SceneStashBoxRestoreInput!) {
+  sceneStashBoxMatchRestore(input: $input)
+}
