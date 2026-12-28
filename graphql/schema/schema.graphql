@@ -336,6 +336,8 @@ type Query {
 type Mutation {
   # Set the current user's own rating and favourite. These need no permission to edit the library.
   sceneUserDataUpdate(input: UserRatingInput!): Scene @hasRole(role: READ)
+  "Adds scenes to the current user's watch later list, or removes them"
+  sceneSetWatchLater(ids: [ID!]!, value: Boolean!): Boolean! @hasRole(role: READ)
   audioUserDataUpdate(input: UserRatingInput!): Audio @hasRole(role: READ)
   storyUserDataUpdate(input: StoryUserRatingInput!): Story @hasRole(role: READ)
   imageUserDataUpdate(input: UserRatingInput!): Image @hasRole(role: READ)

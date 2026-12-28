@@ -114,6 +114,11 @@ func (d *CustomSQLiteDriver) Open(dsn string) (driver.Conn, error) {
 				return fmt.Errorf("error registering natural sort collation: %v", err)
 			}
 
+			// COLLATE NATURAL_CI_TIED - the same, but equal names are equal
+			if err := conn.RegisterCollation("NATURAL_CI_TIED", compareNaturalTied); err != nil {
+				return fmt.Errorf("error registering tied natural sort collation: %v", err)
+			}
+
 			return nil
 		},
 	}

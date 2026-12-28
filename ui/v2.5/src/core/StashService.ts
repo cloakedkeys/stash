@@ -624,6 +624,18 @@ export const queryFindTagsForSelect = (filter: ListFilterModel) =>
     },
   });
 
+// finds the tags with this name or alias
+export const queryFindTagsByName = (name: string) => {
+  const equals = { value: name, modifier: GQL.CriterionModifier.Equals };
+  return client.query<GQL.FindTagsForSelectQuery>({
+    query: GQL.FindTagsForSelectDocument,
+    variables: {
+      filter: { per_page: -1 },
+      tag_filter: { name: equals, OR: { aliases: equals } },
+    },
+  });
+};
+
 export const useFindSavedFilter = (id: string) =>
   GQL.useFindSavedFilterQuery({
     variables: { id },
@@ -757,6 +769,27 @@ export const useSceneUserDataUpdate = () =>
 
       evictTypeFields(cache, sceneMutationImpactedTypeFields);
       evictQueries(cache, sceneMutationImpactedQueries);
+    },
+  });
+
+export const mutateSceneSetWatchLater = (ids: string[], value: boolean) =>
+  client.mutate<GQL.SceneSetWatchLaterMutation>({
+    mutation: GQL.SceneSetWatchLaterDocument,
+    variables: { ids, value },
+    update(cache, result) {
+      if (!result.data?.sceneSetWatchLater) return;
+
+      for (const id of ids) {
+        cache.modify({
+          id: cache.identify({ __typename: "Scene", id }),
+          fields: {
+            watch_later_at: () => (value ? new Date().toISOString() : null),
+          },
+        });
+      }
+      evictQueries(cache, [
+        GQL.FindScenesDocument, // filter by watch later
+      ]);
     },
   });
 
@@ -1146,6 +1179,11 @@ export const useSceneIncrementPlayCount = () =>
           },
           play_history() {
             return history;
+          },
+          // playing a scene removes it from the list. A play added for a
+          // given time can be an old one, so the server keeps it then.
+          watch_later_at(value) {
+            return variables.times?.length ? value : null;
           },
         },
       });
@@ -2763,6 +2801,22 @@ export const mutateSceneDuplicatesRestore = (
     variables: { input },
   });
 
+export const mutateSceneStashBoxMatchReject = (
+  input: GQL.SceneStashBoxRejectInput
+) =>
+  client.mutate<GQL.SceneStashBoxMatchRejectMutation>({
+    mutation: GQL.SceneStashBoxMatchRejectDocument,
+    variables: { input },
+  });
+
+export const mutateSceneStashBoxMatchRestore = (
+  input: GQL.SceneStashBoxRestoreInput
+) =>
+  client.mutate<GQL.SceneStashBoxMatchRestoreMutation>({
+    mutation: GQL.SceneStashBoxMatchRestoreDocument,
+    variables: { input },
+  });
+
 export const mutatePerformerMerge = (
   destination: string,
   source: string[],
@@ -3148,6 +3202,10 @@ export function savedFilterFields(filter: GQL.SavedFilterDataFragment) {
           per_page: findFilter.per_page,
           sort: findFilter.sort,
           direction: findFilter.direction,
+          sorts: findFilter.sorts?.map(({ sort, direction }) => ({
+            sort,
+            direction,
+          })),
         }
       : null,
     object_filter: filter.object_filter,
