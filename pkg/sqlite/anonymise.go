@@ -79,6 +79,7 @@ func (db *Anonymiser) Anonymise(ctx context.Context) error {
 			func() error { return db.anonymiseCaptions(ctx) },
 			func() error { return db.anonymiseFingerprints(ctx) },
 			func() error { return db.anonymiseScenes(ctx) },
+			func() error { return db.anonymisePerformerCredits(ctx) },
 			func() error { return db.anonymiseAudios(ctx) },
 			func() error { return db.anonymiseStories(ctx) },
 			func() error { return db.anonymiseVoiceActors(ctx) },
@@ -371,6 +372,37 @@ func (db *Anonymiser) anonymiseScenes(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// anonymisePerformerCredits obfuscates the names performers were credited
+// under in scenes and the parts they played.
+func (db *Anonymiser) anonymisePerformerCredits(ctx context.Context) error {
+	logger.Infof("Anonymising scene performer credits")
+	table := scenesPerformersJoinTable
+	return txn.WithTxn(ctx, db, func(ctx context.Context) error {
+		for _, column := range []string{"credited_as", "role"} {
+			var values []string
+			q := dialect.From(table).Select(table.Col(column)).Distinct().Where(table.Col(column).IsNotNull())
+			const single = false
+			if err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
+				var v string
+				if err := rows.Scan(&v); err != nil {
+					return err
+				}
+				values = append(values, v)
+				return nil
+			}); err != nil {
+				return fmt.Errorf("getting %s: %w", column, err)
+			}
+
+			for _, v := range values {
+				if err := db.anonymiseText(ctx, table, column, v); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 func (db *Anonymiser) anonymiseAudios(ctx context.Context) error {

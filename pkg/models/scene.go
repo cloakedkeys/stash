@@ -179,24 +179,26 @@ type SceneGroupInput struct {
 }
 
 type SceneCreateInput struct {
-	Favorite       *bool             `json:"favorite"`
-	Title          *string           `json:"title"`
-	Code           *string           `json:"code"`
-	Details        *string           `json:"details"`
-	Director       *string           `json:"director"`
-	URL            *string           `json:"url"`
-	Urls           []string          `json:"urls"`
-	Date           *string           `json:"date"`
-	ProductionDate *string           `json:"production_date"`
-	Rating100      *int              `json:"rating100"`
-	Organized      *bool             `json:"organized"`
-	StudioID       *string           `json:"studio_id"`
-	GalleryIds     []string          `json:"gallery_ids"`
-	VoiceActorIds  []string          `json:"voice_actor_ids"`
-	PerformerIds   []string          `json:"performer_ids"`
-	Movies         []SceneMovieInput `json:"movies"`
-	Groups         []SceneGroupInput `json:"groups"`
-	TagIds         []string          `json:"tag_ids"`
+	Favorite       *bool    `json:"favorite"`
+	Title          *string  `json:"title"`
+	Code           *string  `json:"code"`
+	Details        *string  `json:"details"`
+	Director       *string  `json:"director"`
+	URL            *string  `json:"url"`
+	Urls           []string `json:"urls"`
+	Date           *string  `json:"date"`
+	ProductionDate *string  `json:"production_date"`
+	Rating100      *int     `json:"rating100"`
+	Organized      *bool    `json:"organized"`
+	StudioID       *string  `json:"studio_id"`
+	GalleryIds     []string `json:"gallery_ids"`
+	VoiceActorIds  []string `json:"voice_actor_ids"`
+	PerformerIds   []string `json:"performer_ids"`
+	// PerformerCredits replaces the performers and their credits
+	PerformerCredits []ScenePerformerCreditInput `json:"performer_credits"`
+	Movies           []SceneMovieInput           `json:"movies"`
+	Groups           []SceneGroupInput           `json:"groups"`
+	TagIds           []string                    `json:"tag_ids"`
 	// This should be a URL or a base64 encoded data URL
 	CoverImage *string        `json:"cover_image"`
 	StashIds   []StashIDInput `json:"stash_ids"`
@@ -211,27 +213,29 @@ type SceneCreateInput struct {
 }
 
 type SceneUpdateInput struct {
-	Favorite         *bool             `json:"favorite"`
-	ClientMutationID *string           `json:"clientMutationId"`
-	ID               string            `json:"id"`
-	Title            *string           `json:"title"`
-	Code             *string           `json:"code"`
-	Details          *string           `json:"details"`
-	Director         *string           `json:"director"`
-	URL              *string           `json:"url"`
-	Urls             []string          `json:"urls"`
-	Date             *string           `json:"date"`
-	ProductionDate   *string           `json:"production_date"`
-	Rating100        *int              `json:"rating100"`
-	OCounter         *int              `json:"o_counter"`
-	Organized        *bool             `json:"organized"`
-	StudioID         *string           `json:"studio_id"`
-	GalleryIds       []string          `json:"gallery_ids"`
-	VoiceActorIds    []string          `json:"voice_actor_ids"`
-	PerformerIds     []string          `json:"performer_ids"`
-	Movies           []SceneMovieInput `json:"movies"`
-	Groups           []SceneGroupInput `json:"groups"`
-	TagIds           []string          `json:"tag_ids"`
+	Favorite         *bool    `json:"favorite"`
+	ClientMutationID *string  `json:"clientMutationId"`
+	ID               string   `json:"id"`
+	Title            *string  `json:"title"`
+	Code             *string  `json:"code"`
+	Details          *string  `json:"details"`
+	Director         *string  `json:"director"`
+	URL              *string  `json:"url"`
+	Urls             []string `json:"urls"`
+	Date             *string  `json:"date"`
+	ProductionDate   *string  `json:"production_date"`
+	Rating100        *int     `json:"rating100"`
+	OCounter         *int     `json:"o_counter"`
+	Organized        *bool    `json:"organized"`
+	StudioID         *string  `json:"studio_id"`
+	GalleryIds       []string `json:"gallery_ids"`
+	VoiceActorIds    []string `json:"voice_actor_ids"`
+	PerformerIds     []string `json:"performer_ids"`
+	// PerformerCredits replaces the performers and their credits
+	PerformerCredits []ScenePerformerCreditInput `json:"performer_credits"`
+	Movies           []SceneMovieInput           `json:"movies"`
+	Groups           []SceneGroupInput           `json:"groups"`
+	TagIds           []string                    `json:"tag_ids"`
 	// This should be a URL or a base64 encoded data URL
 	CoverImage    *string              `json:"cover_image"`
 	StashIds      []StashIDInput       `json:"stash_ids"`
