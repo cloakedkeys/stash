@@ -18,6 +18,7 @@ import {
   getAggregateStateObject,
   getAggregateTagIds,
   getAggregateStudioId,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import { faPencilAlt } from "@fortawesome/free-solid-svg-icons";
 import { BulkUpdateRating, useIdsOnlyEdit } from "../List/idsOnlyEdit";
@@ -205,7 +206,10 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
 
   function getSceneInput(): GQL.BulkSceneUpdateInput {
     const sceneInput: GQL.BulkSceneUpdateInput = {
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState.state, [
+        ...sceneFields,
+        "studio_id",
+      ]),
       tag_ids: tagIds,
       performer_ids: performerIds,
       group_ids: groupIds,
