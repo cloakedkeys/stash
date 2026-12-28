@@ -138,3 +138,5 @@ SELECT DISTINCT scenes.id FROM scenes ORDER BY (SELECT COALESCE(MAX(JulianDay(CO
 SELECT DISTINCT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 ORDER BY scenes_user_data.watch_later_at ASC NULLS LAST, COALESCE(scenes.title, scenes.id) COLLATE NATURAL_CI ASC
 -- watch_later_at DESC
 SELECT DISTINCT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 ORDER BY scenes_user_data.watch_later_at DESC NULLS LAST, COALESCE(scenes.title, scenes.id) COLLATE NATURAL_CI ASC
+-- no sort
+SELECT DISTINCT scenes.id FROM scenes

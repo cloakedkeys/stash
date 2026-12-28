@@ -1,0 +1,122 @@
+-- birthdate ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.birthdate IS NULL, performers.birthdate ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- birthdate DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.birthdate IS NULL, performers.birthdate DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- career_start ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.career_start ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- career_start DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.career_start DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- career_end ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.career_end ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- career_end DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.career_end DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- created_at ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.created_at ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- created_at DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.created_at DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- galleries_count ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_galleries s WHERE s.performer_id = performers.id) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- galleries_count DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_galleries s WHERE s.performer_id = performers.id) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- height ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.height ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- height DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.height DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- id ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.id ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- id DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.id DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- images_count ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_images s WHERE s.performer_id = performers.id) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- images_count DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_images s WHERE s.performer_id = performers.id) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- last_o_at ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT MAX(o_date) FROM (SELECT o_date FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_o_dates ON scenes_o_dates.scene_id = scenes.id AND scenes_o_dates.user_id = 0 WHERE s.performer_id = performers.id)) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- last_o_at DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT MAX(o_date) FROM (SELECT o_date FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_o_dates ON scenes_o_dates.scene_id = scenes.id AND scenes_o_dates.user_id = 0 WHERE s.performer_id = performers.id)) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- last_played_at ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT MAX(view_date) FROM (SELECT view_date FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_view_dates ON scenes_view_dates.scene_id = scenes.id AND scenes_view_dates.user_id = 0 WHERE s.performer_id = performers.id)) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- last_played_at DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT MAX(view_date) FROM (SELECT view_date FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_view_dates ON scenes_view_dates.scene_id = scenes.id AND scenes_view_dates.user_id = 0 WHERE s.performer_id = performers.id)) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- latest_scene ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT MAX(date) FROM (SELECT date FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id WHERE s.performer_id = performers.id)) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- latest_scene DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT MAX(date) FROM (SELECT date FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id WHERE s.performer_id = performers.id)) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- latest_audio ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT MAX(date) FROM (SELECT date FROM performers_audios s LEFT JOIN audios ON audios.id = s.audio_id WHERE s.performer_id = performers.id)) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- latest_audio DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT MAX(date) FROM (SELECT date FROM performers_audios s LEFT JOIN audios ON audios.id = s.audio_id WHERE s.performer_id = performers.id)) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- measurements ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.measurements ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- measurements DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.measurements DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- name ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY COALESCE(performers.sort_name, performers.name) COLLATE NATURAL_CI ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- name DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY COALESCE(performers.sort_name, performers.name) COLLATE NATURAL_CI DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- organized ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.organized ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- organized DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.organized DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- o_counter ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT SUM(o_counter) FROM (SELECT SUM(images_user_data.o_counter) as o_counter from performers_images s LEFT JOIN images ON images.id = s.image_id LEFT JOIN images_user_data ON images_user_data.image_id = s.image_id AND images_user_data.user_id = 0 WHERE s.performer_id = performers.id  UNION ALL SELECT SUM(galleries_user_data.o_counter) as o_counter from performers_galleries s LEFT JOIN galleries ON galleries.id = s.gallery_id LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = s.gallery_id AND galleries_user_data.user_id = 0 WHERE s.performer_id = performers.id  UNION ALL SELECT COUNT(scenes_o_dates.o_date) as o_counter from performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_o_dates ON scenes_o_dates.scene_id = scenes.id AND scenes_o_dates.user_id = 0 WHERE s.performer_id = performers.id  UNION ALL SELECT COUNT(audios_o_dates.o_date) as o_counter from performers_audios a LEFT JOIN audios ON audios.id = a.audio_id LEFT JOIN audios_o_dates ON audios_o_dates.audio_id = audios.id AND audios_o_dates.user_id = 0 WHERE a.performer_id = performers.id  )) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- o_counter DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT SUM(o_counter) FROM (SELECT SUM(images_user_data.o_counter) as o_counter from performers_images s LEFT JOIN images ON images.id = s.image_id LEFT JOIN images_user_data ON images_user_data.image_id = s.image_id AND images_user_data.user_id = 0 WHERE s.performer_id = performers.id  UNION ALL SELECT SUM(galleries_user_data.o_counter) as o_counter from performers_galleries s LEFT JOIN galleries ON galleries.id = s.gallery_id LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = s.gallery_id AND galleries_user_data.user_id = 0 WHERE s.performer_id = performers.id  UNION ALL SELECT COUNT(scenes_o_dates.o_date) as o_counter from performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_o_dates ON scenes_o_dates.scene_id = scenes.id AND scenes_o_dates.user_id = 0 WHERE s.performer_id = performers.id  UNION ALL SELECT COUNT(audios_o_dates.o_date) as o_counter from performers_audios a LEFT JOIN audios ON audios.id = a.audio_id LEFT JOIN audios_o_dates ON audios_o_dates.audio_id = audios.id AND audios_o_dates.user_id = 0 WHERE a.performer_id = performers.id  )) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- penis_length ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.penis_length ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- penis_length DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.penis_length DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- play_count ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(view_date) FROM (SELECT view_date FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_view_dates ON scenes_view_dates.scene_id = scenes.id AND scenes_view_dates.user_id = 0 WHERE s.performer_id = performers.id )) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- play_count DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(view_date) FROM (SELECT view_date FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_view_dates ON scenes_view_dates.scene_id = scenes.id AND scenes_view_dates.user_id = 0 WHERE s.performer_id = performers.id )) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- random_12345 ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY mod((performers.id + 12345) * (performers.id + 12345) * 52959209 + (performers.id + 12345) * 1047483763, 2147483647) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- random_12345 DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY mod((performers.id + 12345) * (performers.id + 12345) * 52959209 + (performers.id + 12345) * 1047483763, 2147483647) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- rating ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT performers_user_data.rating FROM performers_user_data WHERE performers_user_data.performer_id = performers.id AND performers_user_data.user_id = 0) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- rating DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT performers_user_data.rating FROM performers_user_data WHERE performers_user_data.performer_id = performers.id AND performers_user_data.user_id = 0) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- favorite ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT performers_user_data.favorite FROM performers_user_data WHERE performers_user_data.performer_id = performers.id AND performers_user_data.user_id = 0) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- favorite DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT performers_user_data.favorite FROM performers_user_data WHERE performers_user_data.performer_id = performers.id AND performers_user_data.user_id = 0) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- scenes_count ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_scenes s WHERE s.performer_id = performers.id) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- scenes_count DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_scenes s WHERE s.performer_id = performers.id) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- scenes_duration ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COALESCE(SUM(CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END), 0) FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id WHERE s.performer_id = performers.id ) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- scenes_duration DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COALESCE(SUM(CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END), 0) FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id WHERE s.performer_id = performers.id ) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- scenes_size ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COALESCE(SUM(files.size), 0) FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON files.id = scenes_files.file_id WHERE s.performer_id = performers.id ) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- scenes_size DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COALESCE(SUM(files.size), 0) FROM performers_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON files.id = scenes_files.file_id WHERE s.performer_id = performers.id ) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- audios_count ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_audios s WHERE s.performer_id = performers.id) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- audios_count DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_audios s WHERE s.performer_id = performers.id) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- audios_duration ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COALESCE(SUM(audio_files.duration), 0) FROM performers_audios s LEFT JOIN audios ON audios.id = s.audio_id LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id WHERE s.performer_id = performers.id ) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- audios_duration DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COALESCE(SUM(audio_files.duration), 0) FROM performers_audios s LEFT JOIN audios ON audios.id = s.audio_id LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id WHERE s.performer_id = performers.id ) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- audios_size ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COALESCE(SUM(files.size), 0) FROM performers_audios s LEFT JOIN audios ON audios.id = s.audio_id LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON files.id = audios_files.file_id WHERE s.performer_id = performers.id ) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- audios_size DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COALESCE(SUM(files.size), 0) FROM performers_audios s LEFT JOIN audios ON audios.id = s.audio_id LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON files.id = audios_files.file_id WHERE s.performer_id = performers.id ) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- tag_count ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_tags AS sort WHERE sort.performer_id = performers.id) ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- tag_count DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY (SELECT COUNT(*) FROM performers_tags AS sort WHERE sort.performer_id = performers.id) DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- updated_at ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.updated_at ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- updated_at DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.updated_at DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- weight ASC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.weight ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- weight DESC
+SELECT DISTINCT performers.id FROM performers ORDER BY performers.weight DESC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC
+-- no sort
+SELECT DISTINCT performers.id FROM performers ORDER BY COALESCE(performers.sort_name, performers.name) COLLATE NATURAL_CI ASC, COALESCE(performers.sort_name, performers.name, performers.id) COLLATE NATURAL_CI ASC

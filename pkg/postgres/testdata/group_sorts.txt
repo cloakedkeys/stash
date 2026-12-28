@@ -1,0 +1,70 @@
+-- organized ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.organized, groups.name  ORDER BY groups.organized ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- organized DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.organized, groups.name  ORDER BY groups.organized DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- created_at ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.created_at, groups.name  ORDER BY groups.created_at ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- created_at DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.created_at, groups.name  ORDER BY groups.created_at DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- date ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.date, groups.name  ORDER BY groups.date ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- date DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.date, groups.name  ORDER BY groups.date DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- duration ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.duration, groups.name  ORDER BY groups.duration ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- duration DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.duration, groups.name  ORDER BY groups.duration DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- id ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY groups.id ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- id DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY groups.id DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- name ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY groups.name COLLATE "natural_ci" ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- name DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY groups.name COLLATE "natural_ci" DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- random_12345 ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY mod((CAST(groups.id AS DECIMAL) + 12345) * (CAST(groups.id AS DECIMAL) + 12345) * 52959209 + (CAST(groups.id AS DECIMAL) + 12345) * 1047483763, 2147483647) ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- random_12345 DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY mod((CAST(groups.id AS DECIMAL) + 12345) * (CAST(groups.id AS DECIMAL) + 12345) * 52959209 + (CAST(groups.id AS DECIMAL) + 12345) * 1047483763, 2147483647) DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- rating ASC
+SELECT groups.id FROM groups LEFT JOIN groups_user_data ON groups_user_data.group_id = groups.id AND groups_user_data.user_id = 0 GROUP BY groups.id, groups_user_data.group_id, groups_user_data.user_id, groups_user_data.rating, groups.name  ORDER BY groups_user_data.rating ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- rating DESC
+SELECT groups.id FROM groups LEFT JOIN groups_user_data ON groups_user_data.group_id = groups.id AND groups_user_data.user_id = 0 GROUP BY groups.id, groups_user_data.group_id, groups_user_data.user_id, groups_user_data.rating, groups.name  ORDER BY groups_user_data.rating DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- favorite ASC
+SELECT groups.id FROM groups LEFT JOIN groups_user_data ON groups_user_data.group_id = groups.id AND groups_user_data.user_id = 0 GROUP BY groups.id, groups_user_data.group_id, groups_user_data.user_id, groups.name  ORDER BY COALESCE(groups_user_data.favorite, false) ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- favorite DESC
+SELECT groups.id FROM groups LEFT JOIN groups_user_data ON groups_user_data.group_id = groups.id AND groups_user_data.user_id = 0 GROUP BY groups.id, groups_user_data.group_id, groups_user_data.user_id, groups.name  ORDER BY COALESCE(groups_user_data.favorite, false) DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- scenes_count ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_scenes AS sort WHERE sort.group_id = groups.id) ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- scenes_count DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_scenes AS sort WHERE sort.group_id = groups.id) DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- audios_count ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_audios AS sort WHERE sort.group_id = groups.id) ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- audios_count DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_audios AS sort WHERE sort.group_id = groups.id) DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- o_counter ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT SUM(o_counter) FROM (SELECT COUNT(scenes_o_dates.o_date) as o_counter from groups_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_o_dates ON scenes_o_dates.scene_id = scenes.id AND scenes_o_dates.user_id = 0 WHERE s.group_id = groups.id UNION ALL SELECT COUNT(audios_o_dates.o_date) as o_counter from groups_audios a LEFT JOIN audios ON audios.id = a.audio_id LEFT JOIN audios_o_dates ON audios_o_dates.audio_id = audios.id AND audios_o_dates.user_id = 0 WHERE a.group_id = groups.id )) ASC, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- o_counter DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT SUM(o_counter) FROM (SELECT COUNT(scenes_o_dates.o_date) as o_counter from groups_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_o_dates ON scenes_o_dates.scene_id = scenes.id AND scenes_o_dates.user_id = 0 WHERE s.group_id = groups.id UNION ALL SELECT COUNT(audios_o_dates.o_date) as o_counter from groups_audios a LEFT JOIN audios ON audios.id = a.audio_id LEFT JOIN audios_o_dates ON audios_o_dates.audio_id = audios.id AND audios_o_dates.user_id = 0 WHERE a.group_id = groups.id )) DESC, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- performer_count ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(DISTINCT performers_scenes.performer_id) FROM groups_scenes s INNER JOIN performers_scenes ON performers_scenes.scene_id = s.scene_id WHERE s.group_id = groups.id) ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- performer_count DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(DISTINCT performers_scenes.performer_id) FROM groups_scenes s INNER JOIN performers_scenes ON performers_scenes.scene_id = s.scene_id WHERE s.group_id = groups.id) DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- sub_group_description ASC
+SELECT groups.id FROM groups LEFT JOIN groups_relations ON groups.id = groups_relations.sub_id GROUP BY groups.id, groups_relations.description, groups.name  ORDER BY COALESCE(groups_relations.description, '') COLLATE "natural_ci" ASC, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- sub_group_description DESC
+SELECT groups.id FROM groups LEFT JOIN groups_relations ON groups.id = groups_relations.sub_id GROUP BY groups.id, groups_relations.description, groups.name  ORDER BY COALESCE(groups_relations.description, '') COLLATE "natural_ci" DESC, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- sub_group_order ASC
+SELECT groups.id FROM groups LEFT JOIN groups_relations ON groups.id = groups_relations.sub_id GROUP BY groups.id, groups_relations.order_index, groups.name  ORDER BY groups_relations.order_index ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- sub_group_order DESC
+SELECT groups.id FROM groups LEFT JOIN groups_relations ON groups.id = groups_relations.sub_id GROUP BY groups.id, groups_relations.order_index, groups.name  ORDER BY groups_relations.order_index DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- tag_count ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.group_id = groups.id) ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- tag_count DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.group_id = groups.id) DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- updated_at ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.updated_at, groups.name  ORDER BY groups.updated_at ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- updated_at DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.updated_at, groups.name  ORDER BY groups.updated_at DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- no sort
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY groups.name COLLATE "natural_ci" ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC

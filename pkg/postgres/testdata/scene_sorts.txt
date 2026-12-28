@@ -138,3 +138,5 @@ SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT 
 SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 GROUP BY scenes.id, scenes_user_data.scene_id, scenes_user_data.user_id, scenes_user_data.watch_later_at, scenes.title  ORDER BY scenes_user_data.watch_later_at ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
 -- watch_later_at DESC
 SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 GROUP BY scenes.id, scenes_user_data.scene_id, scenes_user_data.user_id, scenes_user_data.watch_later_at, scenes.title  ORDER BY scenes_user_data.watch_later_at DESC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- no sort
+SELECT scenes.id FROM scenes GROUP BY scenes.id 

@@ -1,0 +1,38 @@
+-- created_at ASC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.created_at  ORDER BY scene_markers.created_at ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- created_at DESC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.created_at  ORDER BY scene_markers.created_at DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- id ASC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id  ORDER BY scene_markers.id ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- id DESC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id  ORDER BY scene_markers.id DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- title ASC
+SELECT scene_markers.id FROM scene_markers LEFT JOIN tags ON scene_markers.primary_tag_id = tags.id GROUP BY scene_markers.id, scene_markers.title, tags.name  ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE "natural_ci" ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- title DESC
+SELECT scene_markers.id FROM scene_markers LEFT JOIN tags ON scene_markers.primary_tag_id = tags.id GROUP BY scene_markers.id, scene_markers.title, tags.name  ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE "natural_ci" DESC, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- random_12345 ASC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id  ORDER BY mod((CAST(scene_markers.id AS DECIMAL) + 12345) * (CAST(scene_markers.id AS DECIMAL) + 12345) * 52959209 + (CAST(scene_markers.id AS DECIMAL) + 12345) * 1047483763, 2147483647) ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- random_12345 DESC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id  ORDER BY mod((CAST(scene_markers.id AS DECIMAL) + 12345) * (CAST(scene_markers.id AS DECIMAL) + 12345) * 52959209 + (CAST(scene_markers.id AS DECIMAL) + 12345) * 1047483763, 2147483647) DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- scene_id ASC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.scene_id  ORDER BY scene_markers.scene_id ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- scene_id DESC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.scene_id  ORDER BY scene_markers.scene_id DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- scenes_updated_at ASC
+SELECT scene_markers.id FROM scene_markers LEFT JOIN scenes ON scenes.id = scene_markers.scene_id GROUP BY scene_markers.id, scenes.updated_at  ORDER BY scenes.updated_at ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- scenes_updated_at DESC
+SELECT scene_markers.id FROM scene_markers LEFT JOIN scenes ON scenes.id = scene_markers.scene_id GROUP BY scene_markers.id, scenes.updated_at  ORDER BY scenes.updated_at DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- seconds ASC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.seconds  ORDER BY scene_markers.seconds ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- seconds DESC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.seconds  ORDER BY scene_markers.seconds DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- updated_at ASC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.updated_at  ORDER BY scene_markers.updated_at ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- updated_at DESC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.updated_at  ORDER BY scene_markers.updated_at DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- duration ASC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.end_seconds, scene_markers.seconds  ORDER BY (scene_markers.end_seconds - scene_markers.seconds) ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- duration DESC
+SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.end_seconds, scene_markers.seconds  ORDER BY (scene_markers.end_seconds - scene_markers.seconds) DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- no sort
+SELECT scene_markers.id FROM scene_markers LEFT JOIN tags ON scene_markers.primary_tag_id = tags.id GROUP BY scene_markers.id, scene_markers.title, tags.name  ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE "natural_ci" ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC

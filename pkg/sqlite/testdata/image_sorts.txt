@@ -1,0 +1,74 @@
+-- created_at ASC
+SELECT DISTINCT images.id FROM images ORDER BY images.created_at ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- created_at DESC
+SELECT DISTINCT images.id FROM images ORDER BY images.created_at DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- date ASC
+SELECT DISTINCT images.id FROM images ORDER BY images.date ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- date DESC
+SELECT DISTINCT images.id FROM images ORDER BY images.date DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- file_count ASC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COUNT(*) FROM images_files AS sort WHERE sort.image_id = images.id) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- file_count DESC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COUNT(*) FROM images_files AS sort WHERE sort.image_id = images.id) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- file_mod_time ASC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_files ON images_files.image_id = images.id LEFT JOIN files ON images_files.file_id = files.id ORDER BY files.mod_time ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- file_mod_time DESC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_files ON images_files.image_id = images.id LEFT JOIN files ON images_files.file_id = files.id ORDER BY files.mod_time DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- filesize ASC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COALESCE(SUM(sort_files.size), 0) FROM images_files AS sort INNER JOIN files AS sort_files ON sort.file_id = sort_files.id WHERE sort.image_id = images.id) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- filesize DESC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COALESCE(SUM(sort_files.size), 0) FROM images_files AS sort INNER JOIN files AS sort_files ON sort.file_id = sort_files.id WHERE sort.image_id = images.id) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- id ASC
+SELECT DISTINCT images.id FROM images ORDER BY images.id ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- id DESC
+SELECT DISTINCT images.id FROM images ORDER BY images.id DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- o_counter ASC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_user_data ON images_user_data.image_id = images.id AND images_user_data.user_id = 0 ORDER BY COALESCE(images_user_data.o_counter, 0) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- o_counter DESC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_user_data ON images_user_data.image_id = images.id AND images_user_data.user_id = 0 ORDER BY COALESCE(images_user_data.o_counter, 0) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- organized ASC
+SELECT DISTINCT images.id FROM images ORDER BY images.organized ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- organized DESC
+SELECT DISTINCT images.id FROM images ORDER BY images.organized DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- path ASC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_files ON images_files.image_id = images.id LEFT JOIN files ON images_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- path DESC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_files ON images_files.image_id = images.id LEFT JOIN files ON images_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- performer_age ASC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COALESCE(MIN(JulianDay(images.date) - JulianDay(performers.birthdate)), 9223372036854775807) FROM performers as performers INNER JOIN performers_images AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.image_id = images.id) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- performer_age DESC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COALESCE(MAX(JulianDay(images.date) - JulianDay(performers.birthdate)), NULL) FROM performers as performers INNER JOIN performers_images AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.image_id = images.id) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- performer_count ASC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COUNT(*) FROM performers_images AS sort WHERE sort.image_id = images.id) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- performer_count DESC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COUNT(*) FROM performers_images AS sort WHERE sort.image_id = images.id) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- random_12345 ASC
+SELECT DISTINCT images.id FROM images ORDER BY mod((images.id + 12345) * (images.id + 12345) * 52959209 + (images.id + 12345) * 1047483763, 2147483647) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- random_12345 DESC
+SELECT DISTINCT images.id FROM images ORDER BY mod((images.id + 12345) * (images.id + 12345) * 52959209 + (images.id + 12345) * 1047483763, 2147483647) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- rating ASC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_user_data ON images_user_data.image_id = images.id AND images_user_data.user_id = 0 ORDER BY images_user_data.rating ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- rating DESC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_user_data ON images_user_data.image_id = images.id AND images_user_data.user_id = 0 ORDER BY images_user_data.rating DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- favorite ASC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_user_data ON images_user_data.image_id = images.id AND images_user_data.user_id = 0 ORDER BY COALESCE(images_user_data.favorite, 0) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- favorite DESC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_user_data ON images_user_data.image_id = images.id AND images_user_data.user_id = 0 ORDER BY COALESCE(images_user_data.favorite, 0) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- resolution ASC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_files ON images_files.image_id = images.id LEFT JOIN files ON images_files.file_id = files.id LEFT JOIN image_files ON images_files.file_id = image_files.file_id ORDER BY MIN(image_files.width, image_files.height) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- resolution DESC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_files ON images_files.image_id = images.id LEFT JOIN files ON images_files.file_id = files.id LEFT JOIN image_files ON images_files.file_id = image_files.file_id ORDER BY MIN(image_files.width, image_files.height) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- tag_count ASC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COUNT(*) FROM images_tags AS sort WHERE sort.image_id = images.id) ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- tag_count DESC
+SELECT DISTINCT images.id FROM images ORDER BY (SELECT COUNT(*) FROM images_tags AS sort WHERE sort.image_id = images.id) DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- title ASC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_files ON images_files.image_id = images.id LEFT JOIN files ON images_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(images.title, files.basename) COLLATE NATURAL_CI ASC, folders.path COLLATE NATURAL_CI ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- title DESC
+SELECT DISTINCT images.id FROM images LEFT JOIN images_files ON images_files.image_id = images.id LEFT JOIN files ON images_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(images.title, files.basename) COLLATE NATURAL_CI DESC, folders.path COLLATE NATURAL_CI DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- updated_at ASC
+SELECT DISTINCT images.id FROM images ORDER BY images.updated_at ASC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- updated_at DESC
+SELECT DISTINCT images.id FROM images ORDER BY images.updated_at DESC, COALESCE(images.title, images.id) COLLATE NATURAL_CI ASC LIMIT 25 OFFSET 0 
+-- no sort
+SELECT DISTINCT images.id FROM images LIMIT 25 OFFSET 0 
