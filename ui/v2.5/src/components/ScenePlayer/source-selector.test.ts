@@ -149,6 +149,21 @@ describe("caption selection when tracks are added after player readiness", () =>
     expect(cache.selectedLanguage).toEqual(choice);
   });
 
+  it("turns on only the first of two tracks in the same language", () => {
+    const { add, nextScene, cache, finish } = setup();
+    // what Video.js remembers after an earlier scene
+    cache.selectedLanguage = {
+      enabled: true,
+      language: "en",
+      kind: "captions",
+    };
+    nextScene();
+    const vtt = add("en", true);
+    const ass = add("en");
+    finish();
+    expect([vtt.mode, ass.mode]).toEqual(["showing", "disabled"]);
+  });
+
   it("leaves unmatched external and opt-in embedded captions disabled", () => {
     const { add, finish } = setup();
     const french = add("fr");

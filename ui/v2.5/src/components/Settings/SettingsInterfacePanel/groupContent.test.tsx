@@ -33,6 +33,7 @@ vi.mock("src/components/Shared/DurationInput", () => ({
 vi.mock("src/components/Shared/PercentInput", () => ({
   PercentInput: () => null,
 }));
+vi.mock("./VRTagSetting", () => ({ VRTagSetting: () => null }));
 vi.mock("./CheckboxGroup", () => ({ CheckboxGroup: () => null }));
 vi.mock("src/hooks/Interactive/context", async () => ({
   InteractiveContext: (await import("react")).createContext({

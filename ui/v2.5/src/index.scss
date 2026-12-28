@@ -937,6 +937,13 @@ div.dropdown-menu {
   transition: right 0.5s;
   z-index: 1051;
 
+  .toast-undo {
+    color: $text-color;
+    padding-bottom: 0;
+    padding-top: 0;
+    text-decoration: underline;
+  }
+
   &.hidden {
     right: -350px;
   }
@@ -1122,11 +1129,13 @@ div.dropdown-menu {
 
   .navbar-collapse {
     justify-content: space-between;
-    max-height: calc(100vh - 4rem);
 
-    @include media-breakpoint-down(xs) {
-      @media (orientation: landscape) {
-        overflow-y: scroll;
+    @include media-breakpoint-down(lg) {
+      max-height: calc(100vh - 4rem);
+      max-height: calc(100dvh - 4rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+
+      &:not(.collapsing) {
+        overflow-y: auto;
       }
     }
 
@@ -1194,6 +1203,7 @@ div.dropdown-menu {
 
     &.nav-menu-icon {
       @include media-breakpoint-down(lg) {
+        display: block;
         height: 100%;
         max-height: min(10vw, 55px);
         width: 100%;
@@ -1216,6 +1226,31 @@ div.dropdown-menu {
 
     .btn {
       padding: 6px 12px;
+    }
+  }
+  @include media-breakpoint-up(xl) {
+    // The brand and utility buttons stay put. Only the page links can
+    // scroll when translations or custom links exceed the available room.
+    .navbar-collapse {
+      container-type: inline-size;
+      min-width: 0;
+
+      .navbar-nav {
+        justify-content: flex-start;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+
+      @container (max-width: 90rem) {
+        .nav-link {
+          padding: 0;
+        }
+      }
+      @container (max-width: 78rem) {
+        .nav-menu-icon {
+          display: none;
+        }
+      }
     }
   }
 }
