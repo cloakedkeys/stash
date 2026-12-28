@@ -389,20 +389,30 @@ type SceneStashBoxRejection {
   endpoint: String!
   stash_id: String!
   created_at: Time!
+  "Whether the wrong match was reported to the stash-box"
+  reported: Boolean!
 }
 
 input SceneStashBoxRejectInput {
   scene_id: ID!
   stash_box_endpoint: String!
   stash_id: String!
+  "Also vote the matching fingerprints INVALID on the stash-box. Default false."
+  report: Boolean
 }
 
 type SceneStashBoxRejectResult {
   rejection: SceneStashBoxRejection!
+  "How many fingerprints were reported"
+  reported_count: Int!
+  "Why nothing, or not everything, was reported"
+  report_note: String
 }
 
 input SceneStashBoxRestoreInput {
   scene_id: ID!
   stash_box_endpoint: String!
   stash_id: String!
+  "Also take back the votes, if any were sent. Default true."
+  withdraw_report: Boolean
 }

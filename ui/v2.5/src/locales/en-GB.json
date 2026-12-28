@@ -304,6 +304,11 @@
         "blacklist_duplicate": "Duplicate blacklist item"
       },
       "mark_organized_desc": "Immediately mark the scene as Organized after the Save button is clicked.",
+      "report_wrong_matches_always": "Always report",
+      "report_wrong_matches_ask": "Ask each time",
+      "report_wrong_matches_desc": "Whether \"Wrong match\" also reports the match to the stash-box, as an invalid vote on the fingerprints the scene shares with it. To always report, tick \"Remember my choice\" in the Wrong match dialog. Identify and bulk actions never report.",
+      "report_wrong_matches_label": "Report wrong matches",
+      "report_wrong_matches_never": "Never report",
       "mark_organized_label": "Mark as Organized on save",
       "performer_genders": {
         "heading": "Performer genders",
@@ -341,6 +346,7 @@
       "rejected": "Rejected",
       "rejected_hidden": "{count, plural, one {# rejected match hidden} other {# rejected matches hidden}}",
       "rejected_matches": "Rejected matches",
+      "reported": "(reported)",
       "match_success": "Scene successfully tagged",
       "unnamed": "Unnamed"
     },
@@ -353,6 +359,13 @@
     "verb_scrape_selected": "Scrape Selected",
     "verb_submit_fp": "Submit Fingerprints ({fpCount, plural, one{# Scene} other{# Scenes}})",
     "verb_wrong_match": "Wrong match",
+    "report_dialog": {
+      "accept": "Mark as wrong match",
+      "hidden": "This match will be hidden here, and Identify will skip it.",
+      "remember": "Remember my choice for this server",
+      "report": "Also report to {name}",
+      "sends": "Sends an invalid vote from your {name} account for {count, plural, one {this fingerprint} other {these fingerprints}}:"
+    },
     "verb_toggle_config": "{toggle} {configuration}",
     "verb_toggle_unmatched": "{toggle} unmatched scenes"
   },
@@ -2176,6 +2189,7 @@
     "not_duplicates": "Marked as not duplicates.",
     "not_duplicates_undone": "They can be duplicates again.",
     "match_rejected": "Marked as a wrong match.",
+    "match_reported": "Reported {count, plural, one {# fingerprint} other {# fingerprints}} to {name}.",
     "match_restored": "The match can be found again.",
     "story_not_found": "No story details found at that URL",
     "added_entity": "Added {count, plural, one {{singularEntity}} other {{pluralEntity}}}",

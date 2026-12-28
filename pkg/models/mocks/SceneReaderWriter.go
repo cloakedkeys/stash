@@ -1690,6 +1690,27 @@ func (_m *SceneReaderWriter) RestoreStashBoxMatch(ctx context.Context, sceneID i
 	return r0, r1
 }
 
+// SetStashBoxMatchReport provides a mock function with given fields: ctx, sceneID, endpoint, stashID, reported
+func (_m *SceneReaderWriter) SetStashBoxMatchReport(ctx context.Context, sceneID int, endpoint string, stashID string, reported []models.ReportedFingerprint) (bool, error) {
+	ret := _m.Called(ctx, sceneID, endpoint, stashID, reported)
+
+	var r0 bool
+	if rf, ok := ret.Get(0).(func(context.Context, int, string, string, []models.ReportedFingerprint) bool); ok {
+		r0 = rf(ctx, sceneID, endpoint, stashID, reported)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int, string, string, []models.ReportedFingerprint) error); ok {
+		r1 = rf(ctx, sceneID, endpoint, stashID, reported)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // SaveActivity provides a mock function with given fields: ctx, sceneID, resumeTime, playDuration
 func (_m *SceneReaderWriter) SaveActivity(ctx context.Context, sceneID int, resumeTime *float64, playDuration *float64) (bool, error) {
 	ret := _m.Called(ctx, sceneID, resumeTime, playDuration)
