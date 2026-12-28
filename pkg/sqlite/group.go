@@ -625,64 +625,67 @@ var groupSortOptions = sortOptions{
 }
 
 func (qb *GroupStore) setGroupSort(ctx context.Context, query *queryBuilder, findFilter *models.FindFilterType) error {
-	var sort string
-	var direction string
-	if findFilter == nil {
-		sort = "name"
-		direction = "ASC"
-	} else {
-		sort = findFilter.GetSort("name")
-		direction = findFilter.GetDirection()
-	}
-
-	// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-	if err := groupSortOptions.validateSort(sort); err != nil {
+	sorts, err := findFilter.GetSortsOr("name")
+	if err != nil || len(sorts) == 0 {
 		return err
 	}
 
+	sort, err := orderBy(sorts, groupSortOptions, func(sort, direction string) (string, error) {
+		return qb.groupSortKey(ctx, query, sort, direction), nil
+	})
+	if err != nil {
+		return err
+	}
+	query.sortAndPagination += sort
+
+	// Whatever the sorting, always use name/id as a final sort
+	query.sortAndPagination += ", COALESCE(groups.name, groups.id) COLLATE NATURAL_CI ASC"
+
+	return nil
+}
+
+// groupSortKey returns the ORDER BY clause of one group sort, and adds what it
+// needs to the query. The sort must be one of groupSortOptions.
+func (qb *GroupStore) groupSortKey(ctx context.Context, query *queryBuilder, sort, direction string) string {
 	switch sort {
 	case "sub_group_order":
 		// sub_group_order is a special sort that sorts by the order_index of the subgroups
 		if query.hasJoin("groups_parents") {
-			query.sortAndPagination += getSort("order_index", direction, "groups_parents")
+			return getSort("order_index", direction, "groups_parents")
 		} else {
 			// this will give unexpected results if the query is not filtered by a parent group and
 			// the group has multiple parents and order indexes
 			query.joinSort(groupRelationsTable, "", "groups.id = groups_relations.sub_id")
-			query.sortAndPagination += getSort("order_index", direction, groupRelationsTable)
+			return getSort("order_index", direction, groupRelationsTable)
 		}
 	case "sub_group_description":
 		// as above, we need to handle parent groups differently here
 		const clause = " ORDER BY COALESCE(%s.description, '') COLLATE NATURAL_CI %s"
 		if query.hasJoin("groups_parents") {
-			query.sortAndPagination += fmt.Sprintf(clause, "groups_parents", direction)
+			return fmt.Sprintf(clause, "groups_parents", direction)
 		} else {
 			query.joinSort(groupRelationsTable, "", "groups.id = groups_relations.sub_id")
-			query.sortAndPagination += fmt.Sprintf(clause, groupRelationsTable, direction)
+			return fmt.Sprintf(clause, groupRelationsTable, direction)
 		}
 	case "tag_count":
-		query.sortAndPagination += getCountSort(groupTable, groupsTagsTable, groupIDColumn, direction)
+		return getCountSort(groupTable, groupsTagsTable, groupIDColumn, direction)
 	case "scenes_count": // generic getSort won't work for this
-		query.sortAndPagination += getCountSort(groupTable, groupsScenesTable, groupIDColumn, direction)
+		return getCountSort(groupTable, groupsScenesTable, groupIDColumn, direction)
 	case "audios_count": // generic getSort won't work for this
-		query.sortAndPagination += getCountSort(groupTable, groupsAudiosTable, groupIDColumn, direction)
+		return getCountSort(groupTable, groupsAudiosTable, groupIDColumn, direction)
 	case "o_counter":
-		query.sortAndPagination += qb.sortByOCounter(ctx, direction)
+		return qb.sortByOCounter(ctx, direction)
 	case "favorite":
 		groupUserData.joinSort(ctx, query)
-		query.sortAndPagination += " ORDER BY " + groupUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
+		return " ORDER BY " + groupUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
 	case "rating":
 		groupUserData.joinSort(ctx, query)
-		query.sortAndPagination += getSort(sort, direction, groupsUserDataTable)
+		return getSort(sort, direction, groupsUserDataTable)
 	case "performer_count":
-		query.sortAndPagination += " ORDER BY (" + selectGroupPerformerCountSQL + ") " + getSortDirection(direction)
+		return " ORDER BY (" + selectGroupPerformerCountSQL + ") " + getSortDirection(direction)
 	default:
-		query.sortAndPagination += getSort(sort, direction, "groups")
+		return getSort(sort, direction, "groups")
 	}
-
-	// Whatever the sorting, always use name/id as a final sort
-	query.sortAndPagination += ", COALESCE(groups.name, groups.id) COLLATE NATURAL_CI ASC"
-	return nil
 }
 
 func (qb *GroupStore) queryGroups(ctx context.Context, query string, args []interface{}) ([]*models.Group, error) {

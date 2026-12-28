@@ -1,0 +1,168 @@
+-- bitrate ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.bit_rate ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- bitrate DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.bit_rate DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- created_at ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.created_at ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- created_at DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.created_at DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- code ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.code ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- code DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.code DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- date ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.date ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- date DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.date DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- file_count ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_files AS sort WHERE sort.audio_id = audios.id) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- file_count DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_files AS sort WHERE sort.audio_id = audios.id) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- filesize ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id ORDER BY files.size ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- filesize DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id ORDER BY files.size DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- duration ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.duration ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- duration DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.duration DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- file_mod_time ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id ORDER BY files.mod_time ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- file_mod_time DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id ORDER BY files.mod_time DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- sample_rate ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.sample_rate ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- sample_rate DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.sample_rate DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- group_audio_number ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN groups_audios AS audio_group ON audios.id = audio_group.audio_id ORDER BY audio_group.audio_index ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- group_audio_number DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN groups_audios AS audio_group ON audios.id = audio_group.audio_id ORDER BY audio_group.audio_index DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- id ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- id DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.id DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- last_o_at ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT MAX(o_date) FROM audios_o_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- last_o_at DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT MAX(o_date) FROM audios_o_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- last_played_at ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT MAX(play_date) FROM audios_play_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- last_played_at DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT MAX(play_date) FROM audios_play_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- o_counter ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_o_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- o_counter DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_o_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- organized ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.organized ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- organized DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.organized DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- performer_count ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM performers_audios AS sort WHERE sort.audio_id = audios.id) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- performer_count DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM performers_audios AS sort WHERE sort.audio_id = audios.id) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- play_count ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_play_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- play_count DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_play_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- play_duration ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.play_duration, 0) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- play_duration DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.play_duration, 0) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- resume_time ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.resume_time, 0) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- resume_time DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.resume_time, 0) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- path ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- path DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- random_12345 ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY mod((audios.id + 12345) * (audios.id + 12345) * 52959209 + (audios.id + 12345) * 1047483763, 2147483647) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- random_12345 DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY mod((audios.id + 12345) * (audios.id + 12345) * 52959209 + (audios.id + 12345) * 1047483763, 2147483647) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- rating ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY audios_user_data.rating ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- rating DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY audios_user_data.rating DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- favorite ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.favorite, 0) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- favorite DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.favorite, 0) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- studio ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN studios ON audios.studio_id = studios.id ORDER BY studios.name COLLATE NATURAL_CI ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- studio DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN studios ON audios.studio_id = studios.id ORDER BY studios.name COLLATE NATURAL_CI DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- tag_count ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.audio_id = audios.id) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- tag_count DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.audio_id = audios.id) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- title ASC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(audios.title, files.basename) COLLATE NATURAL_CI ASC, folders.path COLLATE NATURAL_CI ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- title DESC
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(audios.title, files.basename) COLLATE NATURAL_CI DESC, folders.path COLLATE NATURAL_CI DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- updated_at ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.updated_at ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- updated_at DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.updated_at DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- performer_age ASC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COALESCE(MIN(JulianDay(audios.date) - JulianDay(performers.birthdate)), 9223372036854775807) FROM performers as performers INNER JOIN performers_audios AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.audio_id = audios.id) ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- performer_age DESC
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COALESCE(MAX(JulianDay(audios.date) - JulianDay(performers.birthdate)), NULL) FROM performers as performers INNER JOIN performers_audios AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.audio_id = audios.id) DESC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- no sort
+SELECT DISTINCT audios.id FROM audios
+-- bitrate DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.bit_rate DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- created_at DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.created_at DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- code DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.code DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- date DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.date DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- file_count DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_files AS sort WHERE sort.audio_id = audios.id) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- filesize DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id ORDER BY files.size DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- duration DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.duration DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- file_mod_time DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id ORDER BY files.mod_time DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- sample_rate DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id ORDER BY audio_files.sample_rate DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- group_audio_number DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN groups_audios AS audio_group ON audios.id = audio_group.audio_id ORDER BY audio_group.audio_index DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- id DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.id DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- last_o_at DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT MAX(o_date) FROM audios_o_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- last_played_at DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT MAX(play_date) FROM audios_play_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- o_counter DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_o_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- organized DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.organized DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- performer_count DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM performers_audios AS sort WHERE sort.audio_id = audios.id) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- play_count DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_play_dates AS sort WHERE sort.audio_id = audios.id AND sort.user_id = 0) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- play_duration DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.play_duration, 0) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- resume_time DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.resume_time, 0) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- path DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI_TIED DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- rating DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY audios_user_data.rating DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- favorite DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_user_data ON audios_user_data.audio_id = audios.id AND audios_user_data.user_id = 0 ORDER BY COALESCE(audios_user_data.favorite, 0) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- studio DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN studios ON audios.studio_id = studios.id ORDER BY studios.name COLLATE NATURAL_CI_TIED DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- tag_count DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.audio_id = audios.id) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- title DESC, then id
+SELECT DISTINCT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id ORDER BY COALESCE(audios.title, files.basename) COLLATE NATURAL_CI_TIED DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- updated_at DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY audios.updated_at DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC
+-- performer_age DESC, then id
+SELECT DISTINCT audios.id FROM audios ORDER BY (SELECT COALESCE(MAX(JulianDay(audios.date) - JulianDay(performers.birthdate)), NULL) FROM performers as performers INNER JOIN performers_audios AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.audio_id = audios.id) DESC, audios.id ASC, COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC

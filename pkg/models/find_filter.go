@@ -58,7 +58,7 @@ type FindFilterType struct {
 	PerPage   *int               `json:"per_page"`
 	Sort      *string            `json:"sort"`
 	Direction *SortDirectionEnum `json:"direction"`
-	// Sorts replaces Sort and Direction. Only scenes use it for now.
+	// Sorts replaces Sort and Direction. Files and folders don't use it.
 	Sorts []FindSort `json:"sorts,omitempty"`
 }
 

@@ -1,0 +1,471 @@
+-- child_count ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM studios AS sort WHERE sort.parent_id = studios.id) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- child_count DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM studios AS sort WHERE sort.parent_id = studios.id) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- created_at ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.created_at, studios.name  ORDER BY studios.created_at ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- created_at DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.created_at, studios.name  ORDER BY studios.created_at DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- galleries_count ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM galleries AS sort WHERE sort.studio_id = studios.id) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- galleries_count DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM galleries AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- id ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- id DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.id DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- images_count ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM images AS sort WHERE sort.studio_id = studios.id) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- images_count DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM images AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- latest_scene ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) ASC, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- latest_scene DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) DESC, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- name ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.name COLLATE "natural_ci" ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- name DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.name COLLATE "natural_ci" DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- favorite ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT studios_user_data.favorite FROM studios_user_data WHERE studios_user_data.studio_id = studios.id AND studios_user_data.user_id = 0) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- favorite DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT studios_user_data.favorite FROM studios_user_data WHERE studios_user_data.studio_id = studios.id AND studios_user_data.user_id = 0) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- o_counter ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE((
+			SELECT COUNT(*) FROM scenes
+			INNER JOIN scenes_o_dates ON scenes.id = scenes_o_dates.scene_id AND scenes_o_dates.user_id = 0
+			WHERE scenes.studio_id = studios.id
+		), 0) + COALESCE((
+			SELECT SUM(images_user_data.o_counter) FROM images
+			INNER JOIN images_user_data ON images.id = images_user_data.image_id AND images_user_data.user_id = 0
+			WHERE images.studio_id = studios.id
+		), 0) + COALESCE((
+			SELECT SUM(galleries_user_data.o_counter) FROM galleries
+			INNER JOIN galleries_user_data ON galleries.id = galleries_user_data.gallery_id AND galleries_user_data.user_id = 0
+			WHERE galleries.studio_id = studios.id
+		) ,0) + COALESCE((
+            SELECT COUNT(*) FROM audios
+            INNER JOIN audios_o_dates ON audios.id = audios_o_dates.audio_id AND audios_o_dates.user_id = 0
+            WHERE audios.studio_id = studios.id
+        ), 0)
+	) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- o_counter DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE((
+			SELECT COUNT(*) FROM scenes
+			INNER JOIN scenes_o_dates ON scenes.id = scenes_o_dates.scene_id AND scenes_o_dates.user_id = 0
+			WHERE scenes.studio_id = studios.id
+		), 0) + COALESCE((
+			SELECT SUM(images_user_data.o_counter) FROM images
+			INNER JOIN images_user_data ON images.id = images_user_data.image_id AND images_user_data.user_id = 0
+			WHERE images.studio_id = studios.id
+		), 0) + COALESCE((
+			SELECT SUM(galleries_user_data.o_counter) FROM galleries
+			INNER JOIN galleries_user_data ON galleries.id = galleries_user_data.gallery_id AND galleries_user_data.user_id = 0
+			WHERE galleries.studio_id = studios.id
+		) ,0) + COALESCE((
+            SELECT COUNT(*) FROM audios
+            INNER JOIN audios_o_dates ON audios.id = audios_o_dates.audio_id AND audios_o_dates.user_id = 0
+            WHERE audios.studio_id = studios.id
+        ), 0)
+	) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- organized ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.organized, studios.name  ORDER BY studios.organized ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- organized DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.organized, studios.name  ORDER BY studios.organized DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- o_counter_all ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT ch.id FROM studios ch
+			INNER JOIN sub_studios ss ON ch.parent_id = ss.id
+		)
+		SELECT COALESCE((
+			SELECT COUNT(*) FROM scenes
+			INNER JOIN scenes_o_dates ON scenes.id = scenes_o_dates.scene_id AND scenes_o_dates.user_id = 0
+			WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+		), 0) + COALESCE((
+			SELECT SUM(images_user_data.o_counter) FROM images
+			INNER JOIN images_user_data ON images.id = images_user_data.image_id AND images_user_data.user_id = 0
+			WHERE images.studio_id IN (SELECT id FROM sub_studios)
+		), 0) + COALESCE((
+			SELECT SUM(galleries_user_data.o_counter) FROM galleries
+			INNER JOIN galleries_user_data ON galleries.id = galleries_user_data.gallery_id AND galleries_user_data.user_id = 0
+			WHERE galleries.studio_id IN (SELECT id FROM sub_studios)
+		) ,0) + COALESCE((
+            SELECT COUNT(*) FROM audios
+            INNER JOIN audios_o_dates ON audios.id = audios_o_dates.audio_id AND audios_o_dates.user_id = 0
+            WHERE audios.studio_id IN (SELECT id FROM sub_studios)
+        ), 0)
+	) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- o_counter_all DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT ch.id FROM studios ch
+			INNER JOIN sub_studios ss ON ch.parent_id = ss.id
+		)
+		SELECT COALESCE((
+			SELECT COUNT(*) FROM scenes
+			INNER JOIN scenes_o_dates ON scenes.id = scenes_o_dates.scene_id AND scenes_o_dates.user_id = 0
+			WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+		), 0) + COALESCE((
+			SELECT SUM(images_user_data.o_counter) FROM images
+			INNER JOIN images_user_data ON images.id = images_user_data.image_id AND images_user_data.user_id = 0
+			WHERE images.studio_id IN (SELECT id FROM sub_studios)
+		), 0) + COALESCE((
+			SELECT SUM(galleries_user_data.o_counter) FROM galleries
+			INNER JOIN galleries_user_data ON galleries.id = galleries_user_data.gallery_id AND galleries_user_data.user_id = 0
+			WHERE galleries.studio_id IN (SELECT id FROM sub_studios)
+		) ,0) + COALESCE((
+            SELECT COUNT(*) FROM audios
+            INNER JOIN audios_o_dates ON audios.id = audios_o_dates.audio_id AND audios_o_dates.user_id = 0
+            WHERE audios.studio_id IN (SELECT id FROM sub_studios)
+        ), 0)
+	) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- performer_count ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM (
+	SELECT performers_scenes.performer_id FROM performers_scenes
+	INNER JOIN scenes ON scenes.id = performers_scenes.scene_id
+	WHERE scenes.studio_id = studios.id
+	UNION
+	SELECT performers_images.performer_id FROM performers_images
+	INNER JOIN images ON images.id = performers_images.image_id
+	WHERE images.studio_id = studios.id
+	UNION
+	SELECT performers_galleries.performer_id FROM performers_galleries
+	INNER JOIN galleries ON galleries.id = performers_galleries.gallery_id
+	WHERE galleries.studio_id = studios.id
+)) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- performer_count DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM (
+	SELECT performers_scenes.performer_id FROM performers_scenes
+	INNER JOIN scenes ON scenes.id = performers_scenes.scene_id
+	WHERE scenes.studio_id = studios.id
+	UNION
+	SELECT performers_images.performer_id FROM performers_images
+	INNER JOIN images ON images.id = performers_images.image_id
+	WHERE images.studio_id = studios.id
+	UNION
+	SELECT performers_galleries.performer_id FROM performers_galleries
+	INNER JOIN galleries ON galleries.id = performers_galleries.gallery_id
+	WHERE galleries.studio_id = studios.id
+)) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- performer_count_all ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT s.id FROM studios s
+			INNER JOIN sub_studios ss ON s.parent_id = ss.id
+		)
+		SELECT COUNT(*) FROM (
+			SELECT performers_scenes.performer_id FROM performers_scenes
+			INNER JOIN scenes ON scenes.id = performers_scenes.scene_id
+			WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+			UNION
+			SELECT performers_images.performer_id FROM performers_images
+			INNER JOIN images ON images.id = performers_images.image_id
+			WHERE images.studio_id IN (SELECT id FROM sub_studios)
+			UNION
+			SELECT performers_galleries.performer_id FROM performers_galleries
+			INNER JOIN galleries ON galleries.id = performers_galleries.gallery_id
+			WHERE galleries.studio_id IN (SELECT id FROM sub_studios)
+		)
+	) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- performer_count_all DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT s.id FROM studios s
+			INNER JOIN sub_studios ss ON s.parent_id = ss.id
+		)
+		SELECT COUNT(*) FROM (
+			SELECT performers_scenes.performer_id FROM performers_scenes
+			INNER JOIN scenes ON scenes.id = performers_scenes.scene_id
+			WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+			UNION
+			SELECT performers_images.performer_id FROM performers_images
+			INNER JOIN images ON images.id = performers_images.image_id
+			WHERE images.studio_id IN (SELECT id FROM sub_studios)
+			UNION
+			SELECT performers_galleries.performer_id FROM performers_galleries
+			INNER JOIN galleries ON galleries.id = performers_galleries.gallery_id
+			WHERE galleries.studio_id IN (SELECT id FROM sub_studios)
+		)
+	) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_count ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM scenes AS sort WHERE sort.studio_id = studios.id) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_count DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM scenes AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_count_all ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT s.id FROM studios s
+			INNER JOIN sub_studios ss ON s.parent_id = ss.id
+		)
+		SELECT COUNT(*) FROM scenes
+		WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+	) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_count_all DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT s.id FROM studios s
+			INNER JOIN sub_studios ss ON s.parent_id = ss.id
+		)
+		SELECT COUNT(*) FROM scenes
+		WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+	) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_duration ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END), 0)
+		FROM scenes
+		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
+		LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id
+		WHERE scenes.studio_id = studios.id
+	) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_duration DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END), 0)
+		FROM scenes
+		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
+		LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id
+		WHERE scenes.studio_id = studios.id
+	) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_size ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(files.size), 0)
+		FROM scenes
+		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
+		LEFT JOIN files ON files.id = scenes_files.file_id
+		WHERE scenes.studio_id = studios.id
+	) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_size DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(files.size), 0)
+		FROM scenes
+		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
+		LEFT JOIN files ON files.id = scenes_files.file_id
+		WHERE scenes.studio_id = studios.id
+	) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scene_markers_count ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM scene_markers INNER JOIN scenes ON scene_markers.scene_id = scenes.id WHERE scenes.studio_id = studios.id) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scene_markers_count DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM scene_markers INNER JOIN scenes ON scene_markers.scene_id = scenes.id WHERE scenes.studio_id = studios.id) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_count ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM audios AS sort WHERE sort.studio_id = studios.id) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_count DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM audios AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_duration ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(audio_files.duration), 0)
+		FROM audios
+		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
+		LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id
+		WHERE audios.studio_id = studios.id
+	) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_duration DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(audio_files.duration), 0)
+		FROM audios
+		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
+		LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id
+		WHERE audios.studio_id = studios.id
+	) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_size ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(files.size), 0)
+		FROM audios
+		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
+		LEFT JOIN files ON files.id = audios_files.file_id
+		WHERE audios.studio_id = studios.id
+	) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_size DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(files.size), 0)
+		FROM audios
+		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
+		LEFT JOIN files ON files.id = audios_files.file_id
+		WHERE audios.studio_id = studios.id
+	) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- random_12345 ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY mod((CAST(studios.id AS DECIMAL) + 12345) * (CAST(studios.id AS DECIMAL) + 12345) * 52959209 + (CAST(studios.id AS DECIMAL) + 12345) * 1047483763, 2147483647) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- random_12345 DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY mod((CAST(studios.id AS DECIMAL) + 12345) * (CAST(studios.id AS DECIMAL) + 12345) * 52959209 + (CAST(studios.id AS DECIMAL) + 12345) * 1047483763, 2147483647) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- rating ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT studios_user_data.rating FROM studios_user_data WHERE studios_user_data.studio_id = studios.id AND studios_user_data.user_id = 0) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- rating DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT studios_user_data.rating FROM studios_user_data WHERE studios_user_data.studio_id = studios.id AND studios_user_data.user_id = 0) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- tag_count ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.studio_id = studios.id) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- tag_count DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- updated_at ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.updated_at, studios.name  ORDER BY studios.updated_at ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- updated_at DESC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.updated_at, studios.name  ORDER BY studios.updated_at DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- no sort
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.name COLLATE "natural_ci" ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- child_count DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM studios AS sort WHERE sort.parent_id = studios.id) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- created_at DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.created_at, studios.name  ORDER BY studios.created_at DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- galleries_count DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM galleries AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- id DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.id DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- images_count DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM images AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- latest_scene DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) DESC, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- name DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.name COLLATE natural_ci_tied DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- favorite DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT studios_user_data.favorite FROM studios_user_data WHERE studios_user_data.studio_id = studios.id AND studios_user_data.user_id = 0) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- o_counter DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE((
+			SELECT COUNT(*) FROM scenes
+			INNER JOIN scenes_o_dates ON scenes.id = scenes_o_dates.scene_id AND scenes_o_dates.user_id = 0
+			WHERE scenes.studio_id = studios.id
+		), 0) + COALESCE((
+			SELECT SUM(images_user_data.o_counter) FROM images
+			INNER JOIN images_user_data ON images.id = images_user_data.image_id AND images_user_data.user_id = 0
+			WHERE images.studio_id = studios.id
+		), 0) + COALESCE((
+			SELECT SUM(galleries_user_data.o_counter) FROM galleries
+			INNER JOIN galleries_user_data ON galleries.id = galleries_user_data.gallery_id AND galleries_user_data.user_id = 0
+			WHERE galleries.studio_id = studios.id
+		) ,0) + COALESCE((
+            SELECT COUNT(*) FROM audios
+            INNER JOIN audios_o_dates ON audios.id = audios_o_dates.audio_id AND audios_o_dates.user_id = 0
+            WHERE audios.studio_id = studios.id
+        ), 0)
+	) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- organized DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.organized, studios.name  ORDER BY studios.organized DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- o_counter_all DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT ch.id FROM studios ch
+			INNER JOIN sub_studios ss ON ch.parent_id = ss.id
+		)
+		SELECT COALESCE((
+			SELECT COUNT(*) FROM scenes
+			INNER JOIN scenes_o_dates ON scenes.id = scenes_o_dates.scene_id AND scenes_o_dates.user_id = 0
+			WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+		), 0) + COALESCE((
+			SELECT SUM(images_user_data.o_counter) FROM images
+			INNER JOIN images_user_data ON images.id = images_user_data.image_id AND images_user_data.user_id = 0
+			WHERE images.studio_id IN (SELECT id FROM sub_studios)
+		), 0) + COALESCE((
+			SELECT SUM(galleries_user_data.o_counter) FROM galleries
+			INNER JOIN galleries_user_data ON galleries.id = galleries_user_data.gallery_id AND galleries_user_data.user_id = 0
+			WHERE galleries.studio_id IN (SELECT id FROM sub_studios)
+		) ,0) + COALESCE((
+            SELECT COUNT(*) FROM audios
+            INNER JOIN audios_o_dates ON audios.id = audios_o_dates.audio_id AND audios_o_dates.user_id = 0
+            WHERE audios.studio_id IN (SELECT id FROM sub_studios)
+        ), 0)
+	) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- performer_count DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM (
+	SELECT performers_scenes.performer_id FROM performers_scenes
+	INNER JOIN scenes ON scenes.id = performers_scenes.scene_id
+	WHERE scenes.studio_id = studios.id
+	UNION
+	SELECT performers_images.performer_id FROM performers_images
+	INNER JOIN images ON images.id = performers_images.image_id
+	WHERE images.studio_id = studios.id
+	UNION
+	SELECT performers_galleries.performer_id FROM performers_galleries
+	INNER JOIN galleries ON galleries.id = performers_galleries.gallery_id
+	WHERE galleries.studio_id = studios.id
+)) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- performer_count_all DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT s.id FROM studios s
+			INNER JOIN sub_studios ss ON s.parent_id = ss.id
+		)
+		SELECT COUNT(*) FROM (
+			SELECT performers_scenes.performer_id FROM performers_scenes
+			INNER JOIN scenes ON scenes.id = performers_scenes.scene_id
+			WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+			UNION
+			SELECT performers_images.performer_id FROM performers_images
+			INNER JOIN images ON images.id = performers_images.image_id
+			WHERE images.studio_id IN (SELECT id FROM sub_studios)
+			UNION
+			SELECT performers_galleries.performer_id FROM performers_galleries
+			INNER JOIN galleries ON galleries.id = performers_galleries.gallery_id
+			WHERE galleries.studio_id IN (SELECT id FROM sub_studios)
+		)
+	) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_count DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM scenes AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_count_all DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		WITH RECURSIVE sub_studios AS (
+			SELECT s.id FROM studios s WHERE s.id = studios.id
+			UNION
+			SELECT s.id FROM studios s
+			INNER JOIN sub_studios ss ON s.parent_id = ss.id
+		)
+		SELECT COUNT(*) FROM scenes
+		WHERE scenes.studio_id IN (SELECT id FROM sub_studios)
+	) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_duration DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END), 0)
+		FROM scenes
+		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
+		LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id
+		WHERE scenes.studio_id = studios.id
+	) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scenes_size DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(files.size), 0)
+		FROM scenes
+		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
+		LEFT JOIN files ON files.id = scenes_files.file_id
+		WHERE scenes.studio_id = studios.id
+	) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- scene_markers_count DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM scene_markers INNER JOIN scenes ON scene_markers.scene_id = scenes.id WHERE scenes.studio_id = studios.id) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_count DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM audios AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_duration DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(audio_files.duration), 0)
+		FROM audios
+		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
+		LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id
+		WHERE audios.studio_id = studios.id
+	) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- audios_size DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (
+		SELECT COALESCE(SUM(files.size), 0)
+		FROM audios
+		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
+		LEFT JOIN files ON files.id = audios_files.file_id
+		WHERE audios.studio_id = studios.id
+	) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- rating DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT studios_user_data.rating FROM studios_user_data WHERE studios_user_data.studio_id = studios.id AND studios_user_data.user_id = 0) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- tag_count DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+-- updated_at DESC, then id
+SELECT studios.id FROM studios GROUP BY studios.id, studios.updated_at, studios.name  ORDER BY studios.updated_at DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC

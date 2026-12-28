@@ -390,31 +390,41 @@ var sceneMarkerSortOptions = sortOptions{
 }
 
 func (qb *SceneMarkerStore) setSceneMarkerSort(query *queryBuilder, findFilter *models.FindFilterType) error {
-	sort := findFilter.GetSort("title")
-	direction := findFilter.GetDirection()
-
-	// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-	if err := sceneMarkerSortOptions.validateSort(sort); err != nil {
+	sorts, err := findFilter.GetSortsOr("title")
+	if err != nil || len(sorts) == 0 {
 		return err
 	}
 
+	sort, err := orderBy(sorts, sceneMarkerSortOptions, func(sort, direction string) (string, error) {
+		return qb.sceneMarkerSortKey(query, sort, direction), nil
+	})
+	if err != nil {
+		return err
+	}
+	query.sortAndPagination += sort
+
+	query.sortAndPagination += ", scene_markers.scene_id ASC, scene_markers.seconds ASC"
+
+	return nil
+}
+
+// sceneMarkerSortKey returns the ORDER BY clause of one marker sort, and adds what it
+// needs to the query. The sort must be one of sceneMarkerSortOptions.
+func (qb *SceneMarkerStore) sceneMarkerSortKey(query *queryBuilder, sort, direction string) string {
 	switch sort {
 	case "scenes_updated_at":
 		sort = "updated_at"
 		query.joinSort(sceneTable, "", "scenes.id = scene_markers.scene_id")
-		query.sortAndPagination += getSort(sort, direction, sceneTable)
+		return getSort(sort, direction, sceneTable)
 	case "title":
 		query.joinSort(tagTable, "", "scene_markers.primary_tag_id = tags.id")
-		query.sortAndPagination += " ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE NATURAL_CI " + direction
+		return " ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE NATURAL_CI " + direction
 	case "duration":
 		sort = "(scene_markers.end_seconds - scene_markers.seconds)"
-		query.sortAndPagination += getSort(sort, direction, sceneMarkerTable)
+		return getSort(sort, direction, sceneMarkerTable)
 	default:
-		query.sortAndPagination += getSort(sort, direction, sceneMarkerTable)
+		return getSort(sort, direction, sceneMarkerTable)
 	}
-
-	query.sortAndPagination += ", scene_markers.scene_id ASC, scene_markers.seconds ASC"
-	return nil
 }
 
 func (qb *SceneMarkerStore) querySceneMarkers(ctx context.Context, query string, args []interface{}) ([]*models.SceneMarker, error) {

@@ -608,6 +608,8 @@ func (qb *StoryStore) GetFiles(ctx context.Context, id int) ([]models.File, erro
 	return ret, nil
 }
 
+var storySortOptions = sortOptions{"id", "title", "author", "date", "created_at", "updated_at", "rating"}
+
 func (qb *StoryStore) makeQuery(ctx context.Context, filter *models.StoryFilterType, find *models.FindFilterType) (*queryBuilder, error) {
 	if filter == nil {
 		filter = &models.StoryFilterType{}
@@ -632,18 +634,23 @@ func (qb *StoryStore) makeQuery(ctx context.Context, filter *models.StoryFilterT
 	if err := q.addFilter(filterBuilderFromHandler(ctx, &storyFilterHandler{filter})); err != nil {
 		return nil, err
 	}
-	sort := find.GetSort("title")
-	if err := (sortOptions{"id", "title", "author", "date", "created_at", "updated_at", "rating"}).validateSort(sort); err != nil {
+	sorts, err := find.GetSortsOr("title")
+	if err != nil {
 		return nil, err
 	}
-	sortTable := storyTable
-	if sort == "rating" {
-		storyUserData.joinSort(ctx, &q)
-		sortTable = storiesUserDataTable
+	q.sort, err = orderBy(sorts, storySortOptions, func(sort, direction string) (string, error) {
+		sortTable := storyTable
+		if sort == "rating" {
+			storyUserData.joinSort(ctx, &q)
+			sortTable = storiesUserDataTable
+		}
+		add, group := getSort(sort, direction, sortTable)
+		q.addGroupBy(group...)
+		return add, nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	add, group := getSort(sort, find.GetDirection(), sortTable)
-	q.sort = add
-	q.addGroupBy(group...)
 	// the query adds the id as the last key, the way SQLite orders same titles
 	q.addGroupBy("stories.id")
 	q.pagination = getPagination(find)

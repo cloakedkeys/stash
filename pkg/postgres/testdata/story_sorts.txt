@@ -1,0 +1,44 @@
+-- id ASC
+SELECT stories.id FROM stories GROUP BY stories.id  ORDER BY stories.id ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- id DESC
+SELECT stories.id FROM stories GROUP BY stories.id  ORDER BY stories.id DESC NULLS LAST LIMIT 25 OFFSET 0 
+-- title ASC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.title  ORDER BY stories.title COLLATE "natural_ci" ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- title DESC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.title  ORDER BY stories.title COLLATE "natural_ci" DESC NULLS LAST LIMIT 25 OFFSET 0 
+-- author ASC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.author  ORDER BY stories.author ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- author DESC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.author  ORDER BY stories.author DESC NULLS LAST LIMIT 25 OFFSET 0 
+-- date ASC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.date  ORDER BY stories.date ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- date DESC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.date  ORDER BY stories.date DESC NULLS LAST LIMIT 25 OFFSET 0 
+-- created_at ASC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.created_at  ORDER BY stories.created_at ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- created_at DESC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.created_at  ORDER BY stories.created_at DESC NULLS LAST LIMIT 25 OFFSET 0 
+-- updated_at ASC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.updated_at  ORDER BY stories.updated_at ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- updated_at DESC
+SELECT stories.id FROM stories GROUP BY stories.id, stories.updated_at  ORDER BY stories.updated_at DESC NULLS LAST LIMIT 25 OFFSET 0 
+-- rating ASC
+SELECT stories.id FROM stories LEFT JOIN stories_user_data ON stories_user_data.story_id = stories.id AND stories_user_data.user_id = 0 GROUP BY stories.id, stories_user_data.story_id, stories_user_data.user_id, stories_user_data.rating  ORDER BY stories_user_data.rating ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- rating DESC
+SELECT stories.id FROM stories LEFT JOIN stories_user_data ON stories_user_data.story_id = stories.id AND stories_user_data.user_id = 0 GROUP BY stories.id, stories_user_data.story_id, stories_user_data.user_id, stories_user_data.rating  ORDER BY stories_user_data.rating DESC NULLS LAST LIMIT 25 OFFSET 0 
+-- no sort
+SELECT stories.id FROM stories GROUP BY stories.id, stories.title  ORDER BY stories.title COLLATE "natural_ci" ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- id DESC, then id
+SELECT stories.id FROM stories GROUP BY stories.id  ORDER BY stories.id DESC NULLS LAST, stories.id ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- title DESC, then id
+SELECT stories.id FROM stories GROUP BY stories.id, stories.title  ORDER BY stories.title COLLATE natural_ci_tied DESC NULLS LAST, stories.id ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- author DESC, then id
+SELECT stories.id FROM stories GROUP BY stories.id, stories.author  ORDER BY stories.author DESC NULLS LAST, stories.id ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- date DESC, then id
+SELECT stories.id FROM stories GROUP BY stories.id, stories.date  ORDER BY stories.date DESC NULLS LAST, stories.id ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- created_at DESC, then id
+SELECT stories.id FROM stories GROUP BY stories.id, stories.created_at  ORDER BY stories.created_at DESC NULLS LAST, stories.id ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- updated_at DESC, then id
+SELECT stories.id FROM stories GROUP BY stories.id, stories.updated_at  ORDER BY stories.updated_at DESC NULLS LAST, stories.id ASC NULLS LAST LIMIT 25 OFFSET 0 
+-- rating DESC, then id
+SELECT stories.id FROM stories LEFT JOIN stories_user_data ON stories_user_data.story_id = stories.id AND stories_user_data.user_id = 0 GROUP BY stories.id, stories_user_data.story_id, stories_user_data.user_id, stories_user_data.rating  ORDER BY stories_user_data.rating DESC NULLS LAST, stories.id ASC NULLS LAST LIMIT 25 OFFSET 0 
