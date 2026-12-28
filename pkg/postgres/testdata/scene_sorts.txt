@@ -140,3 +140,71 @@ SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scen
 SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 GROUP BY scenes.id, scenes_user_data.scene_id, scenes_user_data.user_id, scenes_user_data.watch_later_at, scenes.title  ORDER BY scenes_user_data.watch_later_at DESC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
 -- no sort
 SELECT scenes.id FROM scenes GROUP BY scenes.id 
+-- bitrate DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id GROUP BY scenes.id, video_files.bit_rate, scenes.title  ORDER BY video_files.bit_rate DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- created_at DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.created_at, scenes.title  ORDER BY scenes.created_at DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- code DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.code, scenes.title  ORDER BY scenes.code DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- date DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.date, scenes.title  ORDER BY scenes.date DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- production_date DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.production_date, scenes.title  ORDER BY scenes.production_date DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- file_count DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT COUNT(*) FROM scenes_files AS sort WHERE sort.scene_id = scenes.id) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- filesize DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT COALESCE(SUM(sort_files.size), 0) FROM scenes_files AS sort INNER JOIN files AS sort_files ON sort.file_id = sort_files.id WHERE sort.scene_id = scenes.id) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- duration DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id GROUP BY scenes.id, video_files.duration, scenes_files.start_time, scenes_files.end_time, scenes.title  ORDER BY CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- file_mod_time DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id GROUP BY scenes.id, files.mod_time, scenes.title  ORDER BY files.mod_time DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- framerate DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id GROUP BY scenes.id, video_files.frame_rate, scenes.title  ORDER BY video_files.frame_rate DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- group_scene_number DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN groups_scenes AS scene_group ON scenes.id = scene_group.scene_id GROUP BY scenes.id, scene_group.scene_index, scenes.title  ORDER BY scene_group.scene_index DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- id DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY scenes.id DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- interactive DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id GROUP BY scenes.id, video_files.interactive, scenes.title  ORDER BY video_files.interactive DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- interactive_speed DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id GROUP BY scenes.id, video_files.interactive_speed, scenes.title  ORDER BY video_files.interactive_speed DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- last_o_at DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT MAX(o_date) FROM scenes_o_dates AS sort WHERE sort.scene_id = scenes.id AND sort.user_id = 0) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- last_played_at DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT MAX(view_date) FROM scenes_view_dates AS sort WHERE sort.scene_id = scenes.id AND sort.user_id = 0) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- movie_scene_number DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN groups_scenes ON scenes.id = groups_scenes.scene_id GROUP BY scenes.id, groups_scenes.scene_index, scenes.title  ORDER BY groups_scenes.scene_index DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- o_counter DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT COUNT(*) FROM scenes_o_dates AS sort WHERE sort.scene_id = scenes.id AND sort.user_id = 0) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- organized DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.organized, scenes.title  ORDER BY scenes.organized DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- performer_count DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT COUNT(*) FROM performers_scenes AS sort WHERE sort.scene_id = scenes.id) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- play_count DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT COUNT(*) FROM scenes_view_dates AS sort WHERE sort.scene_id = scenes.id AND sort.user_id = 0) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- play_duration DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 GROUP BY scenes.id, scenes_user_data.scene_id, scenes_user_data.user_id, scenes_user_data.resume_time, scenes_user_data.play_duration, scenes.title  ORDER BY COALESCE(scenes_user_data.play_duration, 0) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- resume_time DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 GROUP BY scenes.id, scenes_user_data.scene_id, scenes_user_data.user_id, scenes_user_data.resume_time, scenes_user_data.play_duration, scenes.title  ORDER BY COALESCE(scenes_user_data.resume_time, 0) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- path DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id GROUP BY scenes.id, folders.path, files.basename, scenes.title  ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE natural_ci_tied DESC, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- perceptual_similarity DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN files_fingerprints AS fingerprints_phash ON scenes_files.file_id = fingerprints_phash.file_id AND fingerprints_phash.type = 'phash' GROUP BY scenes.id, fingerprints_phash.type, fingerprints_phash.fingerprint, files.size, scenes.title  ORDER BY CASE WHEN fingerprints_phash.type = 'phash' THEN CAST(fingerprints_phash.fingerprint AS bigint) END DESC, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- rating DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 GROUP BY scenes.id, scenes_user_data.scene_id, scenes_user_data.user_id, scenes_user_data.rating, scenes.title  ORDER BY scenes_user_data.rating DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- favorite DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 GROUP BY scenes.id, scenes_user_data.scene_id, scenes_user_data.user_id, scenes.title  ORDER BY COALESCE(scenes_user_data.favorite, false) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- resolution DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id GROUP BY scenes.id, video_files.width, video_files.height, scenes.title  ORDER BY LEAST(video_files.width, video_files.height) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- studio DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN studios ON scenes.studio_id = studios.id GROUP BY scenes.id, studios.name, scenes.title  ORDER BY studios.name COLLATE natural_ci_tied DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- tag_count DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT COUNT(*) FROM scenes_tags AS sort WHERE sort.scene_id = scenes.id) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- title DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id LEFT JOIN files ON scenes_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id GROUP BY scenes.id, scenes.title, files.basename, folders.path  ORDER BY COALESCE(scenes.title, files.basename) COLLATE natural_ci_tied DESC, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- updated_at DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.updated_at, scenes.title  ORDER BY scenes.updated_at DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- performer_age DESC, then id
+SELECT scenes.id FROM scenes GROUP BY scenes.id, scenes.title  ORDER BY (SELECT COALESCE(MAX((COALESCE(scenes.production_date, scenes.date)::date - performers.birthdate::date)), NULL) FROM performers as performers INNER JOIN performers_scenes AS aggregation ON performers.id = aggregation.performer_id AND aggregation.scene_id = scenes.id) DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC
+-- watch_later_at DESC, then id
+SELECT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 GROUP BY scenes.id, scenes_user_data.scene_id, scenes_user_data.user_id, scenes_user_data.watch_later_at, scenes.title  ORDER BY scenes_user_data.watch_later_at DESC NULLS LAST, scenes.id ASC NULLS LAST, COALESCE(scenes.title, CAST(scenes.id as text)) COLLATE "natural_ci" ASC

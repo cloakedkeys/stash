@@ -11,9 +11,9 @@ import (
 	"github.com/stashapp/stash/pkg/models"
 )
 
-// pinSortSQL pins the SQL of every sort of a list, in both directions and with
-// no sort, so that a change to how it's put together can't change an order by
-// accident. sql returns the query for a find filter.
+// pinSortSQL pins the SQL of every sort of a list, in both directions, with no
+// sort and followed by another sort, so that a change to how it's put together
+// can't change an order by accident. sql returns the query for a find filter.
 //
 // To accept a change on purpose, run it with UPDATE_SORTS=1.
 func pinSortSQL(t *testing.T, name string, options sortOptions, sql func(ctx context.Context, findFilter *models.FindFilterType) (string, error)) {
@@ -39,6 +39,15 @@ func pinSortSQL(t *testing.T, name string, options sortOptions, sql func(ctx con
 		}
 	}
 	write("no sort", &models.FindFilterType{})
+
+	// each sort followed by another one, which only orders what it ranks the
+	// same
+	desc := models.SortDirectionEnumDesc
+	for _, sort := range options {
+		if sort != "random" {
+			write(sort+" DESC, then id", &models.FindFilterType{Sorts: []models.FindSort{{Sort: sort, Direction: &desc}, {Sort: "id"}}})
+		}
+	}
 
 	if os.Getenv("UPDATE_SORTS") == "1" {
 		require.NoError(t, os.MkdirAll("testdata", 0o755))

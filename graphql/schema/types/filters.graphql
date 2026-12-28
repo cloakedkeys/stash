@@ -14,7 +14,7 @@ input FindFilterType {
   """
   Several sorts, the most important one first, instead of sort and direction.
   Up to three, and a random one must be the last.
-  Only scenes use this for now. Other lists use sort and direction.
+  Lists of files and folders use only sort and direction.
   """
   sorts: [FindSortInput!]
 }

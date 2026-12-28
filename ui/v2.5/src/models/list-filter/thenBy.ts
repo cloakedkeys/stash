@@ -1,8 +1,4 @@
-import {
-  FilterMode,
-  FindSortInput,
-  SortDirectionEnum,
-} from "src/core/generated-graphql";
+import { FindSortInput, SortDirectionEnum } from "src/core/generated-graphql";
 
 /** A sort for the items that the sorts before it rank the same. */
 export interface IThenBy {
@@ -12,13 +8,6 @@ export interface IThenBy {
 
 /** besides the first sort. The server allows three in all. */
 export const MAX_THEN_BY = 2;
-
-// the lists whose server query takes several sorts
-const MODES = new Set<FilterMode>([FilterMode.Scenes]);
-
-export function supportsThenBy(mode: FilterMode) {
-  return MODES.has(mode);
-}
 
 /**
  * Leaves out what would have no effect: sorts that were used before, and

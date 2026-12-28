@@ -21,7 +21,6 @@ import {
   encodeThenBy,
   IThenBy,
   parseThenBy,
-  supportsThenBy,
   usableThenBy,
 } from "./thenBy";
 
@@ -623,9 +622,7 @@ export class ListFilterModel {
 
   // the sorts after the first one that are used
   public getThenBy() {
-    return supportsThenBy(this.mode)
-      ? usableThenBy(this.sortBy, this.thenBy)
-      : [];
+    return usableThenBy(this.sortBy, this.thenBy);
   }
 
   // whether one of the sorts is random
