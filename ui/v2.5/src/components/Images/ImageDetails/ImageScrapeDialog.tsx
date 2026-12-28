@@ -102,7 +102,9 @@ export const ImageScrapeDialog: React.FC<IImageScrapeDialogProps> = ({
 
   const { tags, newTags, scrapedTagsRow, linkDialog } = useScrapedTags(
     imageTags,
-    scraped.tags
+    scraped.tags,
+    undefined,
+    GQL.TagObjectType.Image
   );
 
   const [details, setDetails] = useState<ScrapeResult<string>>(

@@ -105,7 +105,9 @@ export const GroupScrapeDialog: React.FC<IGroupScrapeDialogProps> = ({
 
   const { tags, newTags, scrapedTagsRow, linkDialog } = useScrapedTags(
     groupTags,
-    scraped.tags
+    scraped.tags,
+    undefined,
+    GQL.TagObjectType.Group
   );
 
   const allFields = [

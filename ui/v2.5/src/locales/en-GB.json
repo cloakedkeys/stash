@@ -1,5 +1,6 @@
 {
   "color": "Color",
+  "hidden": "Hidden",
   "hide_from_pickers": "Hide when choosing tags",
   "list": {
     "all_results_selected": "All {count, number} results are selected.",
@@ -79,6 +80,7 @@
     "allow_temporarily": "Allow temporarily",
     "anonymise": "Anonymise",
     "apply": "Apply",
+    "apply_color_to_sub_tags": "Apply color to sub-tags",
     "apply_to_count": "Apply to {count, number} {entity}",
     "assign_stashid_to_parent_studio": "Assign Stash ID to existing parent studio and update metadata",
     "auto_tag": "Auto tag",
@@ -1325,6 +1327,7 @@
   "details": "Details",
   "developmentVersion": "Development Version",
   "dialogs": {
+    "apply_color_to_sub_tags_confirm": "Apply this tag's color to {count, plural, one {its # direct sub-tag} other {its # direct sub-tags}}?",
     "bulk_edit_ids_only": "Editing {count, number} {entity}. Current values aren't shown for a selection this large.",
     "bulk_edit_ids_only_locked": "A field locked on a scene stays unchanged on it.",
     "bulk_edit_locked_fields_warning": "{count, plural, one {# scene has} other {# scenes have}} locked fields that will not be changed.",

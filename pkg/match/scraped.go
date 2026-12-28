@@ -45,11 +45,10 @@ func (r SceneRelationships) MatchRelationships(ctx context.Context, s *models.Sc
 		}
 	}
 
-	for _, t := range s.Tags {
-		err := ScrapedTag(ctx, r.TagFinder, t, endpoint)
-		if err != nil {
-			return err
-		}
+	var err error
+	s.Tags, err = ScrapedTags(ctx, r.TagFinder, s.Tags, endpoint)
+	if err != nil {
+		return err
 	}
 
 	return nil
@@ -230,11 +229,47 @@ func ScrapedTagHierarchy(ctx context.Context, qb models.TagNameFinder, s *models
 	return ScrapedTag(ctx, qb, s.Parent, "")
 }
 
+// ScrapedTags matches each scraped tag with the tags in the database, sets
+// StoredID when a match is found, and drops any tag that matches a tag hidden
+// from pickers.
+func ScrapedTags(ctx context.Context, qb models.TagNameFinder, scrapedTags []*models.ScrapedTag, stashBoxEndpoint string) ([]*models.ScrapedTag, error) {
+	if len(scrapedTags) == 0 {
+		return scrapedTags, nil
+	}
+
+	ret := make([]*models.ScrapedTag, 0, len(scrapedTags))
+	for _, t := range scrapedTags {
+		matched, err := matchScrapedTag(ctx, qb, t, stashBoxEndpoint)
+		if err != nil {
+			return nil, err
+		}
+		if matched != nil && matched.HideFromPickers {
+			continue
+		}
+		ret = append(ret, t)
+	}
+	return ret, nil
+}
+
 // ScrapedTag matches the provided tag with the tags
 // in the database and sets the ID field if one is found.
 func ScrapedTag(ctx context.Context, qb models.TagNameFinder, s *models.ScrapedTag, stashBoxEndpoint string) error {
+	_, err := matchScrapedTag(ctx, qb, s, stashBoxEndpoint)
+	return err
+}
+
+func matchScrapedTag(ctx context.Context, qb models.TagNameFinder, s *models.ScrapedTag, stashBoxEndpoint string) (*models.Tag, error) {
+	if qb == nil {
+		return nil, nil
+	}
+
 	if s.StoredID != nil {
-		return nil
+		if getter, ok := qb.(models.TagGetter); ok {
+			if id, err := strconv.Atoi(*s.StoredID); err == nil {
+				return getter.Find(ctx, id)
+			}
+		}
+		return nil, nil
 	}
 
 	// Check if a tag with the StashID already exists
@@ -245,12 +280,12 @@ func ScrapedTag(ctx context.Context, qb models.TagNameFinder, s *models.ScrapedT
 				Endpoint: stashBoxEndpoint,
 			})
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if len(tags) > 0 {
 				id := strconv.Itoa(tags[0].ID)
 				s.StoredID = &id
-				return nil
+				return tags[0], nil
 			}
 		}
 	}
@@ -258,23 +293,23 @@ func ScrapedTag(ctx context.Context, qb models.TagNameFinder, s *models.ScrapedT
 	t, err := tag.ByName(ctx, qb, s.Name)
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if t == nil {
 		// try matching by alias
 		t, err = tag.ByAlias(ctx, qb, s.Name)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
 	if t == nil {
 		// ignore - cannot match
-		return nil
+		return nil, nil
 	}
 
 	id := strconv.Itoa(t.ID)
 	s.StoredID = &id
-	return nil
+	return t, nil
 }

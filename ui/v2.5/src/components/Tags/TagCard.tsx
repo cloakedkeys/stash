@@ -15,6 +15,7 @@ import cx from "classnames";
 import { useTagUserDataUpdate } from "src/core/StashService";
 import { RatingBanner } from "../Shared/RatingBanner";
 import { useConfigurationContext } from "src/hooks/Config";
+import { HiddenTagBadge } from "./HiddenTagBadge";
 
 interface IProps {
   tag: GQL.TagDataFragment | GQL.TagListDataFragment;
@@ -223,6 +224,11 @@ const TagCardDetails: React.FC<IProps> = PatchComponent(
 
     return (
       <>
+        {tag.hide_from_pickers && (
+          <div className="mb-1">
+            <HiddenTagBadge />
+          </div>
+        )}
         {maybeRenderDescription()}
         {maybeRenderParents()}
         {maybeRenderChildren()}

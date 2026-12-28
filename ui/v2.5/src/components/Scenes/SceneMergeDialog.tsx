@@ -654,6 +654,7 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
           title={intl.formatMessage({ id: "tags" })}
           result={tags}
           onChange={(value) => setTags(value)}
+          forType={GQL.TagObjectType.Scene}
         />
         <ScrapedTextAreaRow
           field="details"

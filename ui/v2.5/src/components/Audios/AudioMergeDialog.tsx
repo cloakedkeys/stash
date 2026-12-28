@@ -498,6 +498,7 @@ const AudioMergeDetails: React.FC<IAudioMergeDetailsProps> = ({
           title={intl.formatMessage({ id: "tags" })}
           result={tags}
           onChange={(value) => setTags(value)}
+          forType={GQL.TagObjectType.Audio}
         />
         <ScrapedTextAreaRow
           field="details"

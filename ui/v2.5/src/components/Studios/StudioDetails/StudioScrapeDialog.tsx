@@ -84,7 +84,8 @@ export const StudioScrapeDialog: React.FC<IStudioScrapeDialogProps> = ({
   const { tags, newTags, scrapedTagsRow, linkDialog } = useScrapedTags(
     studioTags,
     scraped.tags,
-    endpoint
+    endpoint,
+    GQL.TagObjectType.Studio
   );
 
   const [image, setImage] = useState<ScrapeResult<string>>(

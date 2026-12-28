@@ -60,10 +60,11 @@ export interface ITaggerContextState {
   ) => Promise<string | undefined>;
   updateStudio: (studio: GQL.StudioUpdateInput) => Promise<void>;
   linkStudio: (studio: GQL.ScrapedStudio, studioID: string) => Promise<void>;
+  /** returns true if the updated tag is hidden from pickers */
   updateTag: (
     tag: GQL.ScrapedTag,
     updateInput: GQL.TagUpdateInput
-  ) => Promise<void>;
+  ) => Promise<boolean | undefined>;
   resolveScene: (
     sceneID: string,
     index: number,
@@ -104,7 +105,7 @@ export const TaggerStateContext = React.createContext<ITaggerContextState>({
   createNewStudio: dummyValFn,
   updateStudio: dummyFn,
   linkStudio: dummyFn,
-  updateTag: dummyFn,
+  updateTag: dummyValFn,
   resolveScene: dummyFn,
   submitFingerprints: dummyFn,
   pendingFingerprintCount: 0,
@@ -560,12 +561,20 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
         },
       });
 
-      const tagID = result.data?.tagCreate?.id;
+      const created = result.data?.tagCreate;
+      const tagID = created?.id;
       if (tagID === undefined) return undefined;
 
       const newSearchResults = mapResults((r) => {
         if (!r.tags) {
           return r;
+        }
+
+        if (created?.hide_from_pickers) {
+          return {
+            ...r,
+            tags: r.tags.filter((t) => t.name !== tag.name),
+          };
         }
 
         return {
@@ -591,7 +600,7 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
         </span>
       );
 
-      return tagID;
+      return created?.hide_from_pickers ? undefined : tagID;
     } catch (e) {
       Toast.error(e);
     }
@@ -887,13 +896,17 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
     updateInput: GQL.TagUpdateInput
   ) {
     const hasRemoteID = !!tag.remote_site_id;
+    const matchesTag = (t: GQL.ScrapedTag) =>
+      (hasRemoteID && t.remote_site_id === tag.remote_site_id) ||
+      (!hasRemoteID && t.name === tag.name);
 
     try {
-      await updateTag({
+      const result = await updateTag({
         variables: {
           input: updateInput,
         },
       });
+      const hidden = !!result.data?.tagUpdate?.hide_from_pickers;
 
       const newSearchResults = mapResults((r) => {
         if (!r.tags) {
@@ -902,25 +915,18 @@ export const TaggerContext: React.FC<React.PropsWithChildren<unknown>> = ({
 
         return {
           ...r,
-          tags: r.tags.map((t) => {
-            if (
-              (hasRemoteID && t.remote_site_id === tag.remote_site_id) ||
-              (!hasRemoteID && t.name === tag.name)
-            ) {
-              return {
-                ...t,
-                stored_id: updateInput.id,
-              };
-            }
-
-            return t;
-          }),
+          tags: hidden
+            ? r.tags.filter((t) => !matchesTag(t))
+            : r.tags.map((t) =>
+                matchesTag(t) ? { ...t, stored_id: updateInput.id } : t
+              ),
         };
       });
 
       setSearchResults(newSearchResults);
 
       Toast.success(<span>Updated tag</span>);
+      return hidden;
     } catch (e) {
       Toast.error(e);
     }

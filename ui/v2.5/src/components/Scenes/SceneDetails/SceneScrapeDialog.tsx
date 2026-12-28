@@ -139,7 +139,8 @@ const _SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
   const { tags, newTags, scrapedTagsRow, linkDialog } = useScrapedTags(
     sceneTags,
     scraped.tags,
-    endpoint
+    endpoint,
+    GQL.TagObjectType.Scene
   );
 
   const [details, setDetails] = useState<ScrapeResult<string>>(
