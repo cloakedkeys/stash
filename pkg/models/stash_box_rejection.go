@@ -32,8 +32,9 @@ type SceneStashBoxRejecter interface {
 	RejectStashBoxMatch(ctx context.Context, sceneID int, endpoint, stashID string) error
 	RestoreStashBoxMatch(ctx context.Context, sceneID int, endpoint, stashID string) (bool, error)
 	// SetStashBoxMatchReport stores which fingerprints were reported for a
-	// rejection. None clears it.
-	SetStashBoxMatchReport(ctx context.Context, sceneID int, endpoint, stashID string, reported []ReportedFingerprint) error
+	// rejection. None clears it. It returns false if there is no such
+	// rejection.
+	SetStashBoxMatchReport(ctx context.Context, sceneID int, endpoint, stashID string, reported []ReportedFingerprint) (bool, error)
 	MergeStashBoxRejections(ctx context.Context, destinationID int, sourceIDs []int) error
 }
 

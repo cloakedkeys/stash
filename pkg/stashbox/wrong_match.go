@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/vektah/gqlparser/v2/ast"
+
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
 	pkgscene "github.com/stashapp/stash/pkg/scene"
@@ -143,9 +145,23 @@ func isVoteUnsupportedError(err error) bool {
 	gqlErrs, _ := graphqlErrors(err)
 	for _, e := range gqlErrs {
 		msg := strings.ToLower(e.Message)
-		if strings.Contains(msg, "vote") && (strings.Contains(msg, "not defined") || strings.Contains(msg, "unknown field") || strings.Contains(msg, "unknown type")) {
+		unknown := strings.Contains(msg, "not defined") || strings.Contains(msg, "unknown field") || strings.Contains(msg, "unknown type")
+		if !unknown {
+			continue
+		}
+		// gqlgen names the field in the path, as variable.input.vote, not in
+		// the message
+		if strings.Contains(msg, "vote") || pathEndsWith(e.Path, "vote") {
 			return true
 		}
 	}
 	return false
+}
+
+func pathEndsWith(path ast.Path, name string) bool {
+	if len(path) == 0 {
+		return false
+	}
+	last, ok := path[len(path)-1].(ast.PathName)
+	return ok && string(last) == name
 }

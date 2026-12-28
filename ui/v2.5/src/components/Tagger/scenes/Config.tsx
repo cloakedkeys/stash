@@ -20,6 +20,7 @@ import { useConfigurationContext } from "src/hooks/Config";
 import {
   ReportChoice,
   reportChoice,
+  reportChoiceOptions,
   withReportChoice,
 } from "./matchRejections";
 
@@ -333,7 +334,9 @@ const Config: React.FC<IConfigProps> = ({ show }) => {
                         })
                       }
                     >
-                      {(["ask", "always", "never"] as const).map((c) => (
+                      {reportChoiceOptions(
+                        reportChoice(config.reportWrongMatches, box.endpoint)
+                      ).map((c) => (
                         <option key={c} value={c}>
                           {intl.formatMessage({
                             id: `component_tagger.config.report_wrong_matches_${c}`,

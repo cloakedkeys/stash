@@ -51,23 +51,26 @@ func (qb *SceneStore) RestoreStashBoxMatch(ctx context.Context, sceneID int, end
 }
 
 // SetStashBoxMatchReport stores which fingerprints were reported to the
-// stash-box for a rejection. None clears it.
-func (qb *SceneStore) SetStashBoxMatchReport(ctx context.Context, sceneID int, endpoint, stashID string, reported []models.ReportedFingerprint) error {
+// stash-box for a rejection. None clears it. It returns false if there is
+// no such rejection.
+func (qb *SceneStore) SetStashBoxMatchReport(ctx context.Context, sceneID int, endpoint, stashID string, reported []models.ReportedFingerprint) (bool, error) {
 	var value interface{}
 	if len(reported) > 0 {
 		data, err := json.Marshal(reported)
 		if err != nil {
-			return err
+			return false, err
 		}
 		value = string(data)
 	}
 	q := dialect.Update(stashBoxRejectionsTable).Prepared(true).
 		Set(goqu.Record{"reported_fingerprints": value}).
 		Where(stashBoxRejectionWhere(sceneID, endpoint, stashID))
-	if _, err := exec(ctx, q); err != nil {
-		return fmt.Errorf("storing reported fingerprints: %w", err)
+	ret, err := exec(ctx, q)
+	if err != nil {
+		return false, fmt.Errorf("storing reported fingerprints: %w", err)
 	}
-	return nil
+	n, err := ret.RowsAffected()
+	return n > 0, err
 }
 
 // GetManyStashBoxRejections returns the stash-box scenes that each of the

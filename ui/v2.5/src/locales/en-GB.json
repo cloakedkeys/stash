@@ -293,7 +293,7 @@
       "mark_organized_desc": "Immediately mark the scene as Organized after the Save button is clicked.",
       "report_wrong_matches_always": "Always report",
       "report_wrong_matches_ask": "Ask each time",
-      "report_wrong_matches_desc": "Whether \"Wrong match\" also reports the match to the stash-box, as an invalid vote on the fingerprints the scene shares with it. Identify and bulk actions never report.",
+      "report_wrong_matches_desc": "Whether \"Wrong match\" also reports the match to the stash-box, as an invalid vote on the fingerprints the scene shares with it. To always report, tick \"Remember my choice\" in the Wrong match dialog. Identify and bulk actions never report.",
       "report_wrong_matches_label": "Report wrong matches",
       "report_wrong_matches_never": "Never report",
       "mark_organized_label": "Mark as Organized on save",

@@ -143,8 +143,17 @@ func (r *mutationResolver) SceneStashBoxMatchReject(ctx context.Context, input S
 				reported = append(reported, fp)
 			}
 		}
-		if err := r.repository.Scene.SetStashBoxMatchReport(ctx, scene.ID, input.StashBoxEndpoint, input.StashID, reported); err != nil {
+		stored, err := r.repository.Scene.SetStashBoxMatchReport(ctx, scene.ID, input.StashBoxEndpoint, input.StashID, reported)
+		if err != nil {
 			return err
+		}
+		if !stored {
+			// restored meanwhile: the votes went out, but nothing here knows them
+			note := "The match was restored meanwhile, so the votes sent weren't recorded and can't be taken back from here."
+			if ret.ReportNote != nil {
+				note = *ret.ReportNote + " " + note
+			}
+			ret.ReportNote = &note
 		}
 		rejection, err := r.findStashBoxRejection(ctx, scene.ID, input.StashBoxEndpoint, input.StashID)
 		if rejection != nil {

@@ -171,13 +171,26 @@ func TestReportWrongMatchFailures(t *testing.T) {
 		assert.Contains(t, got.Note, "not authorized")
 	})
 
-	t.Run("older stash-box without votes", func(t *testing.T) {
-		old := `{"errors":[{"message":"Field \"vote\" is not defined by type \"FingerprintSubmission\"."}],"data":null}`
-		box := &wrongMatchBox{fingerprints: both, answer: map[string]string{"os-1": old, phash: old}}
+	for name, old := range map[string]string{
+		"older stash-box without votes": `{"errors":[{"message":"Field \"vote\" is not defined by type \"FingerprintSubmission\"."}],"data":null}`,
+		// gqlgen checks variables first, and names the field in the path
+		"older gqlgen stash-box without votes": `{"errors":[{"message":"unknown field","path":["variable","input","vote"],"extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}],"data":null}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			box := &wrongMatchBox{fingerprints: both, answer: map[string]string{"os-1": old, phash: old}}
+			got := box.client(t).ReportWrongMatch(context.Background(), wrongMatchScene(), "box-1")
+			assert.Empty(t, got.Reported)
+			assert.Contains(t, got.Note, "doesn't accept votes")
+			assert.Len(t, box.votes, 1, "stops at the first")
+		})
+	}
+
+	t.Run("unknown field elsewhere is an ordinary failure", func(t *testing.T) {
+		other := `{"errors":[{"message":"unknown field","path":["variable","input","other"]}],"data":null}`
+		box := &wrongMatchBox{fingerprints: both, answer: map[string]string{"os-1": other}}
 		got := box.client(t).ReportWrongMatch(context.Background(), wrongMatchScene(), "box-1")
-		assert.Empty(t, got.Reported)
-		assert.Contains(t, got.Note, "doesn't accept votes")
-		assert.Len(t, box.votes, 1, "stops at the first")
+		assert.Len(t, got.Reported, 1)
+		assert.Contains(t, got.Note, "1 of 2")
 	})
 
 	t.Run("not confirmed", func(t *testing.T) {

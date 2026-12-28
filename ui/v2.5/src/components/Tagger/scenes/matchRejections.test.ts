@@ -3,6 +3,7 @@ import {
   isRejected,
   rejectionsByScene,
   reportChoice,
+  reportChoiceOptions,
   visibleResults,
   withReportChoice,
   wrongMatchAction,
@@ -83,4 +84,10 @@ it("asks unless a choice is remembered, and never with nothing to send", () => {
   expect(wrongMatchAction(2, "never")).toBe("dont_report");
   expect(wrongMatchAction(0, "ask")).toBe("dont_report");
   expect(wrongMatchAction(0, "always")).toBe("dont_report");
+});
+
+it("offers always in the settings only once the dialog chose it", () => {
+  expect(reportChoiceOptions("ask")).toEqual(["ask", "never"]);
+  expect(reportChoiceOptions("never")).toEqual(["ask", "never"]);
+  expect(reportChoiceOptions("always")).toEqual(["ask", "always", "never"]);
 });

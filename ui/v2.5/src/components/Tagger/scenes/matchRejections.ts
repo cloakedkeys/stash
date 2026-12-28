@@ -87,6 +87,15 @@ export function wrongMatchAction(
   return choice === "always" ? "report" : "ask";
 }
 
+/**
+ * The choices the settings offer for a stash-box. "Always" can only come from
+ * the dialog, so that nothing is reported before it was answered once; the
+ * settings keep it while it is chosen.
+ */
+export function reportChoiceOptions(current: ReportChoice): ReportChoice[] {
+  return current === "always" ? ["ask", "always", "never"] : ["ask", "never"];
+}
+
 export interface IReportFingerprint {
   algorithm: string;
   hash: string;

@@ -103,7 +103,16 @@ func TestSceneStashBoxRejectionReports(t *testing.T) {
 		require.Len(t, get(ids[0]), 2)
 		assert.False(t, get(ids[0])[0].Reported())
 
-		require.NoError(t, qb.SetStashBoxMatchReport(ctx, ids[0], box, "x", fps))
+		set := func(id int, stashID string, fps []models.ReportedFingerprint) bool {
+			t.Helper()
+			stored, err := qb.SetStashBoxMatchReport(ctx, id, box, stashID, fps)
+			require.NoError(t, err)
+			return stored
+		}
+		assert.True(t, set(ids[0], "x", fps))
+		// no such rejection: nothing to store it on
+		assert.False(t, set(ids[0], "missing", fps))
+		assert.False(t, set(ids[1], "x", fps))
 		for _, r := range get(ids[0]) {
 			if r.StashID == "x" {
 				assert.True(t, r.Reported())
@@ -121,7 +130,7 @@ func TestSceneStashBoxRejectionReports(t *testing.T) {
 			}
 		}
 
-		require.NoError(t, qb.SetStashBoxMatchReport(ctx, ids[0], box, "x", nil))
+		assert.True(t, set(ids[0], "x", nil))
 		for _, r := range get(ids[0]) {
 			assert.False(t, r.Reported())
 			assert.Empty(t, r.ReportedFingerprints)
