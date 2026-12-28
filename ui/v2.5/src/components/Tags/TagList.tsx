@@ -329,9 +329,12 @@ export const FilteredTagList = PatchComponent(
     }
 
     function onEdit() {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
-        <EditTagsDialog selected={selectedItems} onClose={onCloseEditDelete} />
+        <EditTagsDialog
+          selected={selectedItems}
+          onClose={onCloseEditDelete}
+          idsOnly={listSelect.allResults?.idsOnly}
+        />
       );
     }
 
@@ -433,7 +436,6 @@ export const FilteredTagList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="tag-list-operations-dropdown"
-        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

@@ -7,6 +7,8 @@ import { EditTagsDialog } from "./EditTagsDialog";
 
 vi.mock("src/core/StashService", () => ({
   useBulkTagUpdate: vi.fn(() => [vi.fn()]),
+  mutateBulkTagUpdateIDs: vi.fn(),
+  evictUpdatedTags: vi.fn(),
 }));
 
 vi.mock("src/hooks/CurrentUser", () => ({ useIsAdmin: vi.fn() }));

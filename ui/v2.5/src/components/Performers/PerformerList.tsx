@@ -585,11 +585,11 @@ export const FilteredPerformerList = PatchComponent(
     }
 
     function onEdit() {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditPerformersDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
+          idsOnly={listSelect.allResults?.idsOnly}
         />
       );
     }
@@ -686,7 +686,6 @@ export const FilteredPerformerList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="gallery-list-operations-dropdown"
-        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

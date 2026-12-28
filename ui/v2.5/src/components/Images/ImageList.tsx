@@ -625,14 +625,19 @@ export const FilteredImageList = PatchComponent(
     }
 
     const onEdit = useCallback(() => {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditImagesDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
+          idsOnly={listSelect.allResults?.idsOnly}
         />
       );
-    }, [showModal, selectedItems, onCloseEditDelete, listSelect.allResults]);
+    }, [
+      showModal,
+      selectedItems,
+      onCloseEditDelete,
+      listSelect.allResults?.idsOnly,
+    ]);
 
     const onDelete = useCallback(() => {
       if (listSelect.allResults?.blocks()) return;
@@ -729,7 +734,6 @@ export const FilteredImageList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="image-list-operations-dropdown"
-        editDisabledReason={listSelect.allResults?.blockedReason}
         deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );

@@ -4,7 +4,7 @@ import * as GQL from "src/core/generated-graphql";
 import { ChunkedRunDialog } from "../List/ChunkedRunDialog";
 import { BulkUpdateTextInput } from "../Shared/BulkUpdate";
 import { ModalComponent } from "../Shared/Modal";
-import { RatingSystem } from "../Shared/Rating/RatingSystem";
+import { BulkUpdateRating } from "../List/idsOnlyEdit";
 import { EditScenesDialog } from "./EditScenesDialog";
 
 const page = vi.hoisted(() => ({
@@ -98,8 +98,8 @@ function render() {
         .props as ComponentProps<typeof BulkUpdateTextInput>;
     },
     get rating() {
-      return field("rating").find((e) => e.type === RatingSystem)!
-        .props as ComponentProps<typeof RatingSystem>;
+      return field("rating").find((e) => e.type === BulkUpdateRating)!
+        .props as ComponentProps<typeof BulkUpdateRating>;
     },
   };
 }
@@ -127,7 +127,9 @@ describe("editing more than 1,000 scenes", () => {
       'actions.apply_to_count {"count":1001,"entity":"scenes"}'
     );
     const note = 'dialogs.bulk_edit_ids_only {"count":1001,"entity":"scenes"}';
-    expect(render().tree.some((e) => e.props.children === note)).toBe(true);
+    expect(
+      render().tree.some((e) => [e.props.children].flat().includes(note))
+    ).toBe(true);
   });
 
   it("sends only the fields that were changed, to all the ids", async () => {
@@ -154,15 +156,15 @@ describe("editing more than 1,000 scenes", () => {
   });
 
   it("sends a rating that was set", async () => {
-    render().rating.onSetRating!(60);
+    render().rating.onSetRating(60);
     const run = await apply();
     await run.apply(["1"]);
     expect(page.updateIDs.mock.calls[0][0].rating100).toBe(60);
   });
 
   it("removes the rating when it was cleared", async () => {
-    render().rating.onSetRating!(60);
-    render().rating.onSetRating!(null);
+    render().rating.onSetRating(60);
+    render().rating.onSetRating(undefined);
     const run = await apply();
     await run.apply(["1"]);
     expect(page.updateIDs.mock.calls[0][0].rating100).toBeNull();

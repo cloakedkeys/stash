@@ -16,6 +16,13 @@ mutation BulkAudioUpdate($input: BulkAudioUpdateInput!) {
   }
 }
 
+# the same, for an edit of many in parts: only the ids come back
+mutation BulkAudioUpdateIDs($input: BulkAudioUpdateInput!) {
+  bulkAudioUpdate(input: $input) {
+    id
+  }
+}
+
 mutation AudiosUpdate($input: [AudioUpdateInput!]!) {
   audiosUpdate(input: $input) {
     ...AudioData

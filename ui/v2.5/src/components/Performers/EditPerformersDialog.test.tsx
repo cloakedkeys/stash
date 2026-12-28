@@ -7,6 +7,8 @@ import { EditPerformersDialog } from "./EditPerformersDialog";
 
 vi.mock("src/core/StashService", () => ({
   useBulkPerformerUpdate: vi.fn(() => [vi.fn()]),
+  mutateBulkPerformerUpdateIDs: vi.fn(),
+  evictUpdatedPerformers: vi.fn(),
 }));
 
 vi.mock("src/hooks/CurrentUser", () => ({ useIsAdmin: vi.fn() }));

@@ -24,6 +24,13 @@ mutation BulkTagUpdate($input: BulkTagUpdateInput!) {
   }
 }
 
+# the same, for an edit of many in parts: only the ids come back
+mutation BulkTagUpdateIDs($input: BulkTagUpdateInput!) {
+  bulkTagUpdate(input: $input) {
+    id
+  }
+}
+
 mutation TagsMerge(
   $source: [ID!]!
   $destination: ID!

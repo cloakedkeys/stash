@@ -803,30 +803,125 @@ export const useBulkSceneUpdate = () =>
     },
   });
 
-// One part of an edit of many scenes. The cache is left alone until the whole
-// edit is done: see evictUpdatedScenes.
-export const mutateBulkSceneUpdateIDs = (input: GQL.BulkSceneUpdateInput) =>
-  client.mutate<GQL.BulkSceneUpdateIDsMutation>({
-    mutation: GQL.BulkSceneUpdateIDsDocument,
-    variables: { input },
-  });
+// One part of an edit of many items, with a Bulk...UpdateIDs mutation. The
+// cache is left alone until the whole edit is done: see evictUpdated.
+function mutateUpdateIDs(mutation: DocumentNode, input: object) {
+  return client.mutate({ mutation, variables: { input } });
+}
 
-// The edited scenes come back with their ids only, so the cached ones are
+// The edited items come back with their ids only, so the cached ones are
 // dropped and loaded again when they are shown.
-export function evictUpdatedScenes(ids: string[]) {
+function evictUpdated(
+  __typename: string,
+  ids: string[],
+  typeFields: Record<string, string[]>,
+  queries: DocumentNode[]
+) {
   // as the update functions of the mutations get it
   const cache = client.cache as ApolloCache<Record<string, StoreObject>>;
-  // the shown queries hear of it once, at the end, not once per scene
+  // the shown queries hear of it once, at the end, not once per item
   cache.batch({
     update() {
       for (const id of ids) {
-        cache.evict({ id: cache.identify({ __typename: "Scene", id }) });
+        cache.evict({ id: cache.identify({ __typename, id }) });
       }
-      evictTypeFields(cache, sceneMutationImpactedTypeFields);
-      evictQueries(cache, sceneMutationImpactedQueries);
+      evictTypeFields(cache, typeFields);
+      evictQueries(cache, queries);
     },
   });
 }
+
+export const mutateBulkSceneUpdateIDs = (input: GQL.BulkSceneUpdateInput) =>
+  mutateUpdateIDs(GQL.BulkSceneUpdateIDsDocument, input);
+export const evictUpdatedScenes = (ids: string[]) =>
+  evictUpdated(
+    "Scene",
+    ids,
+    sceneMutationImpactedTypeFields,
+    sceneMutationImpactedQueries
+  );
+
+export const mutateBulkAudioUpdateIDs = (input: GQL.BulkAudioUpdateInput) =>
+  mutateUpdateIDs(GQL.BulkAudioUpdateIDsDocument, input);
+export const evictUpdatedAudios = (ids: string[]) =>
+  evictUpdated(
+    "Audio",
+    ids,
+    audioMutationImpactedTypeFields,
+    audioMutationImpactedQueries
+  );
+
+export const mutateBulkGalleryUpdateIDs = (input: GQL.BulkGalleryUpdateInput) =>
+  mutateUpdateIDs(GQL.BulkGalleryUpdateIDsDocument, input);
+export const evictUpdatedGalleries = (ids: string[]) =>
+  evictUpdated(
+    "Gallery",
+    ids,
+    galleryMutationImpactedTypeFields,
+    galleryMutationImpactedQueries
+  );
+
+export const mutateBulkGroupUpdateIDs = (input: GQL.BulkGroupUpdateInput) =>
+  mutateUpdateIDs(GQL.BulkGroupUpdateIDsDocument, input);
+export const evictUpdatedGroups = (ids: string[]) =>
+  evictUpdated(
+    "Group",
+    ids,
+    groupMutationImpactedTypeFields,
+    groupMutationImpactedQueries
+  );
+
+export const mutateBulkImageUpdateIDs = (input: GQL.BulkImageUpdateInput) =>
+  mutateUpdateIDs(GQL.BulkImageUpdateIDsDocument, input);
+export const evictUpdatedImages = (ids: string[]) =>
+  evictUpdated(
+    "Image",
+    ids,
+    imageMutationImpactedTypeFields,
+    imageMutationImpactedQueries
+  );
+
+export const mutateBulkPerformerUpdateIDs = (
+  input: GQL.BulkPerformerUpdateInput
+) => mutateUpdateIDs(GQL.BulkPerformerUpdateIDsDocument, input);
+export const evictUpdatedPerformers = (ids: string[]) =>
+  evictUpdated(
+    "Performer",
+    ids,
+    performerMutationImpactedTypeFields,
+    performerMutationImpactedQueries
+  );
+
+export const mutateBulkSceneMarkerUpdateIDs = (
+  input: GQL.BulkSceneMarkerUpdateInput
+) => mutateUpdateIDs(GQL.BulkSceneMarkerUpdateIDsDocument, input);
+export const evictUpdatedSceneMarkers = (ids: string[]) =>
+  evictUpdated(
+    "SceneMarker",
+    ids,
+    sceneMarkerMutationImpactedTypeFields,
+    sceneMarkerMutationImpactedQueries
+  );
+
+export const mutateBulkStudioUpdateIDs = (input: GQL.BulkStudioUpdateInput) =>
+  mutateUpdateIDs(GQL.BulkStudioUpdateIDsDocument, input);
+export const evictUpdatedStudios = (ids: string[]) =>
+  evictUpdated(
+    "Studio",
+    ids,
+    studioMutationImpactedTypeFields,
+    studioMutationImpactedQueries
+  );
+
+export const mutateBulkTagUpdateIDs = (input: GQL.BulkTagUpdateInput) =>
+  mutateUpdateIDs(GQL.BulkTagUpdateIDsDocument, input);
+export const evictUpdatedTags = (ids: string[]) =>
+  evictUpdated(
+    "Tag",
+    ids,
+    tagMutationImpactedTypeFields,
+    tagMutationImpactedQueries
+  );
 
 export const useScenesUpdate = (input: GQL.SceneUpdateInput[]) =>
   GQL.useScenesUpdateMutation({
