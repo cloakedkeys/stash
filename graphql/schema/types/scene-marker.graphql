@@ -60,6 +60,10 @@ input BulkSceneMarkerUpdateInput {
   title: String
   primary_tag_id: ID
   tag_ids: BulkUpdateIds
+  "The markers' own performers"
+  performer_ids: BulkUpdateIds
+  "The current user's rating, 1 to 100"
+  rating100: Int
 }
 
 "The current user's own rating for a marker"

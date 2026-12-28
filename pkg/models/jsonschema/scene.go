@@ -12,13 +12,18 @@ import (
 )
 
 type SceneMarker struct {
-	Title      string        `json:"title,omitempty"`
-	Seconds    string        `json:"seconds,omitempty"`
-	EndSeconds string        `json:"end_seconds,omitempty"`
-	PrimaryTag string        `json:"primary_tag,omitempty"`
-	Tags       []string      `json:"tags,omitempty"`
-	CreatedAt  json.JSONTime `json:"created_at,omitempty"`
-	UpdatedAt  json.JSONTime `json:"updated_at,omitempty"`
+	Title      string   `json:"title,omitempty"`
+	Seconds    string   `json:"seconds,omitempty"`
+	EndSeconds string   `json:"end_seconds,omitempty"`
+	PrimaryTag string   `json:"primary_tag,omitempty"`
+	Tags       []string `json:"tags,omitempty"`
+	// the marker's own performers, by name
+	Performers []string `json:"performers,omitempty"`
+	// the exporting user's rating, 1-100, and O-count, as for scenes
+	Rating    int           `json:"rating,omitempty"`
+	OCounter  int           `json:"o_counter,omitempty"`
+	CreatedAt json.JSONTime `json:"created_at,omitempty"`
+	UpdatedAt json.JSONTime `json:"updated_at,omitempty"`
 }
 
 type SceneFile struct {

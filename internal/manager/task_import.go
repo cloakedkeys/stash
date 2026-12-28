@@ -852,6 +852,7 @@ func (t *ImportTask) ImportScenes(ctx context.Context) {
 					MissingRefBehaviour: t.MissingRefBehaviour,
 					ReaderWriter:        r.SceneMarker,
 					TagWriter:           r.Tag,
+					PerformerWriter:     r.Performer,
 				}
 
 				if err := performImport(ctx, markerImporter, t.DuplicateBehaviour); err != nil {

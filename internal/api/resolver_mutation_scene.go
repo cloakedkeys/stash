@@ -1108,6 +1108,14 @@ func (r *mutationResolver) BulkSceneMarkerUpdate(ctx context.Context, input Bulk
 		return nil, fmt.Errorf("converting tag ids: %w", err)
 	}
 
+	partial.PerformerIDs, err = translator.updateIdsBulk(input.PerformerIds, "performer_ids")
+	if err != nil {
+		return nil, fmt.Errorf("converting performer ids: %w", err)
+	}
+
+	// the current user's own, for each marker
+	partial.Rating = translator.optionalInt(input.Rating100, "rating100")
+
 	ret := []*models.SceneMarker{}
 
 	// Start the transaction and save the performers
@@ -1116,6 +1124,12 @@ func (r *mutationResolver) BulkSceneMarkerUpdate(ctx context.Context, input Bulk
 
 		if partial.PrimaryTagID.Set && !partial.PrimaryTagID.Null {
 			if err := userDataObjectExists(ctx, r.repository.Tag.Find, "tag", partial.PrimaryTagID.Value); err != nil {
+				return err
+			}
+		}
+		// removing a performer that doesn't exist removes nothing, as with tags
+		if partial.PerformerIDs != nil && partial.PerformerIDs.Mode != models.RelationshipUpdateModeRemove {
+			if err := objectsExist(ctx, r.repository.Performer.FindMany, partial.PerformerIDs.IDs); err != nil {
 				return err
 			}
 		}
@@ -1142,6 +1156,10 @@ func (r *mutationResolver) BulkSceneMarkerUpdate(ctx context.Context, input Bulk
 		return nil
 	}); err != nil {
 		return nil, err
+	}
+
+	for _, m := range ret {
+		loaders.InvalidateSceneMarkerPerformers(ctx, m.ID)
 	}
 
 	// execute post hooks outside of txn

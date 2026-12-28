@@ -345,3 +345,62 @@ func TestSceneMarkerUserDataOnDatabase(t *testing.T) {
 	body = request(viewer, `mutation { sceneMarkerIncrementO(id:"999") }`)
 	require.Contains(t, body, `"message":"scene marker with id 999 not found"`)
 }
+
+// bulkSceneMarkerUpdate adds, removes and sets the markers' own performers, and
+// sets the caller's rating of each. Runs on SQLite, or PostgreSQL when
+// PGSQL_TEST is set.
+func TestBulkSceneMarkerPerformersAndRatingOnDatabase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := openUserDataTestDatabase(ctx, t)
+
+	editor := models.User{Username: "editor", Roles: models.Roles{models.RoleEnumModify}}
+	other := models.User{Username: "other", Roles: models.Roles{models.RoleEnumModify}}
+	sc := models.Scene{Title: "A scene"}
+	tg := models.Tag{Name: "A tag"}
+	p1 := models.Performer{Name: "P1"}
+	p2 := models.Performer{Name: "P2"}
+	var m1, m2 models.SceneMarker
+	require.NoError(t, txn.WithTxn(ctx, db, func(ctx context.Context) error {
+		require.NoError(t, db.User().Create(ctx, &editor, ""))
+		require.NoError(t, db.User().Create(ctx, &other, ""))
+		require.NoError(t, db.Scene().Create(ctx, &sc, nil))
+		require.NoError(t, db.Tag().Create(ctx, &models.CreateTagInput{Tag: &tg}))
+		for _, p := range []*models.Performer{&p1, &p2} {
+			require.NoError(t, db.Performer().Create(ctx, &models.CreatePerformerInput{Performer: p}))
+		}
+		m1 = models.SceneMarker{SceneID: sc.ID, PrimaryTagID: tg.ID, Seconds: 1, PerformerIDs: models.NewRelatedIDs([]int{p1.ID})}
+		m2 = models.SceneMarker{SceneID: sc.ID, PrimaryTagID: tg.ID, Seconds: 2}
+		require.NoError(t, db.SceneMarker().Create(ctx, &m1))
+		return db.SceneMarker().Create(ctx, &m2)
+	}))
+
+	repo := db.Repository()
+	r := &Resolver{repository: repo, hookExecutor: &mockHookExecutor{}}
+	srv := newTestGraphQLServer(r)
+	srv.AroundFields(r.LibraryLimitMiddleware)
+	gql := loaders.Middleware{Repository: repo}.Middleware(srv)
+	f := fmt.Sprintf
+	bulk := func(u models.User, input string) string {
+		t.Helper()
+		return customFieldsRequest(t, gql, u, f(`mutation { bulkSceneMarkerUpdate(input:{ids:["%d","%d"],%s}) { performers { name } rating100 } }`, m1.ID, m2.ID, input), "{}")
+	}
+
+	body := bulk(editor, f(`performer_ids:{ids:["%d"],mode:ADD}`, p2.ID))
+	require.JSONEq(t, `{"data":{"bulkSceneMarkerUpdate":[{"performers":[{"name":"P1"},{"name":"P2"}],"rating100":null},{"performers":[{"name":"P2"}],"rating100":null}]}}`, body)
+
+	body = bulk(editor, f(`performer_ids:{ids:["%d"],mode:REMOVE},rating100:40`, p1.ID))
+	require.JSONEq(t, `{"data":{"bulkSceneMarkerUpdate":[{"performers":[{"name":"P2"}],"rating100":40},{"performers":[{"name":"P2"}],"rating100":40}]}}`, body)
+
+	// the other user's rating is their own
+	body = bulk(other, `rating100:90`)
+	require.JSONEq(t, `{"data":{"bulkSceneMarkerUpdate":[{"performers":[{"name":"P2"}],"rating100":90},{"performers":[{"name":"P2"}],"rating100":90}]}}`, body)
+
+	body = bulk(editor, f(`performer_ids:{ids:["%d"],mode:SET}`, p1.ID))
+	require.JSONEq(t, `{"data":{"bulkSceneMarkerUpdate":[{"performers":[{"name":"P1"}],"rating100":40},{"performers":[{"name":"P1"}],"rating100":40}]}}`, body)
+
+	body = bulk(editor, `performer_ids:{ids:["999"],mode:ADD}`)
+	require.Contains(t, body, `"message":"performer with id 999 not found"`)
+	body = bulk(editor, `performer_ids:{ids:["999"],mode:REMOVE}`)
+	require.NotContains(t, body, "errors", body)
+}

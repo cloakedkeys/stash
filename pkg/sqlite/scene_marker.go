@@ -218,6 +218,7 @@ func (qb *SceneMarkerStore) UpdatePartial(ctx context.Context, id int, partial m
 	// the current user's own
 	userData := updateRecord{Record: make(exp.Record)}
 	userData.setNullInt("rating", partial.Rating)
+	userData.setInt("o_counter", partial.OCounter)
 	if err := sceneMarkerUserData.upsert(ctx, id, goqu.Record(userData.Record)); err != nil {
 		return nil, err
 	}
