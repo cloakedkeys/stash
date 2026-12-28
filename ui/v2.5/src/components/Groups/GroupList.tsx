@@ -298,11 +298,11 @@ export const FilteredGroupList = PatchComponent(
     }
 
     function onEdit() {
-      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditGroupsDialog
           selected={selectedItems}
           onClose={onCloseEditDelete}
+          idsOnly={listSelect.allResults?.idsOnly}
         />
       );
     }
@@ -378,7 +378,6 @@ export const FilteredGroupList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="group-list-operations-dropdown"
-        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

@@ -1,13 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { Form } from "react-bootstrap";
 import { useIntl } from "react-intl";
-import { useBulkPerformerUpdate } from "src/core/StashService";
+import {
+  evictUpdatedPerformers,
+  mutateBulkPerformerUpdateIDs,
+  useBulkPerformerUpdate,
+} from "src/core/StashService";
+import { BulkUpdateRating, useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "../Shared/Modal";
 import { useToast } from "src/hooks/Toast";
 import { useIsAdmin } from "src/hooks/CurrentUser";
 import { MultiSet } from "../Shared/MultiSet";
-import { RatingSystem } from "../Shared/Rating/RatingSystem";
 import {
   getAggregateInputValue,
   getAggregateState,
@@ -36,6 +40,9 @@ import { getDateError } from "src/utils/yup";
 interface IListOperationProps {
   selected: GQL.SlimPerformerDataFragment[];
   onClose: (applied: boolean) => void;
+  // Only the ids of the selected items are loaded, so their current values
+  // aren't shown, and the edit is sent in parts.
+  idsOnly?: boolean;
 }
 
 const performerFields = [
@@ -62,6 +69,9 @@ const performerFields = [
   "ignore_auto_tag",
   "organized",
 ];
+
+// what the current values are worked out from when only ids are loaded
+const noItems: never[] = [];
 
 export const EditPerformersDialog: React.FC<IListOperationProps> = (
   props: IListOperationProps
@@ -90,6 +100,20 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
   const circumcisedOptions = [""].concat(circumcisedStrings);
 
   const unsetDisabled = props.selected.length < 2;
+
+  const edit = useIdsOnlyEdit({
+    idsOnly: props.idsOnly,
+    count: props.selected.length,
+    singularId: "performer",
+    pluralId: "performers",
+    typeName: "performer",
+    icon: faPencilAlt,
+    mutate: mutateBulkPerformerUpdateIDs,
+    evict: evictUpdatedPerformers,
+    onClose: props.onClose,
+  });
+  const { idsOnly } = edit;
+  const loaded = idsOnly ? noItems : props.selected;
 
   const [updatePerformers] = useBulkPerformerUpdate(getPerformerInput());
 
@@ -134,7 +158,7 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
 
     // we don't have unset functionality for the rating star control
     // so need to determine if we are setting a rating or not
-    performerInput.rating100 = getAggregateInputValue(
+    performerInput.rating100 = edit.ratingInput(
       updateInput.rating100,
       aggregateState.rating100
     );
@@ -171,6 +195,11 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
   }
 
   async function onSave() {
+    if (idsOnly) {
+      edit.start(getPerformerInput());
+      return;
+    }
+
     setIsUpdating(true);
     try {
       await updatePerformers();
@@ -194,7 +223,7 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
   useEffect(() => {
     const updateState: GQL.BulkPerformerUpdateInput = {};
 
-    const state = props.selected;
+    const state = loaded;
     let updateTagIds: string[] = [];
     let updateHeight: string | undefined | null;
     let updateWeight: string | undefined | null;
@@ -239,11 +268,12 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
     setWeight(updateWeight);
     setAggregateState(updateState);
     setUpdateInput(updateState);
-  }, [props.selected]);
+  }, [loaded]);
 
   function render() {
-    // sfw class needs to be set because it is outside body
+    if (edit.runDialog) return edit.runDialog;
 
+    // sfw class needs to be set because it is outside body
     return (
       <ModalComponent
         dialogClassName={cx("edit-performers-dialog", {
@@ -251,17 +281,10 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
         })}
         show
         icon={faPencilAlt}
-        header={intl.formatMessage(
-          { id: "dialogs.edit_entity_count_title" },
-          {
-            count: props?.selected?.length ?? 1,
-            singularEntity: intl.formatMessage({ id: "performer" }),
-            pluralEntity: intl.formatMessage({ id: "performers" }),
-          }
-        )}
+        header={edit.header}
         accept={{
           onClick: onSave,
-          text: intl.formatMessage({ id: "actions.apply" }),
+          text: edit.applyText,
         }}
         disabled={isUpdating || !!birthdateError || !!deathDateError}
         cancel={{
@@ -271,14 +294,22 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
         }}
         isRunning={isUpdating}
       >
+        {edit.note()}
         <Form>
           <BulkUpdateFormGroup name="rating">
-            <RatingSystem
+            <BulkUpdateRating
               value={updateInput.rating100}
-              onSetRating={(value) =>
-                setUpdateField({ rating100: value ?? undefined })
-              }
+              idsOnly={idsOnly}
+              changed={edit.ratingChanged}
               disabled={isUpdating}
+              onSetRating={(value) => {
+                setUpdateField({ rating100: value });
+                edit.setRatingChanged(true);
+              }}
+              onUnset={() => {
+                setUpdateField({ rating100: undefined });
+                edit.setRatingChanged(false);
+              }}
             />
           </BulkUpdateFormGroup>
 
@@ -485,6 +516,7 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
               mode={tagIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(tagIds.mode, "tags")}
           </BulkUpdateFormGroup>
 
           {isAdmin && (

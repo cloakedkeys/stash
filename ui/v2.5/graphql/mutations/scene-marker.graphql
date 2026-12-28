@@ -50,6 +50,13 @@ mutation BulkSceneMarkerUpdate($input: BulkSceneMarkerUpdateInput!) {
   }
 }
 
+# the same, for an edit of many in parts: only the ids come back
+mutation BulkSceneMarkerUpdateIDs($input: BulkSceneMarkerUpdateInput!) {
+  bulkSceneMarkerUpdate(input: $input) {
+    id
+  }
+}
+
 mutation SceneMarkerDestroy($id: ID!) {
   sceneMarkerDestroy(id: $id)
 }

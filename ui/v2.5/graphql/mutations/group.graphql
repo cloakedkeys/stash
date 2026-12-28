@@ -16,6 +16,13 @@ mutation BulkGroupUpdate($input: BulkGroupUpdateInput!) {
   }
 }
 
+# the same, for an edit of many in parts: only the ids come back
+mutation BulkGroupUpdateIDs($input: BulkGroupUpdateInput!) {
+  bulkGroupUpdate(input: $input) {
+    id
+  }
+}
+
 mutation GroupDestroy($id: ID!) {
   groupDestroy(input: { id: $id })
 }

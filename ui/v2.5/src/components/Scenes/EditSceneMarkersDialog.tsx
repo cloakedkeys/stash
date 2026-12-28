@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Form } from "react-bootstrap";
 import { useIntl } from "react-intl";
-import { useBulkSceneMarkerUpdate } from "src/core/StashService";
+import {
+  evictUpdatedSceneMarkers,
+  mutateBulkSceneMarkerUpdateIDs,
+  useBulkSceneMarkerUpdate,
+} from "src/core/StashService";
+import { useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "../Shared/Modal";
 import { useToast } from "src/hooks/Toast";
@@ -17,9 +22,15 @@ import { TagSelect } from "../Shared/Select";
 interface IListOperationProps {
   selected: GQL.SceneMarkerDataFragment[];
   onClose: (applied: boolean) => void;
+  // Only the ids of the selected items are loaded, so their current values
+  // aren't shown, and the edit is sent in parts.
+  idsOnly?: boolean;
 }
 
 const scenemarkerFields = ["title"];
+
+// what the current values are worked out from when only ids are loaded
+const noItems: never[] = [];
 
 export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
   props: IListOperationProps
@@ -40,6 +51,20 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
 
   const unsetDisabled = props.selected.length < 2;
 
+  const edit = useIdsOnlyEdit({
+    idsOnly: props.idsOnly,
+    count: props.selected.length,
+    singularId: "marker",
+    pluralId: "markers",
+    typeName: "scene marker",
+    icon: faPencilAlt,
+    mutate: mutateBulkSceneMarkerUpdateIDs,
+    evict: evictUpdatedSceneMarkers,
+    onClose: props.onClose,
+  });
+  const { idsOnly } = edit;
+  const loaded = idsOnly ? noItems : props.selected;
+
   const [updateSceneMarkers] = useBulkSceneMarkerUpdate();
 
   // Network state
@@ -47,7 +72,7 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
 
   const aggregateState = useMemo(() => {
     const updateState: Partial<GQL.BulkSceneMarkerUpdateInput> = {};
-    const state = props.selected;
+    const state = loaded;
     let updateTagIds: string[] = [];
     let first = true;
 
@@ -74,7 +99,7 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
     });
 
     return { state: updateState, tagIds: updateTagIds };
-  }, [props.selected]);
+  }, [loaded]);
 
   // update initial state from aggregate
   useEffect(() => {
@@ -95,6 +120,11 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
   }
 
   async function onSave() {
+    if (idsOnly) {
+      edit.start(getSceneMarkerInput());
+      return;
+    }
+
     setIsUpdating(true);
     try {
       await updateSceneMarkers({
@@ -118,22 +148,17 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
   }
 
   function render() {
+    if (edit.runDialog) return edit.runDialog;
+
     return (
       <ModalComponent
         dialogClassName="edit-scenemarkers-dialog"
         show
         icon={faPencilAlt}
-        header={intl.formatMessage(
-          { id: "dialogs.edit_entity_count_title" },
-          {
-            count: props?.selected?.length ?? 1,
-            singularEntity: intl.formatMessage({ id: "marker" }),
-            pluralEntity: intl.formatMessage({ id: "markers" }),
-          }
-        )}
+        header={edit.header}
         accept={{
           onClick: onSave,
-          text: intl.formatMessage({ id: "actions.apply" }),
+          text: edit.applyText,
         }}
         cancel={{
           onClick: () => props.onClose(false),
@@ -142,6 +167,7 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
         }}
         isRunning={isUpdating}
       >
+        {edit.note()}
         <Form>
           <BulkUpdateFormGroup name="title">
             <BulkUpdateTextInput
@@ -175,6 +201,7 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
               mode={tagIds.mode}
               menuPortalTarget={document.body}
             />
+            {edit.setWarning(tagIds.mode, "tags")}
           </BulkUpdateFormGroup>
         </Form>
       </ModalComponent>

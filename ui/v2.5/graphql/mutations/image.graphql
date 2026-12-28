@@ -10,6 +10,13 @@ mutation BulkImageUpdate($input: BulkImageUpdateInput!) {
   }
 }
 
+# the same, for an edit of many in parts: only the ids come back
+mutation BulkImageUpdateIDs($input: BulkImageUpdateInput!) {
+  bulkImageUpdate(input: $input) {
+    id
+  }
+}
+
 mutation ImagesUpdate($input: [ImageUpdateInput!]!) {
   imagesUpdate(input: $input) {
     ...SlimImageData

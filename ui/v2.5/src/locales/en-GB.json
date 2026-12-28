@@ -1296,7 +1296,8 @@
   "details": "Details",
   "developmentVersion": "Development Version",
   "dialogs": {
-    "bulk_edit_ids_only": "Editing {count, number} {entity}. Current values aren't shown for a selection this large. A field locked on an item stays unchanged on it.",
+    "bulk_edit_ids_only": "Editing {count, number} {entity}. Current values aren't shown for a selection this large.",
+    "bulk_edit_ids_only_locked": "A field locked on a scene stays unchanged on it.",
     "bulk_edit_locked_fields_warning": "{count, plural, one {# scene has} other {# scenes have}} locked fields that will not be changed.",
     "bulk_edit_set_replaces": "Replaces the {field} on all {count, number} {entity}.",
     "clear_o_history_confirm": "Are you sure you want to clear the O history?",

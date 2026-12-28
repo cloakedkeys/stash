@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Form } from "react-bootstrap";
+import { Alert, Form } from "react-bootstrap";
 import { useIntl } from "react-intl";
 import {
   evictUpdatedScenes,
@@ -12,19 +12,15 @@ import { ModalComponent } from "../Shared/Modal";
 import { MultiSet } from "../Shared/MultiSet";
 import { useToast } from "src/hooks/Toast";
 import { useIsAdmin } from "src/hooks/CurrentUser";
-import { RatingSystem } from "../Shared/Rating/RatingSystem";
 import {
-  getAggregateInputValue,
   getAggregateGroupIds,
   getAggregatePerformerIds,
   getAggregateStateObject,
   getAggregateTagIds,
   getAggregateStudioId,
 } from "src/utils/bulkUpdate";
-import { faBan, faPencilAlt } from "@fortawesome/free-solid-svg-icons";
-import { Icon } from "../Shared/Icon";
-import { ChunkedRunDialog } from "../List/ChunkedRunDialog";
-import { EDIT_CHUNK_SIZE, notFound } from "../List/chunkRunner";
+import { faPencilAlt } from "@fortawesome/free-solid-svg-icons";
+import { BulkUpdateRating, useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import { IndeterminateCheckbox } from "../Shared/IndeterminateCheckbox";
 import { BulkUpdateFormGroup, BulkUpdateTextInput } from "../Shared/BulkUpdate";
 import { BulkUpdateDateInput } from "../Shared/DateInput";
@@ -39,17 +35,8 @@ interface IListOperationProps {
   idsOnly?: boolean;
 }
 
-const noAggregate: {
-  state: Partial<GQL.BulkSceneUpdateInput>;
-  tagIds: string[];
-  performerIds: string[];
-  groupIds: string[];
-} = {
-  state: {},
-  tagIds: [],
-  performerIds: [],
-  groupIds: [],
-};
+// what the current values are worked out from when only ids are loaded
+const noItems: never[] = [];
 
 const sceneFields = [
   "favorite",
@@ -104,14 +91,21 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
     mode: GQL.BulkUpdateIdMode.Add,
   });
 
-  const idsOnly = !!props.idsOnly;
-  const count = props.selected.length;
-  const unsetDisabled = count < 2;
+  const unsetDisabled = props.selected.length < 2;
 
-  // what the rating is without values to compare with: changed or not
-  const [ratingChanged, setRatingChanged] = useState(false);
-  // the edit, once it is applied in parts
-  const [runInput, setRunInput] = useState<GQL.BulkSceneUpdateInput>();
+  const edit = useIdsOnlyEdit({
+    idsOnly: props.idsOnly,
+    count: props.selected.length,
+    singularId: "scene",
+    pluralId: "scenes",
+    typeName: "scene",
+    icon: faPencilAlt,
+    mutate: mutateBulkSceneUpdateIDs,
+    evict: evictUpdatedScenes,
+    onClose: props.onClose,
+  });
+  const { idsOnly } = edit;
+  const loaded = idsOnly ? noItems : props.selected;
 
   const [updateScenes] = useBulkSceneUpdate();
 
@@ -119,13 +113,12 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
   const [isUpdating, setIsUpdating] = useState(false);
 
   const aggregateState = useMemo(() => {
-    if (idsOnly) return noAggregate;
     const updateState: Partial<GQL.BulkSceneUpdateInput> = {};
-    const state = props.selected;
-    updateState.studio_id = getAggregateStudioId(props.selected);
-    const updateTagIds = getAggregateTagIds(props.selected);
-    const updatePerformerIds = getAggregatePerformerIds(props.selected);
-    const updateGroupIds = getAggregateGroupIds(props.selected);
+    const state = loaded;
+    updateState.studio_id = getAggregateStudioId(loaded);
+    const updateTagIds = getAggregateTagIds(loaded);
+    const updatePerformerIds = getAggregatePerformerIds(loaded);
+    const updateGroupIds = getAggregateGroupIds(loaded);
     let first = true;
 
     state.forEach((scene: GQL.SlimSceneDataFragment) => {
@@ -139,7 +132,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
       performerIds: updatePerformerIds,
       groupIds: updateGroupIds,
     };
-  }, [props.selected, idsOnly]);
+  }, [loaded]);
 
   // update initial state from aggregate
   useEffect(() => {
@@ -220,14 +213,10 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
 
     // we don't have unset functionality for the rating star control
     // so need to determine if we are setting a rating or not
-    sceneInput.rating100 = idsOnly
-      ? ratingChanged
-        ? (updateInput.rating100 ?? null)
-        : undefined
-      : getAggregateInputValue(
-          updateInput.rating100,
-          aggregateState.state.rating100
-        );
+    sceneInput.rating100 = edit.ratingInput(
+      updateInput.rating100,
+      aggregateState.state.rating100
+    );
 
     // organized may only be changed by administrators
     if (!isAdmin) {
@@ -239,7 +228,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
 
   async function onSave() {
     if (idsOnly) {
-      setRunInput(getSceneInput());
+      edit.start(getSceneInput());
       return;
     }
 
@@ -268,108 +257,17 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
     setIsUpdating(false);
   }
 
-  const header = intl.formatMessage(
-    { id: "dialogs.edit_entity_count_title" },
-    {
-      count: props?.selected?.length ?? 1,
-      singularEntity: intl.formatMessage({ id: "scene" }),
-      pluralEntity: intl.formatMessage({ id: "scenes" }),
-    }
-  );
-  const pluralEntity = intl.formatMessage({ id: "scenes" }).toLocaleLowerCase();
-
-  // Overwrite replaces the values of every scene, which aren't shown
-  function renderSetWarning(ids: GQL.BulkUpdateIds, field: string) {
-    if (!idsOnly || ids.mode !== GQL.BulkUpdateIdMode.Set) return;
-    return (
-      <Form.Text className="text-warning">
-        {intl.formatMessage(
-          { id: "dialogs.bulk_edit_set_replaces" },
-          {
-            field: intl.formatMessage({ id: field }).toLocaleLowerCase(),
-            count,
-            entity: pluralEntity,
-          }
-        )}
-      </Form.Text>
-    );
-  }
-
-  function renderRating() {
-    const rating = (
-      <RatingSystem
-        value={updateInput.rating100}
-        onSetRating={(value) => {
-          setUpdateField({ rating100: value ?? undefined });
-          setRatingChanged(true);
-        }}
-        disabled={isUpdating}
-      />
-    );
-    if (!idsOnly) return rating;
-
-    // as the text fields show it
-    const state = !ratingChanged
-      ? "existing_value"
-      : updateInput.rating100 === undefined
-        ? "empty_value"
-        : undefined;
-    return (
-      <div className="d-flex align-items-center bulk-update-rating">
-        {rating}
-        {state && (
-          <span className="text-muted ml-2">
-            {`<${intl.formatMessage({ id: state })}>`}
-          </span>
-        )}
-        {ratingChanged && (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="ml-2"
-            onClick={() => {
-              setUpdateField({ rating100: undefined });
-              setRatingChanged(false);
-            }}
-            title={intl.formatMessage({ id: "actions.unset" })}
-          >
-            <Icon icon={faBan} />
-          </Button>
-        )}
-      </div>
-    );
-  }
-
   function render() {
-    if (runInput) {
-      return (
-        <ChunkedRunDialog
-          header={header}
-          icon={faPencilAlt}
-          ids={runInput.ids ?? []}
-          apply={(ids) => mutateBulkSceneUpdateIDs({ ...runInput, ids })}
-          chunkSize={EDIT_CHUNK_SIZE}
-          isMissing={notFound("scene")}
-          pluralEntity={pluralEntity}
-          onDone={() => evictUpdatedScenes(runInput.ids ?? [])}
-          onClose={props.onClose}
-        />
-      );
-    }
+    if (edit.runDialog) return edit.runDialog;
 
     return (
       <ModalComponent
         show
         icon={faPencilAlt}
-        header={header}
+        header={edit.header}
         accept={{
           onClick: onSave,
-          text: idsOnly
-            ? intl.formatMessage(
-                { id: "actions.apply_to_count" },
-                { count, entity: pluralEntity }
-              )
-            : intl.formatMessage({ id: "actions.apply" }),
+          text: edit.applyText,
         }}
         disabled={isUpdating || !!dateError || !!productionDateError}
         cancel={{
@@ -387,13 +285,8 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
             )}
           </Alert>
         )}
-        {idsOnly && (
-          <Alert variant="info">
-            {intl.formatMessage(
-              { id: "dialogs.bulk_edit_ids_only" },
-              { count, entity: pluralEntity }
-            )}
-          </Alert>
+        {edit.note(
+          intl.formatMessage({ id: "dialogs.bulk_edit_ids_only_locked" })
         )}
         <Form>
           <Form.Group controlId="favorite">
@@ -404,7 +297,20 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
             />
           </Form.Group>
           <BulkUpdateFormGroup name="rating">
-            {renderRating()}
+            <BulkUpdateRating
+              value={updateInput.rating100}
+              idsOnly={idsOnly}
+              changed={edit.ratingChanged}
+              disabled={isUpdating}
+              onSetRating={(value) => {
+                setUpdateField({ rating100: value });
+                edit.setRatingChanged(true);
+              }}
+              onUnset={() => {
+                setUpdateField({ rating100: undefined });
+                edit.setRatingChanged(false);
+              }}
+            />
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="scene_code">
@@ -473,7 +379,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
               mode={performerIds.mode}
               menuPortalTarget={document.body}
             />
-            {renderSetWarning(performerIds, "performers")}
+            {edit.setWarning(performerIds.mode, "performers")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="groups" inline={false}>
@@ -491,7 +397,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
               mode={groupIds.mode}
               menuPortalTarget={document.body}
             />
-            {renderSetWarning(groupIds, "groups")}
+            {edit.setWarning(groupIds.mode, "groups")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="tags" inline={false}>
@@ -509,7 +415,7 @@ export const EditScenesDialog: React.FC<IListOperationProps> = (
               mode={tagIds.mode}
               menuPortalTarget={document.body}
             />
-            {renderSetWarning(tagIds, "tags")}
+            {edit.setWarning(tagIds.mode, "tags")}
           </BulkUpdateFormGroup>
 
           <BulkUpdateFormGroup name="details" inline={false}>
