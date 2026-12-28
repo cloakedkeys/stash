@@ -120,12 +120,13 @@ export const Task: React.FC<IJob> = ({ job }) => {
       job.progress !== undefined &&
       job.progress !== null
     ) {
-      const progress = job.progress * 100;
+      // whole percents, so a screen reader doesn't read 12.3456
+      const progress = Math.round(job.progress * 100);
       return (
         <div className="d-flex align-items-center">
           <ProgressBar animated className="flex-grow-1" now={progress} />
           <span className="ml-2 text-nowrap" aria-hidden="true">
-            {progress.toFixed(0)}%
+            {progress}%
           </span>
         </div>
       );
