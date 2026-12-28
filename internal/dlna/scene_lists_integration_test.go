@@ -258,8 +258,19 @@ func TestSavedFiltersOnDatabase(t *testing.T) {
 			by int
 		}{
 			{models.SavedFilter{Name: "tagged", ObjectFilter: tagged, FindFilter: &models.FindFilterType{Sort: str("rating"), Direction: &desc}}, user.ID},
+			{models.SavedFilter{Name: "tied", FindFilter: &models.FindFilterType{
+				Sort:      str("tag_count"),
+				Direction: &desc,
+				Sorts: []models.FindSort{
+					{Sort: "tag_count", Direction: &desc},
+					{Sort: "rating", Direction: &desc},
+				},
+			}}, user.ID},
 			{models.SavedFilter{Name: "search", ObjectFilter: tagged, FindFilter: &models.FindFilterType{Q: str("a"), Sort: str("title")}}, user.ID},
 			{models.SavedFilter{Name: "random", FindFilter: &models.FindFilterType{Sort: str("random")}}, user.ID},
+			{models.SavedFilter{Name: "bad sorts", FindFilter: &models.FindFilterType{
+				Sorts: []models.FindSort{{Sort: "random_1"}, {Sort: "rating"}},
+			}}, user.ID},
 			{models.SavedFilter{Name: "unknown", ObjectFilter: map[string]interface{}{"future": map[string]interface{}{"value": "x"}}}, user.ID},
 			{models.SavedFilter{Name: "images", Mode: models.FilterModeImages}, user.ID},
 			{models.SavedFilter{Name: "private"}, other.ID},
@@ -286,11 +297,12 @@ func TestSavedFiltersOnDatabase(t *testing.T) {
 	}
 
 	assert.Contains(t, titles(me.getRootObjects()), "saved filters")
-	assert.Equal(t, []string{"random", "search", "tagged"}, titles(me.getSavedFilters()))
+	assert.Equal(t, []string{"random", "search", "tagged", "tied"}, titles(me.getSavedFilters()))
 	assert.Equal(t, []string{"b four", "a two", "a one"}, browse("tagged"), "by rating, with the sub-tag")
+	assert.Equal(t, []string{"b four", "a two", "a one", "a three"}, browse("tied"), "by tag count, then by rating")
 	assert.Equal(t, []string{"a one", "a two"}, browse("search"))
 	assert.ElementsMatch(t, []string{"a one", "a two", "a three", "b four"}, browse("random"))
-	for _, name := range []string{"unknown", "images", "private"} {
+	for _, name := range []string{"bad sorts", "unknown", "images", "private"} {
 		assert.Empty(t, browse(name), name)
 	}
 
@@ -298,13 +310,23 @@ func TestSavedFiltersOnDatabase(t *testing.T) {
 	defer func(size int) { pageSize = size }(pageSize)
 	pageSize = 3
 	assert.Equal(t, []string{"b four", "a two", "a one"}, browse("tagged"))
+	assert.Equal(t, []string{"Page 1", "Page 2"}, browse("tied"))
+	assert.Equal(t, []string{"b four", "a two", "a one"}, browse("tied", "page", "1"))
+	assert.Equal(t, []string{"a three"}, browse("tied", "page", "2"))
 	assert.Equal(t, []string{"Page 1", "Page 2"}, browse("random"))
 	assert.ElementsMatch(t, []string{"a one", "a two", "a three", "b four"}, append(browse("random", "page", "1"), browse("random", "page", "2")...))
 
 	// a random order saved by the interface is shuffled again each day
+	todayRandom := "random_" + time.Now().Format("20060102")
 	q, err := me.savedFilterQuery(&models.SavedFilter{FindFilter: &models.FindFilterType{Sort: str("random_12345678")}})
 	require.NoError(t, err)
-	assert.Equal(t, "random_"+time.Now().Format("20060102"), q.sort)
+	assert.Equal(t, todayRandom, q.sort)
+	desc := models.SortDirectionEnumDesc
+	savedSorts := []models.FindSort{{Sort: "tag_count", Direction: &desc}, {Sort: "random_12345678"}}
+	q, err = me.savedFilterQuery(&models.SavedFilter{FindFilter: &models.FindFilterType{Sorts: savedSorts}})
+	require.NoError(t, err)
+	assert.Equal(t, []models.FindSort{{Sort: "tag_count", Direction: &desc}, {Sort: todayRandom}}, q.findFilter(1, 25).Sorts)
+	assert.Equal(t, "random_12345678", savedSorts[1].Sort)
 
 	// a password is set while a player opens a filter, or one of its pages
 	for _, more := range [][]string{nil, {"page", "1"}} {

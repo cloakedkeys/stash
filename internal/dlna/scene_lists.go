@@ -68,25 +68,25 @@ type sceneQuery struct {
 	// the account whose list this is, if it's one's own
 	userID int
 	sort   string
-	// direction depends on sort if it's empty
-	direction models.SortDirectionEnum
-	search    string
+	// sorts replaces sort when it's set
+	sorts  []models.FindSort
+	search string
 }
 
 func (q sceneQuery) findFilter(page, perPage int) *models.FindFilterType {
-	direction := q.direction
-	if direction == "" {
-		direction = models.SortDirectionEnumDesc
+	ret := &models.FindFilterType{
+		Page:    &page,
+		PerPage: &perPage,
+	}
+	if len(q.sorts) > 0 {
+		ret.Sorts = q.sorts
+	} else {
+		direction := models.SortDirectionEnumDesc
 		if q.sort == "title" {
 			direction = models.SortDirectionEnumAsc
 		}
-	}
-
-	ret := &models.FindFilterType{
-		Page:      &page,
-		PerPage:   &perPage,
-		Sort:      &q.sort,
-		Direction: &direction,
+		ret.Sort = &q.sort
+		ret.Direction = &direction
 	}
 	if q.search != "" {
 		ret.Q = &q.search
