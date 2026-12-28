@@ -999,6 +999,7 @@ export interface ISceneSearchResults {
   // for stash-box results: which are rejected, and how to change it
   rejection?: {
     isRejected: (scene: IScrapedScene) => boolean;
+    isMatched: (scene: IScrapedScene) => boolean;
     onReject: (stashID: string) => Promise<void>;
     onRestore: (stashID: string) => Promise<unknown>;
   };
@@ -1044,7 +1045,7 @@ export const SceneSearchResults: React.FC<ISceneSearchResults> = ({
         // XXbiome-ignore jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions, react/no-array-index-key: intentional
         <li
           // XXbiome-ignore react/no-array-index-key: intentional
-          key={i}
+          key={s.remote_site_id ?? i}
           onClick={() => setSelectedResult(i)}
           className={getClassName(i)}
         >
@@ -1054,7 +1055,7 @@ export const SceneSearchResults: React.FC<ISceneSearchResults> = ({
             scene={s}
             stashScene={target}
             rejection={
-              rejection && s.remote_site_id
+              rejection && s.remote_site_id && !rejection.isMatched(s)
                 ? {
                     rejected: rejection.isRejected(s),
                     onReject: () => rejection.onReject(s.remote_site_id!),

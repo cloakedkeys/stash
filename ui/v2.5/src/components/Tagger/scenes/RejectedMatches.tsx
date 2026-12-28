@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Button } from "react-bootstrap";
 import { FormattedMessage } from "react-intl";
 import * as GQL from "src/core/generated-graphql";
@@ -22,7 +22,10 @@ export function useRejectedMatches(sceneIDs: string[], endpoint?: string) {
     fetchPolicy: "network-only",
   });
 
-  const rejected = rejectionsByScene(data?.findScenes.scenes ?? []);
+  const rejected = useMemo(
+    () => rejectionsByScene(data?.findScenes.scenes ?? []),
+    [data]
+  );
 
   async function restore(sceneID: string, stashID: string) {
     if (!endpoint) return false;

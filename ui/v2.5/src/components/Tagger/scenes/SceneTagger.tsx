@@ -48,7 +48,9 @@ const Scene: React.FC<{
   onRestore,
 }) => {
   const intl = useIntl();
-  const [showRejected, setShowRejected] = useState(false);
+  // "Show" is for one search: a new search hides them again
+  const [shownFor, setShownFor] = useState<ISceneQueryResult>();
+  const showRejected = !!searchResult && shownFor === searchResult;
   const { currentSource, doSceneQuery, doSceneFragmentScrape, loading } =
     useContext(TaggerStateContext);
   const { configuration } = useConfigurationContext();
@@ -64,11 +66,15 @@ const Scene: React.FC<{
   );
 
   const endpoint = currentSource?.sourceInput.stash_box_endpoint ?? undefined;
-  const { shown, hidden } = visibleResults(
-    searchResult?.results ?? [],
-    rejected,
-    endpoint,
-    showRejected || !!searchResult?.typed
+  const { shown, hidden } = useMemo(
+    () =>
+      visibleResults(
+        searchResult?.results ?? [],
+        rejected,
+        endpoint,
+        showRejected || !!searchResult?.typed
+      ),
+    [searchResult, rejected, endpoint, showRejected]
   );
 
   const errorMessage = useMemo(() => {
@@ -118,12 +124,22 @@ const Scene: React.FC<{
       )}
       {shown.length ? (
         <SceneSearchResults
+          // a result that is hidden or shown again starts a fresh list, so
+          // no result keeps the edits made to another
+          key={shown.map((s) => s.remote_site_id).join()}
           scenes={shown}
           target={scene}
           rejection={
             endpoint && onReject && onRestore
               ? {
                   isRejected: (s) => isRejected(rejected, endpoint, s),
+                  // the scene's own match can't be rejected
+                  isMatched: (s) =>
+                    scene.stash_ids.some(
+                      (id) =>
+                        id.endpoint === endpoint &&
+                        id.stash_id === s.remote_site_id
+                    ),
                   onReject,
                   onRestore,
                 }
@@ -131,7 +147,7 @@ const Scene: React.FC<{
           }
         />
       ) : undefined}
-      <HiddenMatches count={hidden} onShow={() => setShowRejected(true)} />
+      <HiddenMatches count={hidden} onShow={() => setShownFor(searchResult)} />
     </TaggerScene>
   );
 };
@@ -225,8 +241,22 @@ export const Tagger: React.FC<ITaggerProps> = ({
     () =>
       !hideUnmatched
         ? scenes
-        : scenes.filter((s) => searchResults[s.id]?.results?.length),
-    [scenes, searchResults, hideUnmatched]
+        : scenes.filter(
+            (s) =>
+              visibleResults(
+                searchResults[s.id]?.results ?? [],
+                rejections.rejected.get(s.id),
+                stashBoxEndpoint,
+                !!searchResults[s.id]?.typed
+              ).shown.length
+          ),
+    [
+      scenes,
+      searchResults,
+      hideUnmatched,
+      rejections.rejected,
+      stashBoxEndpoint,
+    ]
   );
 
   const toggleHideUnmatchedScenes = () => {
