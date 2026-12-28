@@ -14,6 +14,10 @@ SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galle
 SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- file_mod_time DESC
 SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+-- group_gallery_number ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN groups_galleries AS gallery_group ON galleries.id = gallery_group.gallery_id ORDER BY gallery_group.gallery_index ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+-- group_gallery_number DESC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN groups_galleries AS gallery_group ON galleries.id = gallery_group.gallery_id ORDER BY gallery_group.gallery_index DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- id ASC
 SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- id DESC
@@ -76,6 +80,8 @@ SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.date DESC, galler
 SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- file_mod_time DESC, then id
 SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+-- group_gallery_number DESC, then id
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN groups_galleries AS gallery_group ON galleries.id = gallery_group.gallery_id ORDER BY gallery_group.gallery_index DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- id DESC, then id
 SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.id DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- images_count DESC, then id

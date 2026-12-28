@@ -42,6 +42,10 @@ SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT C
 SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_audios AS sort WHERE sort.group_id = groups.id) ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
 -- audios_count DESC
 SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_audios AS sort WHERE sort.group_id = groups.id) DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- galleries_count ASC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_galleries AS sort WHERE sort.group_id = groups.id) ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- galleries_count DESC
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_galleries AS sort WHERE sort.group_id = groups.id) DESC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
 -- o_counter ASC
 SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT SUM(o_counter) FROM (SELECT COUNT(scenes_o_dates.o_date) as o_counter from groups_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_o_dates ON scenes_o_dates.scene_id = scenes.id AND scenes_o_dates.user_id = 0 WHERE s.group_id = groups.id UNION ALL SELECT COUNT(audios_o_dates.o_date) as o_counter from groups_audios a LEFT JOIN audios ON audios.id = a.audio_id LEFT JOIN audios_o_dates ON audios_o_dates.audio_id = audios.id AND audios_o_dates.user_id = 0 WHERE a.group_id = groups.id )) ASC, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
 -- o_counter DESC
@@ -88,6 +92,8 @@ SELECT groups.id FROM groups LEFT JOIN groups_user_data ON groups_user_data.grou
 SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_scenes AS sort WHERE sort.group_id = groups.id) DESC NULLS LAST, groups.id ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
 -- audios_count DESC, then id
 SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_audios AS sort WHERE sort.group_id = groups.id) DESC NULLS LAST, groups.id ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
+-- galleries_count DESC, then id
+SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT COUNT(*) FROM groups_galleries AS sort WHERE sort.group_id = groups.id) DESC NULLS LAST, groups.id ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
 -- o_counter DESC, then id
 SELECT groups.id FROM groups GROUP BY groups.id, groups.name  ORDER BY (SELECT SUM(o_counter) FROM (SELECT COUNT(scenes_o_dates.o_date) as o_counter from groups_scenes s LEFT JOIN scenes ON scenes.id = s.scene_id LEFT JOIN scenes_o_dates ON scenes_o_dates.scene_id = scenes.id AND scenes_o_dates.user_id = 0 WHERE s.group_id = groups.id UNION ALL SELECT COUNT(audios_o_dates.o_date) as o_counter from groups_audios a LEFT JOIN audios ON audios.id = a.audio_id LEFT JOIN audios_o_dates ON audios_o_dates.audio_id = audios.id AND audios_o_dates.user_id = 0 WHERE a.group_id = groups.id )) DESC, groups.id ASC NULLS LAST, COALESCE(groups.name, CAST(groups.id as text)) COLLATE "natural_ci" ASC
 -- performer_count DESC, then id
