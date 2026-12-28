@@ -79,6 +79,18 @@ fragment SceneData on Scene {
     ...PerformerData
   }
 
+  performer_credits {
+    performer {
+      id
+    }
+    credited_as
+    role
+    main
+    tags {
+      ...SlimTagData
+    }
+  }
+
   stash_ids {
     endpoint
     stash_id

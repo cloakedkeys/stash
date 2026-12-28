@@ -73,3 +73,13 @@ func (r *sceneResolver) PerformerCredits(ctx context.Context, obj *models.Scene)
 	}
 	return ret, nil
 }
+
+func (r *queryResolver) ScenePerformerRoles(ctx context.Context) (ret []string, err error) {
+	if err := r.withReadTxn(ctx, func(ctx context.Context) error {
+		ret, err = r.repository.Scene.GetPerformerRoles(ctx)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return ret, nil
+}

@@ -56,6 +56,8 @@ interface IPerformerCardProps {
   zoomIndex?: number;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   extraCriteria?: IPerformerCardExtraCriteria;
+  // what the performer was in the scene the card is shown for
+  credit?: Pick<GQL.ScenePerformerCredit, "credited_as" | "role" | "main">;
 }
 
 const PerformerCardPopovers: React.FC<IPerformerCardProps> = PatchComponent(
@@ -326,8 +328,9 @@ const PerformerCardOverlays: React.FC<IPerformerCardProps> = PatchComponent(
 
 const PerformerCardDetails: React.FC<IPerformerCardProps> = PatchComponent(
   "PerformerCard.Details",
-  ({ performer, ageFromDate }) => {
+  ({ performer, ageFromDate, credit }) => {
     const intl = useIntl();
+    const role = credit?.role?.trim();
     const age = TextUtils.age(
       performer.birthdate,
       ageFromDate ?? performer.death_date
@@ -346,6 +349,19 @@ const PerformerCardDetails: React.FC<IPerformerCardProps> = PatchComponent(
 
     return (
       <>
+        {(role || credit?.main) && (
+          <div className="performer-card__role">
+            {intl.formatList(
+              [
+                role,
+                credit?.main
+                  ? intl.formatMessage({ id: "performer_credit.main_role" })
+                  : undefined,
+              ].filter((v): v is string => !!v),
+              { type: "unit" }
+            )}
+          </div>
+        )}
         {age !== 0 ? (
           <div className="performer-card__age">{ageString}</div>
         ) : (
@@ -405,13 +421,20 @@ const PerformerCardImage: React.FC<IPerformerCardProps> = PatchComponent(
 
 const PerformerCardTitle: React.FC<IPerformerCardProps> = PatchComponent(
   "PerformerCard.Title",
-  ({ performer }) => {
+  ({ performer, credit }) => {
+    const intl = useIntl();
+    const name = credit?.credited_as?.trim();
     return (
       <div>
         <span className="performer-name">{performer.name}</span>
         {performer.disambiguation && (
           <span className="performer-disambiguation">
             {` (${performer.disambiguation})`}
+          </span>
+        )}
+        {name && name !== performer.name && (
+          <span className="performer-credited-as">
+            {` ${intl.formatMessage({ id: "performer_credit.as" }, { name })}`}
           </span>
         )}
       </div>

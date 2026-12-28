@@ -66,6 +66,9 @@ type Query {
   "Return valid stream paths of the primary file of a scene, or of another one of its files"
   sceneStreams(id: ID, file_id: ID): [SceneStreamEndpoint!]!
 
+  "The roles given to performers in scenes, the most used first"
+  scenePerformerRoles: [String!]!
+
   parseSceneFilenames(
     filter: FindFilterType
     config: SceneParserInput!

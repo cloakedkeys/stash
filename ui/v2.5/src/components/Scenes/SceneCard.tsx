@@ -237,6 +237,7 @@ const SceneCardPopovers = React.memo(
       return (
         <PerformerPopoverButton
           performers={props.scene.performers}
+          credits={props.scene.performer_credits}
           linkType="scene"
         />
       );

@@ -4,11 +4,19 @@ import type { ComponentProps, ReactNode } from "react";
 import * as GQL from "src/core/generated-graphql";
 import { SceneEditPanel } from "./SceneEditPanel";
 import { SceneFileRangeFields } from "./SceneFileRange";
+import { ScenePerformerCredits } from "./ScenePerformerCredits";
+import { PerformerSelect } from "src/components/Performers/PerformerSelect";
 
 const page = vi.hoisted(() => ({
   values: undefined as undefined | Record<string, unknown>,
   submit: undefined as undefined | (() => void),
   range: undefined as undefined | ComponentProps<typeof SceneFileRangeFields>,
+  credits: undefined as
+    | undefined
+    | ComponentProps<typeof ScenePerformerCredits>,
+  performerSelect: undefined as
+    | undefined
+    | ComponentProps<typeof PerformerSelect>,
   onSubmit: vi.fn(),
   error: vi.fn(),
 }));
@@ -111,7 +119,18 @@ vi.mock("src/components/Shared/StashBoxIDSearchModal", () => ({
   default: () => null,
 }));
 vi.mock("src/components/Performers/PerformerSelect", () => ({
-  PerformerSelect: () => null,
+  PerformerSelect: (props: ComponentProps<typeof PerformerSelect>) => {
+    page.performerSelect = props;
+    return null;
+  },
+}));
+vi.mock("./ScenePerformerCredits", () => ({
+  ScenePerformerCredits: (
+    props: ComponentProps<typeof ScenePerformerCredits>
+  ) => {
+    page.credits = props;
+    return null;
+  },
 }));
 vi.mock("src/components/VoiceActors/VoiceActorSelect", () => ({
   VoiceActorSelect: () => null,
@@ -205,5 +224,84 @@ describe("scene edit file times", () => {
     page.range!.onStartTimeChange(500);
     page.submit!();
     await vi.waitFor(() => expect(page.error).toHaveBeenCalledWith(error));
+  });
+});
+
+describe("scene edit performer credits", () => {
+  const jane = { id: "1", name: "Jane Doe" } as GQL.PerformerDataFragment;
+  const john = { id: "2", name: "John Roe" } as GQL.PerformerDataFragment;
+  const scene = {
+    performers: [jane, john],
+    performer_credits: [
+      {
+        performer: { id: "1" },
+        credited_as: "Jane",
+        role: null,
+        main: null,
+        tags: [],
+      },
+      {
+        performer: { id: "2" },
+        credited_as: null,
+        role: null,
+        main: null,
+        tags: [],
+      },
+    ],
+  } as Partial<GQL.SceneDataFragment>;
+
+  it("sends only the performers when the credits weren't changed", () => {
+    render(scene);
+    expect(page.credits?.credits).toEqual({
+      "1": { credited_as: "Jane", role: "", main: null, tag_ids: [] },
+    });
+    page.submit!();
+    const input = page.onSubmit.mock.calls[0][0];
+    expect(input.performer_ids).toEqual(["1", "2"]);
+    expect(input).not.toHaveProperty("performer_credits");
+  });
+
+  it("sends every performer with their credit when a credit was changed", () => {
+    render(scene);
+    page.credits!.onChange({
+      ...page.credits!.credits,
+      "2": { credited_as: "", role: " Lead ", main: true, tag_ids: ["5"] },
+    });
+    page.submit!();
+    const input = page.onSubmit.mock.calls[0][0];
+    expect(input).not.toHaveProperty("performer_ids");
+    expect(input.performer_credits).toEqual([
+      {
+        performer_id: "1",
+        credited_as: "Jane",
+        role: null,
+        main: null,
+        tag_ids: [],
+      },
+      {
+        performer_id: "2",
+        credited_as: null,
+        role: "Lead",
+        main: true,
+        tag_ids: ["5"],
+      },
+    ]);
+  });
+
+  it("drops the credit of a performer taken out of the form", () => {
+    render(scene);
+    page.performerSelect!.onSelect!([john]);
+    page.submit!();
+    const input = page.onSubmit.mock.calls[0][0];
+    expect(input).not.toHaveProperty("performer_ids");
+    expect(input.performer_credits).toEqual([
+      {
+        performer_id: "2",
+        credited_as: null,
+        role: null,
+        main: null,
+        tag_ids: [],
+      },
+    ]);
   });
 });

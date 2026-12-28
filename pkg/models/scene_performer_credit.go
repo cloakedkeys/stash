@@ -101,6 +101,8 @@ type ScenePerformerCreditReader interface {
 	// scene, ordered by performer id. A performer without one has an empty
 	// credit.
 	GetManyPerformerCredits(ctx context.Context, sceneIDs []int) ([][]ScenePerformerCredit, error)
+	// GetPerformerRoles returns the roles in use, the most used first.
+	GetPerformerRoles(ctx context.Context) ([]string, error)
 }
 
 type ScenePerformerCreditWriter interface {

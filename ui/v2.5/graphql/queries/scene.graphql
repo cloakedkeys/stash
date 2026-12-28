@@ -162,3 +162,7 @@ query SceneRejectedMatches($ids: [ID!]) {
     }
   }
 }
+
+query ScenePerformerRoles {
+  scenePerformerRoles
+}

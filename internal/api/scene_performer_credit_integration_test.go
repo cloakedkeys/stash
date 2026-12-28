@@ -274,3 +274,22 @@ func TestScenePerformerCreditTagsWithLibraryLimitOnDatabase(t *testing.T) {
 	require.JSONEq(t, `{"data":{"findScene":{"performer_credits":[{"tags":[{"name":"Tall"}]}]}}}`, body)
 }
 
+// The edit form offers the roles in use, the most used first. Runs on SQLite,
+// or PostgreSQL when PGSQL_TEST is set.
+func TestScenePerformerRolesOnDatabase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	f := newPerformerCreditsFixture(ctx, t)
+	p := f.performers
+
+	require.JSONEq(t, `{"data":{"scenePerformerRoles":[]}}`, f.request(t, `{ scenePerformerRoles }`))
+
+	body := f.request(t, fmt.Sprintf(`mutation { sceneUpdate(input:{id:"%d",performer_credits:[
+		{performer_id:"%d",role:"Extra"},{performer_id:"%d",role:"Lead"},{performer_id:"%d"}
+	]}) { id } }`, f.sceneID, p[0], p[1], p[2]))
+	require.NotContains(t, body, "errors")
+	body = f.request(t, fmt.Sprintf(`mutation { sceneCreate(input:{title:"Another",performer_credits:[{performer_id:"%d",role:"Lead"}]}) { id } }`, p[0]))
+	require.NotContains(t, body, "errors")
+
+	require.JSONEq(t, `{"data":{"scenePerformerRoles":["Lead","Extra"]}}`, f.request(t, `{ scenePerformerRoles }`))
+}
