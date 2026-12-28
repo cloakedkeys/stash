@@ -8,6 +8,7 @@ import { LoadingIndicator } from "../Shared/LoadingIndicator";
 import { ErrorMessage } from "../Shared/ErrorMessage";
 import { Pagination } from "../List/Pagination";
 import { objectTitle } from "src/core/files";
+import { useCanModify } from "src/hooks/CurrentUser";
 import { ImageFileInfo, ImageMergeDialog } from "./ImageMergeDialog";
 import {
   DuplicateImage,
@@ -22,6 +23,8 @@ const pageSize = 20;
 
 const ImageDuplicateChecker: React.FC = () => {
   const intl = useIntl();
+  // viewers can look for duplicates, but not delete or merge them
+  const canModify = useCanModify();
   const [distance, setDistance] = useState(0);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<GQL.SlimImageDataFragment[]>();
@@ -131,7 +134,7 @@ const ImageDuplicateChecker: React.FC = () => {
           }}
         />
       )}
-      {groups.length > 0 && (
+      {canModify && groups.length > 0 && (
         <div className="d-flex flex-wrap mb-2" style={{ gap: "0.5rem" }}>
           <Dropdown>
             <Dropdown.Toggle variant="secondary" id="image-select-options">
@@ -188,7 +191,9 @@ const ImageDuplicateChecker: React.FC = () => {
               <th> </th>
               <th>{intl.formatMessage({ id: "image" })}</th>
               <th>{intl.formatMessage({ id: "files" })}</th>
-              <th>{intl.formatMessage({ id: "actions.delete" })}</th>
+              <th>
+                {canModify && intl.formatMessage({ id: "actions.delete" })}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -196,6 +201,7 @@ const ImageDuplicateChecker: React.FC = () => {
               <tr
                 key={image.id}
                 onClick={(e) => {
+                  if (!canModify) return;
                   // controls keep their own actions
                   if ((e.target as Element).closest("a, button, input")) {
                     return;
@@ -204,10 +210,12 @@ const ImageDuplicateChecker: React.FC = () => {
                 }}
               >
                 <td>
-                  <Form.Check
-                    checked={checked.has(image.id)}
-                    onChange={() => toggle(image.id)}
-                  />
+                  {canModify && (
+                    <Form.Check
+                      checked={checked.has(image.id)}
+                      onChange={() => toggle(image.id)}
+                    />
+                  )}
                 </td>
                 <td>
                   <Link to={"/images/" + image.id}>
@@ -227,16 +235,23 @@ const ImageDuplicateChecker: React.FC = () => {
                   <ImageFileInfo image={image} />
                 </td>
                 <td>
-                  <Button variant="danger" onClick={() => setSelected([image])}>
-                    <FormattedMessage id="actions.delete" />
-                  </Button>
-                  <Button
-                    className="ml-2"
-                    data-action="merge"
-                    onClick={() => mergeInto(image, group)}
-                  >
-                    <FormattedMessage id="image_dupe_check.merge_into_this" />
-                  </Button>
+                  {canModify && (
+                    <>
+                      <Button
+                        variant="danger"
+                        onClick={() => setSelected([image])}
+                      >
+                        <FormattedMessage id="actions.delete" />
+                      </Button>
+                      <Button
+                        className="ml-2"
+                        data-action="merge"
+                        onClick={() => mergeInto(image, group)}
+                      >
+                        <FormattedMessage id="image_dupe_check.merge_into_this" />
+                      </Button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
