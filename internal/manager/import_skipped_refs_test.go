@@ -36,7 +36,7 @@ func TestImportSkippedItemsCreateNoRefs(t *testing.T) {
 
 	// the items that are already there
 	dir := filepath.Join(t.TempDir(), "library")
-	videoPath, imagePath := filepath.Join(dir, "a.mp4"), filepath.Join(dir, "a.jpg")
+	videoPath, imagePath, audioPath := filepath.Join(dir, "a.mp4"), filepath.Join(dir, "a.jpg"), filepath.Join(dir, "a.mp3")
 	require.NoError(t, task.repository.WithTxn(ctx, func(ctx context.Context) error {
 		folder := &models.Folder{Path: dir}
 		require.NoError(t, db.Folder().Create(ctx, folder))
@@ -44,6 +44,10 @@ func TestImportSkippedItemsCreateNoRefs(t *testing.T) {
 		require.NoError(t, db.File().Create(ctx, video))
 		img := &models.ImageFile{BaseFile: &models.BaseFile{Basename: "a.jpg", ParentFolderID: folder.ID}, Format: "jpg", Width: 1, Height: 1}
 		require.NoError(t, db.File().Create(ctx, img))
+		audioFile := &models.AudioFile{BaseFile: &models.BaseFile{Basename: "a.mp3", ParentFolderID: folder.ID}, Format: "mp3", Duration: 1}
+		require.NoError(t, db.File().Create(ctx, audioFile))
+		require.NoError(t, db.Audio().Create(ctx, &models.Audio{Title: "Audio"}, []models.FileID{audioFile.ID}))
+		require.NoError(t, db.Story().Create(ctx, &models.Story{Title: "Story"}, nil))
 
 		require.NoError(t, db.Studio().Create(ctx, &models.CreateStudioInput{Studio: &models.Studio{Name: "Studio"}}))
 		require.NoError(t, db.Group().Create(ctx, &models.Group{Name: "Group"}))
@@ -52,7 +56,7 @@ func TestImportSkippedItemsCreateNoRefs(t *testing.T) {
 		return db.Gallery().Create(ctx, &models.CreateGalleryInput{Gallery: &models.Gallery{Title: "Gallery"}})
 	}))
 
-	for _, d := range []*string{&task.json.json.Studios, &task.json.json.Groups, &task.json.json.Scenes, &task.json.json.Galleries, &task.json.json.Images} {
+	for _, d := range []*string{&task.json.json.Studios, &task.json.json.Groups, &task.json.json.Scenes, &task.json.json.Galleries, &task.json.json.Images, &task.json.json.Audios, &task.json.json.Stories} {
 		*d = t.TempDir()
 	}
 	tags := []string{"New tag"}
@@ -70,6 +74,13 @@ func TestImportSkippedItemsCreateNoRefs(t *testing.T) {
 	require.NoError(t, task.json.saveGallery("gallery.json", &gallery))
 	image := jsonschema.Image{Title: "Image", Files: []string{imagePath}, Studio: "New image studio", Performers: performers, Tags: tags}
 	require.NoError(t, task.json.saveImage("image.json", &image))
+	audio := jsonschema.Audio{
+		Title: "Audio", Files: []string{audioPath}, Studio: "New audio studio", Performers: performers, Tags: tags,
+		Groups: []jsonschema.AudioGroup{{GroupName: "New audio group"}},
+	}
+	require.NoError(t, task.json.saveAudio("audio.json", &audio))
+	story := jsonschema.Story{Title: "Story", Tags: []string{"New story tag"}}
+	require.NoError(t, task.json.saveStory("story.json", &story))
 
 	importAll := func(duplicate ImportDuplicateEnum) {
 		task.DuplicateBehaviour = duplicate
@@ -78,6 +89,8 @@ func TestImportSkippedItemsCreateNoRefs(t *testing.T) {
 		task.ImportGalleries(ctx)
 		task.ImportScenes(ctx)
 		task.ImportImages(ctx)
+		task.ImportAudios(ctx)
+		task.ImportStories(ctx)
 	}
 	type names struct{ studios, groups, performers, tags, voiceActors []string }
 	current := func() names {
@@ -126,10 +139,10 @@ func TestImportSkippedItemsCreateNoRefs(t *testing.T) {
 	got = current()
 	// a group with a missing studio isn't imported at all: groups are first
 	// imported with "Fail", and only those waiting for a sub-group again
-	require.ElementsMatch(t, []string{"Studio", "New parent studio", "New scene studio", "New gallery studio", "New image studio"}, got.studios)
-	require.ElementsMatch(t, []string{"Group", "New group"}, got.groups)
+	require.ElementsMatch(t, []string{"Studio", "New parent studio", "New scene studio", "New gallery studio", "New image studio", "New audio studio"}, got.studios)
+	require.ElementsMatch(t, []string{"Group", "New group", "New audio group"}, got.groups)
 	require.ElementsMatch(t, performers, got.performers)
-	require.ElementsMatch(t, tags, got.tags)
+	require.ElementsMatch(t, []string{"New tag", "New story tag"}, got.tags)
 	require.ElementsMatch(t, []string{"New voice actor"}, got.voiceActors)
 }
 

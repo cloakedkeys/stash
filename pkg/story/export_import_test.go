@@ -57,6 +57,15 @@ func newImporter(db *mocks.Database, in jsonschema.Story, missing models.ImportM
 	return &Importer{ReaderWriter: db.Story, TagWriter: db.Tag, FileFinder: db.File, Input: in, MissingRefBehaviour: missing}
 }
 
+// importRefs runs the import up to where the story is written: its tags are
+// only looked up then.
+func importRefs(ctx context.Context, i *Importer) error {
+	if err := i.PreImport(ctx); err != nil {
+		return err
+	}
+	return i.populateRefs(ctx)
+}
+
 func TestImporterPreImport(t *testing.T) {
 	ctx := context.Background()
 	first := &models.BaseFile{ID: 2, Path: "/stories/first.txt"}
@@ -80,7 +89,8 @@ func TestImporterPreImport(t *testing.T) {
 		assert.Equal(t, 80, *i.story.Rating)
 		assert.Equal(t, "2020-01-02", i.story.Date.String())
 		assert.Equal(t, []string{"https://one.example/"}, i.story.URLs.List())
-		assert.Equal(t, []int{7}, i.story.TagIDs.List())
+		// tags are only looked up when the story is written
+		assert.Empty(t, i.story.TagIDs.List())
 		assert.True(t, created.Equal(i.story.CreatedAt), "created at %v", i.story.CreatedAt)
 		assert.True(t, updated.Equal(i.story.UpdatedAt), "updated at %v", i.story.UpdatedAt)
 		require.Len(t, i.story.Files.List(), 2)
@@ -92,6 +102,7 @@ func TestImporterPreImport(t *testing.T) {
 		id, err := i.Create(ctx)
 		require.NoError(t, err)
 		assert.Equal(t, 5, *id)
+		assert.Equal(t, []int{7}, i.story.TagIDs.List())
 	})
 
 	t.Run("a missing file fails", func(t *testing.T) {
@@ -107,12 +118,12 @@ func TestImporterPreImport(t *testing.T) {
 
 		db := mocks.NewDatabase()
 		db.Tag.On("FindByNames", ctx, in.Tags, false).Return(found, nil)
-		assert.ErrorContains(t, newImporter(db, in, models.ImportMissingRefEnumFail).PreImport(ctx), "story tags [new] not found")
+		assert.ErrorContains(t, importRefs(ctx, newImporter(db, in, models.ImportMissingRefEnumFail)), "story tags [new] not found")
 
 		db = mocks.NewDatabase()
 		db.Tag.On("FindByNames", ctx, in.Tags, false).Return(found, nil)
 		i := newImporter(db, in, models.ImportMissingRefEnumIgnore)
-		require.NoError(t, i.PreImport(ctx))
+		require.NoError(t, importRefs(ctx, i))
 		assert.Equal(t, []int{7}, i.story.TagIDs.List())
 
 		db = mocks.NewDatabase()
@@ -121,13 +132,13 @@ func TestImporterPreImport(t *testing.T) {
 			args.Get(1).(*models.CreateTagInput).ID = 8
 		}).Return(nil)
 		i = newImporter(db, in, models.ImportMissingRefEnumCreate)
-		require.NoError(t, i.PreImport(ctx))
+		require.NoError(t, importRefs(ctx, i))
 		assert.Equal(t, []int{7, 8}, i.story.TagIDs.List())
 
 		db = mocks.NewDatabase()
 		db.Tag.On("FindByNames", ctx, in.Tags, false).Return(found, nil)
 		db.Tag.On("Create", ctx, mock.Anything).Return(errors.New("no"))
-		assert.ErrorContains(t, newImporter(db, in, models.ImportMissingRefEnumCreate).PreImport(ctx), "error creating story tag")
+		assert.ErrorContains(t, importRefs(ctx, newImporter(db, in, models.ImportMissingRefEnumCreate)), "error creating story tag")
 	})
 }
 
