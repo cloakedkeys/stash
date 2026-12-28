@@ -58,6 +58,18 @@ func TestImporterPreImport(t *testing.T) {
 	assert.Nil(t, err)
 }
 
+func TestImporterPreImportRepeatedAppliesTo(t *testing.T) {
+	i := Importer{
+		Input: jsonschema.Tag{
+			Name:      tagName,
+			AppliesTo: []models.TagObjectType{models.TagObjectTypeScene, models.TagObjectTypeScene},
+		},
+	}
+
+	assert.Nil(t, i.PreImport(testCtx))
+	assert.Equal(t, []models.TagObjectType{models.TagObjectTypeScene}, i.tag.AppliesTo.List())
+}
+
 func TestImporterPostImport(t *testing.T) {
 	db := mocks.NewDatabase()
 

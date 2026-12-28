@@ -372,7 +372,7 @@ type Mutation {
   sceneDuplicatesRestore(input: SceneDuplicatePairsInput!): Int! @hasRole(role: MODIFY)
   "Marks a stash-box scene as a wrong match for a scene. The Identify task then skips it."
   sceneStashBoxMatchReject(input: SceneStashBoxRejectInput!): SceneStashBoxRejectResult! @hasRole(role: MODIFY)
-  "Takes back sceneStashBoxMatchReject. Returns whether it was marked."
+  "Takes back sceneStashBoxMatchReject. Returns whether it was marked. If votes sent to the stash-box can't be taken back, the match is still restored and the response has an error saying so."
   sceneStashBoxMatchRestore(input: SceneStashBoxRestoreInput!): Boolean! @hasRole(role: MODIFY)
   bulkSceneUpdate(input: BulkSceneUpdateInput!): [Scene!] @hasRole(role: MODIFY)
   sceneDestroy(input: SceneDestroyInput!): Boolean! @hasRole(role: MODIFY)

@@ -60,10 +60,11 @@ var (
 	groupsCustomFieldsTable = goqu.T("group_custom_fields")
 	groupAliasesJoinTable   = goqu.T(groupAliasesTable)
 
-	tagsAliasesJoinTable  = goqu.T(tagAliasesTable)
-	tagRelationsJoinTable = goqu.T(tagRelationsTable)
-	tagsStashIDsJoinTable = goqu.T("tag_stash_ids")
-	tagsCustomFieldsTable = goqu.T("tag_custom_fields")
+	tagsAliasesJoinTable     = goqu.T(tagAliasesTable)
+	tagsObjectTypesJoinTable = goqu.T("tag_object_types")
+	tagRelationsJoinTable    = goqu.T(tagRelationsTable)
+	tagsStashIDsJoinTable    = goqu.T("tag_stash_ids")
+	tagsCustomFieldsTable    = goqu.T("tag_custom_fields")
 
 	userRolesJoinTable = goqu.T(userRolesTable)
 )
@@ -467,6 +468,14 @@ var (
 			idColumn: tagsAliasesJoinTable.Col(tagIDColumn),
 		},
 		stringColumn: tagsAliasesJoinTable.Col(tagAliasColumn),
+	}
+
+	tagsObjectTypesTableMgr = &stringTable{
+		table: table{
+			table:    tagsObjectTypesJoinTable,
+			idColumn: tagsObjectTypesJoinTable.Col(tagIDColumn),
+		},
+		stringColumn: tagsObjectTypesJoinTable.Col("object_type"),
 	}
 
 	tagsParentTagsTableMgr = &joinTable{

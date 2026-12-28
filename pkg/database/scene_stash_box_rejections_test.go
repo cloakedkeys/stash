@@ -78,3 +78,62 @@ func TestSceneStashBoxRejections(t *testing.T) {
 		want(ids[1])
 	})
 }
+
+func TestSceneStashBoxRejectionReports(t *testing.T) {
+	const box = "https://one"
+	fps := []models.ReportedFingerprint{{Algorithm: "OSHASH", Hash: "a", Duration: 60}, {Algorithm: "PHASH", Hash: "b", Duration: 61}}
+
+	runWithRollbackTxn(t, "rejection reports", func(t *testing.T, ctx context.Context) {
+		qb := db.Scene()
+		var ids []int
+		for i := 0; i < 2; i++ {
+			s := models.NewScene()
+			require.NoError(t, qb.Create(ctx, &s, nil))
+			ids = append(ids, s.ID)
+		}
+		get := func(id int) []models.StashBoxRejection {
+			t.Helper()
+			got, err := qb.GetManyStashBoxRejections(ctx, []int{id})
+			require.NoError(t, err)
+			return got[0]
+		}
+
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, ids[0], box, "x"))
+		require.NoError(t, qb.RejectStashBoxMatch(ctx, ids[0], box, "y"))
+		require.Len(t, get(ids[0]), 2)
+		assert.False(t, get(ids[0])[0].Reported())
+
+		set := func(id int, stashID string, fps []models.ReportedFingerprint) bool {
+			t.Helper()
+			stored, err := qb.SetStashBoxMatchReport(ctx, id, box, stashID, fps)
+			require.NoError(t, err)
+			return stored
+		}
+		assert.True(t, set(ids[0], "x", fps))
+		// no such rejection: nothing to store it on
+		assert.False(t, set(ids[0], "missing", fps))
+		assert.False(t, set(ids[1], "x", fps))
+		for _, r := range get(ids[0]) {
+			if r.StashID == "x" {
+				assert.True(t, r.Reported())
+				assert.Equal(t, fps, r.ReportedFingerprints)
+			} else {
+				assert.False(t, r.Reported(), "only that rejection")
+			}
+		}
+
+		// a merge keeps what was reported
+		require.NoError(t, qb.MergeStashBoxRejections(ctx, ids[1], []int{ids[0]}))
+		for _, r := range get(ids[1]) {
+			if r.StashID == "x" {
+				assert.Equal(t, fps, r.ReportedFingerprints)
+			}
+		}
+
+		assert.True(t, set(ids[0], "x", nil))
+		for _, r := range get(ids[0]) {
+			assert.False(t, r.Reported())
+			assert.Empty(t, r.ReportedFingerprints)
+		}
+	})
+}

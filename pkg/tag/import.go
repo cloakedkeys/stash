@@ -8,6 +8,7 @@ import (
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/models/jsonschema"
+	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/utils"
 )
 
@@ -40,23 +41,35 @@ type Importer struct {
 }
 
 func (i *Importer) PreImport(ctx context.Context) error {
+	color, err := models.NormalizeTagColor(i.Input.Color)
+	if err != nil {
+		return err
+	}
+	for _, t := range i.Input.AppliesTo {
+		if !t.IsValid() {
+			return fmt.Errorf("%s is not something a tag can be meant for", t)
+		}
+	}
+
 	i.tag = models.Tag{
-		Name:          i.Input.Name,
-		SortName:      i.Input.SortName,
-		Description:   i.Input.Description,
-		Favorite:      i.Input.Favorite,
-		IgnoreAutoTag: i.Input.IgnoreAutoTag,
-		Organized:     i.Input.Organized,
-		StashIDs:      models.NewRelatedStashIDs(i.Input.StashIDs),
-		CreatedAt:     i.Input.CreatedAt.GetTime(),
-		UpdatedAt:     i.Input.UpdatedAt.GetTime(),
+		Name:            i.Input.Name,
+		SortName:        i.Input.SortName,
+		Description:     i.Input.Description,
+		Favorite:        i.Input.Favorite,
+		IgnoreAutoTag:   i.Input.IgnoreAutoTag,
+		Color:           color,
+		HideFromPickers: i.Input.HideFromPickers,
+		AppliesTo:       models.NewRelatedValues(sliceutil.AppendUniques(nil, i.Input.AppliesTo)),
+		StashIDs:        models.NewRelatedStashIDs(i.Input.StashIDs),
+		CreatedAt:       i.Input.CreatedAt.GetTime(),
+		UpdatedAt:       i.Input.UpdatedAt.GetTime(),
+		Organized:       i.Input.Organized,
 	}
 
 	if i.Input.Rating != 0 {
 		i.tag.Rating = &i.Input.Rating
 	}
 
-	var err error
 	if len(i.Input.Image) > 0 {
 		i.imageData, err = utils.ProcessBase64ImageForImport(i.Input.Image)
 		if err != nil {

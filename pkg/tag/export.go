@@ -18,19 +18,22 @@ type FinderAliasImageGetter interface {
 	FindByChildTagID(ctx context.Context, childID int) ([]*models.Tag, error)
 	GetCustomFields(ctx context.Context, id int) (map[string]interface{}, error)
 	models.StashIDLoader
+	models.AppliesToLoader
 }
 
 // ToJSON converts a Tag object into its JSON equivalent.
 func ToJSON(ctx context.Context, reader FinderAliasImageGetter, tag *models.Tag) (*jsonschema.Tag, error) {
 	newTagJSON := jsonschema.Tag{
-		Name:          tag.Name,
-		SortName:      tag.SortName,
-		Description:   tag.Description,
-		Favorite:      tag.Favorite,
-		IgnoreAutoTag: tag.IgnoreAutoTag,
-		Organized:     tag.Organized,
-		CreatedAt:     json.JSONTime{Time: tag.CreatedAt},
-		UpdatedAt:     json.JSONTime{Time: tag.UpdatedAt},
+		Name:            tag.Name,
+		SortName:        tag.SortName,
+		Description:     tag.Description,
+		Favorite:        tag.Favorite,
+		IgnoreAutoTag:   tag.IgnoreAutoTag,
+		Color:           tag.Color,
+		HideFromPickers: tag.HideFromPickers,
+		CreatedAt:       json.JSONTime{Time: tag.CreatedAt},
+		UpdatedAt:       json.JSONTime{Time: tag.UpdatedAt},
+		Organized:       tag.Organized,
 	}
 
 	if tag.Rating != nil {
@@ -51,6 +54,13 @@ func ToJSON(ctx context.Context, reader FinderAliasImageGetter, tag *models.Tag)
 	stashIDs := tag.StashIDs.List()
 	if len(stashIDs) > 0 {
 		newTagJSON.StashIDs = stashIDs
+	}
+
+	if err := tag.LoadAppliesTo(ctx, reader); err != nil {
+		return nil, fmt.Errorf("loading what the tag is meant for: %w", err)
+	}
+	if appliesTo := tag.AppliesTo.List(); len(appliesTo) > 0 {
+		newTagJSON.AppliesTo = appliesTo
 	}
 
 	image, err := reader.GetImage(ctx, tag.ID)

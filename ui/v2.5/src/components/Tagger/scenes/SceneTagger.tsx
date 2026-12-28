@@ -6,7 +6,11 @@ import { FormattedMessage, useIntl } from "react-intl";
 
 import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
 import { OperationButton } from "src/components/Shared/OperationButton";
-import { ISceneQueryResult, TaggerStateContext } from "../context";
+import {
+  IScrapedScene,
+  ISceneQueryResult,
+  TaggerStateContext,
+} from "../context";
 import Config from "./Config";
 import { TaggerScene } from "./TaggerScene";
 import { SceneTaggerModals } from "./sceneTaggerModals";
@@ -32,7 +36,7 @@ const Scene: React.FC<{
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   change?: GQL.StashBoxSceneChangeResult;
   rejected?: Set<string>;
-  onReject?: (stashID: string) => Promise<void>;
+  onReject?: (result: IScrapedScene) => Promise<void>;
   onRestore?: (stashID: string) => Promise<unknown>;
 }> = ({
   scene,
@@ -395,7 +399,7 @@ export const Tagger: React.FC<ITaggerProps> = ({
               searchResult={searchResults[s.id]}
               change={changes.results?.[s.id]}
               rejected={rejections.rejected.get(s.id)}
-              onReject={(stashID) => rejections.reject(s.id, stashID)}
+              onReject={(result) => rejections.wrongMatch(s, result)}
               onRestore={(stashID) => rejections.restore(s.id, stashID)}
               // where it is in the queue of the page, whatever is hidden
               index={scenes.indexOf(s)}
@@ -408,6 +412,7 @@ export const Tagger: React.FC<ITaggerProps> = ({
             />
           ))}
         </div>
+        {rejections.reportDialog}
       </div>
     </SceneTaggerModals>
   );

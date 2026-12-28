@@ -1000,7 +1000,7 @@ export interface ISceneSearchResults {
   rejection?: {
     isRejected: (scene: IScrapedScene) => boolean;
     isMatched: (scene: IScrapedScene) => boolean;
-    onReject: (stashID: string) => Promise<void>;
+    onReject: (scene: IScrapedScene) => Promise<void>;
     onRestore: (stashID: string) => Promise<unknown>;
   };
 }
@@ -1058,7 +1058,7 @@ export const SceneSearchResults: React.FC<ISceneSearchResults> = ({
               rejection && s.remote_site_id && !rejection.isMatched(s)
                 ? {
                     rejected: rejection.isRejected(s),
-                    onReject: () => rejection.onReject(s.remote_site_id!),
+                    onReject: () => rejection.onReject(s),
                     onRestore: () => rejection.onRestore(s.remote_site_id!),
                   }
                 : undefined

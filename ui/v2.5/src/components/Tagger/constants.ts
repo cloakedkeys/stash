@@ -1,3 +1,4 @@
+import type { IReportChoice } from "./scenes/matchRejections";
 import { GenderEnum, ScraperSourceInput } from "src/core/generated-graphql";
 
 export const STASH_BOX_PREFIX = "stashbox:";
@@ -56,6 +57,8 @@ export interface ITaggerConfig {
   excludedTagFields?: string[];
   createParentStudios: boolean;
   createParentTags: boolean;
+  // whether to report a wrong match to each stash-box; asks if not here
+  reportWrongMatches?: IReportChoice[];
 }
 
 export const PERFORMER_FIELDS = [
