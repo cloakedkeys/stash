@@ -438,9 +438,9 @@ func (r *mutationResolver) StudioDestroy(ctx context.Context, input StudioDestro
 }
 
 func (r *mutationResolver) StudiosDestroy(ctx context.Context, studioIDs []string) (bool, error) {
-	ids, err := stringslice.StringSliceToIntSlice(studioIDs)
+	ids, err := handleDestroyIDList(studioIDs)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {

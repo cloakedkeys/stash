@@ -620,9 +620,9 @@ func (r *mutationResolver) PerformerDestroy(ctx context.Context, input Performer
 }
 
 func (r *mutationResolver) PerformersDestroy(ctx context.Context, performerIDs []string) (bool, error) {
-	ids, err := stringslice.StringSliceToIntSlice(performerIDs)
+	ids, err := handleDestroyIDList(performerIDs)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
