@@ -36,9 +36,7 @@ class MarkersPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
       tooltip.className = "vjs-marker-tooltip";
       tooltip.style.visibility = "hidden";
 
-      const parent = playerEl.querySelector(
-        ".vjs-progress-holder .vjs-mouse-display"
-      );
+      const parent = playerEl.querySelector(".vjs-progress-holder");
       if (parent) parent.appendChild(tooltip);
       this.markerTooltip = tooltip;
 
@@ -48,12 +46,19 @@ class MarkersPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
     });
   }
 
-  private showMarkerTooltip(title: string, layer: number = 0) {
-    if (!this.markerTooltip) return;
-    this.markerTooltip.innerText = title;
-    this.markerTooltip.style.right = `${-this.markerTooltip.clientWidth / 2}px`;
-    this.markerTooltip.style.top = `-${this.layerHeight * layer + 50}px`;
-    this.markerTooltip.style.visibility = "visible";
+  private showMarkerTooltip(title: string, clientX: number, layer = 0) {
+    const tooltip = this.markerTooltip;
+    const bar = tooltip?.parentElement?.getBoundingClientRect();
+    if (!tooltip || !bar?.width) return;
+
+    // Align the same point on the tooltip and the seek bar. This keeps
+    // both edges inside the bar even as its font grows on hover.
+    const fraction = Math.max(0, Math.min(1, (clientX - bar.left) / bar.width));
+    tooltip.innerText = title;
+    tooltip.style.left = `${fraction * 100}%`;
+    tooltip.style.transform = `translateX(-${fraction * 100}%)`;
+    tooltip.style.bottom = `calc(100% + ${this.layerHeight * layer + 20}px)`;
+    tooltip.style.visibility = "visible";
     if (this.defaultTooltip) this.defaultTooltip.style.visibility = "hidden";
   }
 
@@ -96,8 +101,8 @@ class MarkersPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
       markerSet.dot.style.backgroundColor =
         this.tagColors[marker.primaryTag.name];
     }
-    markerSet.dot.addEventListener("mouseenter", () => {
-      this.showMarkerTooltip(marker.title);
+    markerSet.dot.addEventListener("mouseenter", (event) => {
+      this.showMarkerTooltip(marker.title, event.clientX);
       markerSet.dot?.toggleAttribute("marker-tooltip-shown", true);
     });
 
@@ -184,8 +189,8 @@ class MarkersPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
     markerSet.range.addEventListener("pointerout", (e) => {
       e.stopPropagation();
     });
-    markerSet.range.addEventListener("mouseenter", () => {
-      this.showMarkerTooltip(marker.title, layer);
+    markerSet.range.addEventListener("mouseenter", (event) => {
+      this.showMarkerTooltip(marker.title, event.clientX, layer);
       markerSet.range?.toggleAttribute("marker-tooltip-shown", true);
     });
 
@@ -270,7 +275,10 @@ class MarkersPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
     this.markers.splice(i, 1);
     const markerSet = this.markerDivs.splice(i, 1)[0];
 
-    if (markerSet.dot?.hasAttribute("marker-tooltip-shown")) {
+    if (
+      markerSet.dot?.hasAttribute("marker-tooltip-shown") ||
+      markerSet.range?.hasAttribute("marker-tooltip-shown")
+    ) {
       this.hideMarkerTooltip();
     }
 
@@ -284,7 +292,10 @@ class MarkersPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
 
   clearMarkers() {
     for (const markerSet of this.markerDivs) {
-      if (markerSet.dot?.hasAttribute("marker-tooltip-shown")) {
+      if (
+        markerSet.dot?.hasAttribute("marker-tooltip-shown") ||
+        markerSet.range?.hasAttribute("marker-tooltip-shown")
+      ) {
         this.hideMarkerTooltip();
       }
 

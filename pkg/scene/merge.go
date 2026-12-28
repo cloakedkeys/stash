@@ -103,6 +103,9 @@ func (s *Service) Merge(ctx context.Context, sourceIDs []int, destinationID int,
 	if err := s.Repository.MergeDuplicateRejections(ctx, destinationID, sourceIDs); err != nil {
 		return err
 	}
+	if err := s.Repository.MergeStashBoxRejections(ctx, destinationID, sourceIDs); err != nil {
+		return err
+	}
 
 	updated, err := s.Repository.UpdatePartial(ctx, destinationID, scenePartial)
 	if err != nil {

@@ -16,6 +16,7 @@
 //go:generate go run github.com/vektah/dataloaden RelatedFileIDsLoader int []github.com/stashapp/stash/pkg/models.FileID
 //go:generate go run github.com/vektah/dataloaden FileIDsRelatedIDsLoader github.com/stashapp/stash/pkg/models.FileID []int
 //go:generate go run github.com/vektah/dataloaden RelatedIDsLoader int []int
+//go:generate go run github.com/vektah/dataloaden StashBoxRejectionsLoader int []github.com/stashapp/stash/pkg/models.StashBoxRejection
 //go:generate go run github.com/vektah/dataloaden CustomFieldsLoader int github.com/stashapp/stash/pkg/models.CustomFieldMap
 //go:generate go run github.com/vektah/dataloaden RelatedCountLoader int int
 //go:generate go run github.com/vektah/dataloaden RelatedTimeSliceLoader int []time.Time
@@ -43,16 +44,17 @@ const (
 )
 
 type Loaders struct {
-	SceneByID           *SceneLoader
-	SceneIDsByFileID    *FileIDsRelatedIDsLoader
-	SceneFiles          *RelatedFileIDsLoader
-	ScenePlayCount      *RelatedCountLoader
-	SceneOCount         *RelatedCountLoader
-	ScenePlayHistory    *RelatedTimeSliceLoader
-	SceneOHistory       *RelatedTimeSliceLoader
-	SceneLastPlayed     *RelatedTimeLoader
-	SceneCustomFields   *CustomFieldsLoader
-	SceneNotDuplicateOf *RelatedIDsLoader
+	SceneByID               *SceneLoader
+	SceneIDsByFileID        *FileIDsRelatedIDsLoader
+	SceneFiles              *RelatedFileIDsLoader
+	ScenePlayCount          *RelatedCountLoader
+	SceneOCount             *RelatedCountLoader
+	ScenePlayHistory        *RelatedTimeSliceLoader
+	SceneOHistory           *RelatedTimeSliceLoader
+	SceneLastPlayed         *RelatedTimeLoader
+	SceneCustomFields       *CustomFieldsLoader
+	SceneNotDuplicateOf     *RelatedIDsLoader
+	SceneStashBoxRejections *StashBoxRejectionsLoader
 
 	AudioByID         *AudioLoader
 	AudioIDsByFileID  *FileIDsRelatedIDsLoader
@@ -107,6 +109,11 @@ func (m Middleware) Middleware(next http.Handler) http.Handler {
 				wait:     wait,
 				maxBatch: maxBatch,
 				fetch:    m.fetchScenes(ctx),
+			},
+			SceneStashBoxRejections: &StashBoxRejectionsLoader{
+				wait:     wait,
+				maxBatch: maxBatch,
+				fetch:    m.fetchSceneStashBoxRejections(ctx),
 			},
 			SceneNotDuplicateOf: &RelatedIDsLoader{
 				wait:     wait,
@@ -368,6 +375,17 @@ func (m Middleware) fetchSceneNotDuplicateOf(ctx context.Context) func(keys []in
 		err := m.Repository.WithDB(ctx, func(ctx context.Context) error {
 			var err error
 			ret, err = m.Repository.Scene.GetManyNotDuplicateOf(ctx, keys)
+			return err
+		})
+		return ret, toErrorSlice(err)
+	}
+}
+
+func (m Middleware) fetchSceneStashBoxRejections(ctx context.Context) func(keys []int) ([][]models.StashBoxRejection, []error) {
+	return func(keys []int) (ret [][]models.StashBoxRejection, errs []error) {
+		err := m.Repository.WithDB(ctx, func(ctx context.Context) error {
+			var err error
+			ret, err = m.Repository.Scene.GetManyStashBoxRejections(ctx, keys)
 			return err
 		})
 		return ret, toErrorSlice(err)
