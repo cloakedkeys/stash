@@ -21,6 +21,9 @@ type ScreenshotOptions struct {
 	// SampleAspectRatio is the pixel ratio after automatic rotation; zero means unknown.
 	SampleAspectRatio float64
 
+	// Filter changes the picture before it's scaled. Its pixels must be square.
+	Filter ffmpeg.VideoFilter
+
 	UseSelectFilter bool
 
 	// SlowSeek uses accurate seek by placing -ss after the input.
@@ -89,8 +92,10 @@ func ScreenshotTime(input string, t float64, options ScreenshotOptions) ffmpeg.A
 		args = args.FixedQualityScaleVideo(options.Quality)
 	}
 
-	var vf ffmpeg.VideoFilter
-	vf = vf.SquarePixels(options.SampleAspectRatio)
+	vf := options.Filter
+	if vf == "" {
+		vf = vf.SquarePixels(options.SampleAspectRatio)
+	}
 
 	if options.Width > 0 {
 		vf = vf.ScaleWidth(options.Width)
@@ -123,7 +128,11 @@ func ScreenshotFrame(input string, frame int, options ScreenshotOptions) ffmpeg.
 	var vf ffmpeg.VideoFilter
 	// keep only frame number options.Frame)
 	vf = vf.Select(frame)
-	vf = vf.SquarePixels(options.SampleAspectRatio)
+	if options.Filter != "" {
+		vf = vf.Append(string(options.Filter))
+	} else {
+		vf = vf.SquarePixels(options.SampleAspectRatio)
+	}
 
 	if options.Width > 0 {
 		vf = vf.ScaleWidth(options.Width)

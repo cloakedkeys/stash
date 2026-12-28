@@ -35,17 +35,13 @@ type Importer struct {
 	alternateImageData [][]byte
 }
 
-func (i *Importer) PreImport(ctx context.Context) error {
+func (i *Importer) PreImport(_ context.Context) error {
 	var err error
 	i.performer, err = performerJSONToPerformer(i.Input)
 	if err != nil {
 		return err
 	}
 	i.customFields = i.Input.CustomFields
-
-	if err := i.populateTags(ctx); err != nil {
-		return err
-	}
 
 	if len(i.Input.Image) > 0 {
 		i.imageData, err = utils.ProcessBase64ImageForImport(i.Input.Image)
@@ -71,6 +67,8 @@ func (i *Importer) PreImport(ctx context.Context) error {
 	return nil
 }
 
+// Resolve tags only when writing a performer. Creating missing tags during
+// PreImport would leave them behind when an existing performer is skipped.
 func (i *Importer) populateTags(ctx context.Context) error {
 	if len(i.Input.Tags) > 0 {
 
@@ -174,20 +172,7 @@ func (i *Importer) Name() string {
 }
 
 func (i *Importer) FindExistingID(ctx context.Context) (*int, error) {
-	// use disambiguation as well
-	performerFilter := models.PerformerFilterType{
-		Name: &models.StringCriterionInput{
-			Value:    i.Input.Name,
-			Modifier: models.CriterionModifierEquals,
-		},
-	}
-
-	if i.Input.Disambiguation != "" {
-		performerFilter.Disambiguation = &models.StringCriterionInput{
-			Value:    i.Input.Disambiguation,
-			Modifier: models.CriterionModifierEquals,
-		}
-	}
+	performerFilter := identityFilter(i.Input.Name, i.Input.Disambiguation)
 
 	pp := 1
 	findFilter := models.FindFilterType{
@@ -208,6 +193,10 @@ func (i *Importer) FindExistingID(ctx context.Context) (*int, error) {
 }
 
 func (i *Importer) Create(ctx context.Context) (*int, error) {
+	if err := i.populateTags(ctx); err != nil {
+		return nil, err
+	}
+
 	err := i.ReaderWriter.Create(ctx, &models.CreatePerformerInput{
 		Performer:    &i.performer,
 		CustomFields: i.customFields,
@@ -221,6 +210,10 @@ func (i *Importer) Create(ctx context.Context) (*int, error) {
 }
 
 func (i *Importer) Update(ctx context.Context, id int) error {
+	if err := i.populateTags(ctx); err != nil {
+		return err
+	}
+
 	i.performer.ID = id
 	err := i.ReaderWriter.Update(ctx, &models.UpdatePerformerInput{
 		Performer: &i.performer,
@@ -239,6 +232,7 @@ func performerJSONToPerformer(performerJSON jsonschema.Performer) (models.Perfor
 	newPerformer := models.Performer{
 		Name:           performerJSON.Name,
 		Disambiguation: performerJSON.Disambiguation,
+		SortName:       performerJSON.SortName,
 		Ethnicity:      performerJSON.Ethnicity,
 		Country:        performerJSON.Country,
 		EyeColor:       performerJSON.EyeColor,
@@ -251,6 +245,7 @@ func performerJSONToPerformer(performerJSON jsonschema.Performer) (models.Perfor
 		HairColor:      performerJSON.HairColor,
 		Favorite:       performerJSON.Favorite,
 		IgnoreAutoTag:  performerJSON.IgnoreAutoTag,
+		Organized:      performerJSON.Organized,
 		CreatedAt:      performerJSON.CreatedAt.GetTime(),
 		UpdatedAt:      performerJSON.UpdatedAt.GetTime(),
 

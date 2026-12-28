@@ -14,7 +14,10 @@ const ast = ts.createSourceFile(
   source,
   ts.ScriptTarget.Latest
 );
+let pointerCancel;
 const handlers = new Set([
+  "onPointerDown",
+  "onPointerUp",
   "getScrollMode",
   "onContainerScroll",
   "onLeftScroll",
@@ -32,6 +35,9 @@ function visit(node) {
     if (name.startsWith("SCROLL_") || name.startsWith("ZOOM_")) {
       snippets.push(node.getText(ast));
     }
+  }
+  if (ts.isJsxAttribute(node) && node.name.getText(ast) === "onPointerCancel") {
+    pointerCancel = node.initializer.expression.getText(ast);
   }
   ts.forEachChild(node, visit);
 }
@@ -81,6 +87,30 @@ function setup(overrides = {}) {
     },
   };
 }
+
+test("a cancelled pointer doesn't turn the next touch into a pinch", () => {
+  const { state } = setup({
+    pointerCache: { current: [] },
+    pinch: { current: null },
+    pinching: false,
+    setPinching(value) {
+      state.pinching = value;
+    },
+  });
+  const cancel = pointerCancel && vm.runInContext(pointerCancel, state);
+  state.onPointerDown({ pointerId: 1 });
+  cancel?.({ pointerId: 1 });
+  state.onPointerDown({ pointerId: 2 });
+  assert.equal(state.pinching, false);
+
+  state.onPointerDown({ pointerId: 3 });
+  assert.equal(state.pinching, true);
+  cancel({ pointerId: 3 });
+  assert.equal(state.pinching, false);
+  assert.equal(state.pointerCache.current[0].pointerId, 2);
+  state.onPointerUp({ pointerId: 2 });
+  assert.equal(state.pointerCache.current.length, 0);
+});
 
 for (const delta of [8, 120]) {
   for (const [edge, positionY, direction] of [

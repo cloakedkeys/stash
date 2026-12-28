@@ -11,7 +11,15 @@ import (
 // SetLocalRequest checks if the request is from localhost and sets the context value accordingly.
 // It returns the modified request with the updated context, or the original request if it did
 // not come from localhost or if there was an error parsing the remote address.
+// A request through a proxy on the same computer isn't from localhost.
 func SetLocalRequest(r *http.Request) *http.Request {
+	for _, header := range []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded"} {
+		// not Get, which only has the first of several, and that can be empty
+		if len(r.Header.Values(header)) > 0 {
+			return r
+		}
+	}
+
 	// determine if request is from localhost
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

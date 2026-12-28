@@ -24,10 +24,11 @@ import { useConfigurationContext } from "src/hooks/Config";
 import { PerformerPopoverButton } from "../Shared/PerformerPopoverButton";
 import { GridCard } from "../Shared/GridCard/GridCard";
 import { RatingBanner } from "../Shared/RatingBanner";
-import { FormattedMessage } from "react-intl";
+import { FormattedMessage, useIntl } from "react-intl";
 import {
   faBox,
   faCopy,
+  faEye,
   faFilm,
   faImages,
   faMapMarkerAlt,
@@ -41,6 +42,7 @@ import { GroupTag } from "../Groups/GroupTag";
 import { FileSize } from "../Shared/FileSize";
 import { OCounterButton } from "../Shared/CountButton";
 import { defaultPreviewVolume } from "src/core/config";
+import { IPreviewRange, restartTime } from "src/utils/previewRange";
 
 interface IScenePreviewProps {
   isPortrait: boolean;
@@ -51,6 +53,8 @@ interface IScenePreviewProps {
   vttPath?: string;
   onScrubberClick?: (timestamp: number) => void;
   disabled?: boolean;
+  /** played if video can't be, such as a preview that wasn't generated */
+  fallback?: IPreviewRange;
 }
 
 export const ScenePreview: React.FC<IScenePreviewProps> = React.memo(
@@ -63,6 +67,7 @@ export const ScenePreview: React.FC<IScenePreviewProps> = React.memo(
     onScrubberClick,
     disabled,
     volume,
+    fallback,
   }) => {
     const videoEl = useRef<HTMLVideoElement>(null);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -71,6 +76,9 @@ export const ScenePreview: React.FC<IScenePreviewProps> = React.memo(
     // WebKit sets up a media player for every video that has a src, so don't
     // attach it until the preview is first shown
     const [loadVideo, setLoadVideo] = useState(false);
+    const [failed, setFailed] = useState<string>();
+    const range = failed === video ? fallback : undefined;
+    const src = range ? `${range.src}#t=${range.start}` : video;
 
     useEffect(() => {
       const observer = new IntersectionObserver((entries) => {
@@ -86,6 +94,7 @@ export const ScenePreview: React.FC<IScenePreviewProps> = React.memo(
       return () => observer.disconnect();
     }, []);
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: a new source has to be started as well
     useEffect(() => {
       const el = videoEl.current;
       if (!el) return;
@@ -97,7 +106,7 @@ export const ScenePreview: React.FC<IScenePreviewProps> = React.memo(
         // pausing a video that never played also starts the media player
         el.pause();
       }
-    }, [showing, loadVideo]);
+    }, [showing, loadVideo, src]);
 
     useEffect(() => {
       if (videoEl?.current?.volume)
@@ -125,12 +134,19 @@ export const ScenePreview: React.FC<IScenePreviewProps> = React.memo(
           loop
           preload="none"
           ref={videoEl}
-          src={loadVideo ? video : undefined}
+          src={loadVideo ? src : undefined}
           onLoadStart={() => setIsPlaying(false)}
           onPlaying={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
           onEnded={() => setIsPlaying(false)}
-          onError={() => setIsPlaying(false)}
+          onError={() => {
+            setIsPlaying(false);
+            if (loadVideo && fallback) setFailed(video);
+          }}
+          onTimeUpdate={(e) => {
+            const start = range && restartTime(range, e.currentTarget);
+            if (start !== undefined) e.currentTarget.currentTime = start;
+          }}
         />
         <PreviewScrubber
           vttPath={vttPath}
@@ -154,6 +170,8 @@ interface ISceneCardProps {
   zoomIndex?: number;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   fromGroupId?: string;
+  // shows when the scene was last played
+  showLastPlayed?: boolean;
   onMove?: (srcIds: string[], targetId: string, after: boolean) => void;
 }
 
@@ -379,8 +397,17 @@ const SceneCardPopovers = React.memo(
 
 const SceneCardDetails = React.memo(
   PatchComponent("SceneCard.Details", (props: ISceneCardProps) => {
+    const intl = useIntl();
+    const lastPlayed = props.showLastPlayed && props.scene.last_played_at;
+
     return (
       <div className="scene-card__details">
+        {lastPlayed && (
+          <div className="scene-card__last-played">
+            <Icon icon={faEye} />
+            {TextUtils.formatDateTime(intl, lastPlayed)}
+          </div>
+        )}
         <span className="scene-card__date">{props.scene.date}</span>
         <span className="file-path extra-scene-info">
           {objectPath(props.scene)}
