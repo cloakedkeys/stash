@@ -654,75 +654,78 @@ var groupSortOptions = sortOptions{
 }
 
 func (qb *GroupStore) setGroupSort(ctx context.Context, query *queryBuilder, findFilter *models.FindFilterType) error {
-	var sort string
-	var direction string
-	if findFilter == nil {
-		sort = "name"
-		direction = "ASC"
-	} else {
-		sort = findFilter.GetSort("name")
-		direction = findFilter.GetDirection()
-	}
-
-	// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-	if err := groupSortOptions.validateSort(sort); err != nil {
+	sorts, err := findFilter.GetSortsOr("name")
+	if err != nil || len(sorts) == 0 {
 		return err
 	}
 
+	sort, err := orderBy(sorts, groupSortOptions, func(sort, direction string) (string, error) {
+		return qb.groupSortKey(ctx, query, sort, direction), nil
+	})
+	if err != nil {
+		return err
+	}
+	query.sort += sort
+
+	// Whatever the sorting, always use name/id as a final sort
+	query.sort += ", COALESCE(groups.name, CAST(groups.id as text)) COLLATE \"natural_ci\" ASC"
+	query.addGroupBy("groups.name", "groups.id")
+
+	return nil
+}
+
+// groupSortKey returns the ORDER BY clause of one group sort, and adds what it
+// needs to the query. The sort must be one of groupSortOptions.
+func (qb *GroupStore) groupSortKey(ctx context.Context, query *queryBuilder, sort, direction string) string {
 	switch sort {
 	case "sub_group_order":
 		// sub_group_order is a special sort that sorts by the order_index of the subgroups
 		if query.hasJoin("groups_parents") {
 			add, agg := getSort("order_index", direction, "groups_parents")
-			query.sort += add
 			query.addGroupBy(agg...)
+			return add
 		} else {
 			// this will give unexpected results if the query is not filtered by a parent group and
 			// the group has multiple parents and order indexes
 			query.joinSort(groupRelationsTable, "", "groups.id = groups_relations.sub_id")
 			add, agg := getSort("order_index", direction, groupRelationsTable)
-			query.sort += add
 			query.addGroupBy(agg...)
+			return add
 		}
 	case "sub_group_description":
 		// as above, we need to handle parent groups differently here
 		const clause = " ORDER BY COALESCE(%s.description, '') COLLATE \"natural_ci\" %s"
 		if query.hasJoin("groups_parents") {
-			query.sort += fmt.Sprintf(clause, "groups_parents", direction)
 			query.addGroupBy("groups_parents.description")
+			return fmt.Sprintf(clause, "groups_parents", direction)
 		} else {
 			query.joinSort(groupRelationsTable, "", "groups.id = groups_relations.sub_id")
-			query.sort += fmt.Sprintf(clause, groupRelationsTable, direction)
 			query.addGroupBy(groupRelationsTable + ".description")
+			return fmt.Sprintf(clause, groupRelationsTable, direction)
 		}
 	case "tag_count":
-		query.sort += getCountSort(groupTable, groupsTagsTable, groupIDColumn, direction)
+		return getCountSort(groupTable, groupsTagsTable, groupIDColumn, direction)
 	case "scenes_count": // generic getSort won't work for this
-		query.sort += getCountSort(groupTable, groupsScenesTable, groupIDColumn, direction)
+		return getCountSort(groupTable, groupsScenesTable, groupIDColumn, direction)
 	case "audios_count": // generic getSort won't work for this
-		query.sort += getCountSort(groupTable, groupsAudiosTable, groupIDColumn, direction)
+		return getCountSort(groupTable, groupsAudiosTable, groupIDColumn, direction)
 	case "o_counter":
-		query.sort += qb.sortByOCounter(ctx, direction)
+		return qb.sortByOCounter(ctx, direction)
 	case "favorite":
 		groupUserData.joinSort(ctx, query)
-		query.sort += " ORDER BY " + groupUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
+		return " ORDER BY " + groupUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
 	case "rating":
 		groupUserData.joinSort(ctx, query)
 		add, agg := getSort(sort, direction, groupsUserDataTable)
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	case "performer_count":
-		query.sort += " ORDER BY (" + selectGroupPerformerCountSQL + ") " + getSortDirection(direction)
+		return " ORDER BY (" + selectGroupPerformerCountSQL + ") " + getSortDirection(direction)
 	default:
 		add, agg := getSort(sort, direction, "groups")
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	}
-
-	// Whatever the sorting, always use name/id as a final sort
-	query.sort += ", COALESCE(groups.name, CAST(groups.id as text)) COLLATE \"natural_ci\" ASC"
-	query.addGroupBy("groups.name", "groups.id")
-	return nil
 }
 
 func (qb *GroupStore) queryGroups(ctx context.Context, query string, args []interface{}) ([]*models.Group, error) {

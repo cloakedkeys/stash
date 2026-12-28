@@ -1,7 +1,12 @@
 import React, { useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { faTags } from "@fortawesome/free-solid-svg-icons";
-import { queryFindTagsByName, useTagCreate } from "src/core/StashService";
+import {
+  queryFindTagsByName,
+  queryTagUsableFor,
+  useTagCreate,
+} from "src/core/StashService";
+import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "src/components/Shared/Modal";
 import { useToast } from "src/hooks/Toast";
 import { namesToCreate, splitPastedTags } from "./tagPaste";
@@ -14,6 +19,8 @@ interface IOptions {
   creatable: boolean;
   // the name of the tag being edited, which can't be created here
   reservedName?: string;
+  /** what the tags are chosen for. Hidden tags, or ones meant for something else, aren't added. */
+  forType?: GQL.TagObjectType;
 }
 
 async function findTag(name: string) {
@@ -38,6 +45,27 @@ export function useTagPaste(options: IOptions) {
   const latest = useRef(options);
   latest.current = options;
 
+  // leaves out the tags that can't be chosen here, and says which
+  async function usable(tags: Tag[]) {
+    const { forType } = latest.current;
+    if (!forType) return tags;
+    const ok = await Promise.all(
+      tags.map((t) => queryTagUsableFor(t.name, forType))
+    );
+    const hidden = tags.filter((_, i) => !ok[i]);
+    if (hidden.length) {
+      Toast.toast({
+        variant: "warning",
+        content: intl.formatMessage(
+          { id: "toast.tags_hidden_here" },
+          { count: hidden.length, names: hidden.map((t) => t.name).join(", ") }
+        ),
+        delay: 5000,
+      });
+    }
+    return tags.filter((_, i) => ok[i]);
+  }
+
   function add(tags: Tag[]) {
     const { values = [], onSelect, excludeIds } = latest.current;
     const skip = new Set([...values.map((v) => v.id), ...excludeIds]);
@@ -54,12 +82,12 @@ export function useTagPaste(options: IOptions) {
       // the name of a tag can have a comma
       const whole = await findTag(text.trim());
       if (whole) {
-        add([whole]);
+        add(await usable([whole]));
         return;
       }
 
       const found = await Promise.all(names.map(findTag));
-      add(found.flatMap((t) => t ?? []));
+      add(await usable(found.flatMap((t) => t ?? [])));
 
       const missing = names.filter((_, i) => !found[i]);
       if (!missing.length) return;

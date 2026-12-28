@@ -14,6 +14,7 @@ import { faFolderTree } from "@fortawesome/free-solid-svg-icons";
 import { Icon } from "../Shared/Icon";
 import { FormattedMessage } from "react-intl";
 import { PatchComponent } from "src/patch";
+import { tagColorProps } from "../Tags/tagColor";
 
 type SceneMarkerFragment = Pick<GQL.SceneMarker, "id" | "title" | "seconds"> & {
   scene: Pick<GQL.Scene, "id">;
@@ -22,6 +23,7 @@ type SceneMarkerFragment = Pick<GQL.SceneMarker, "id" | "title" | "seconds"> & {
 
 interface ISortNameLinkProps {
   link: string;
+  color?: string | null;
   className?: string;
   sortName?: string;
   children?: React.ReactNode;
@@ -29,6 +31,7 @@ interface ISortNameLinkProps {
 
 const SortNameLinkComponent: React.FC<ISortNameLinkProps> = ({
   link,
+  color,
   sortName,
   className,
   children,
@@ -37,6 +40,7 @@ const SortNameLinkComponent: React.FC<ISortNameLinkProps> = ({
     <Badge
       data-name={className}
       data-sort-name={sortName}
+      {...tagColorProps(color)}
       className={cx("tag-item tag-link", className)}
       variant="secondary"
     >
@@ -261,7 +265,7 @@ export const GalleryLink: React.FC<IGalleryLinkProps> = ({
 };
 
 interface ITagLinkProps {
-  tag: INamedObject;
+  tag: INamedObject & { color?: string | null };
   linkType?:
     | "scene"
     | "audio"
@@ -329,6 +333,7 @@ export const TagLink: React.FC<ITagLinkProps> = PatchComponent(
     return (
       <SortNameLinkComponent
         sortName={tag.sort_name || title}
+        color={tag.color}
         link={link}
         className={className}
       >

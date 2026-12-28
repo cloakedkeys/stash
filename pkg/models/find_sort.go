@@ -45,3 +45,16 @@ func (ff *FindFilterType) GetSorts() ([]FindSort, error) {
 	}
 	return ff.Sorts, nil
 }
+
+// GetSortsOr is GetSorts for a list that is always sorted: defaultSort is its
+// sort when it has none. An empty Sort stays empty, so that it's still
+// rejected as before.
+func (ff *FindFilterType) GetSortsOr(defaultSort string) ([]FindSort, error) {
+	if ff == nil {
+		return []FindSort{{Sort: defaultSort}}, nil
+	}
+	if len(ff.Sorts) == 0 {
+		return []FindSort{{Sort: ff.GetSort(defaultSort), Direction: ff.Direction}}, nil
+	}
+	return ff.GetSorts()
+}

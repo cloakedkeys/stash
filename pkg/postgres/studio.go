@@ -933,72 +933,72 @@ var studioSortOptions = sortOptions{
 }
 
 func (qb *StudioStore) getStudioSort(ctx context.Context, findFilter *models.FindFilterType) (string, []string, error) {
-	var sort string
-	var direction string
-	if findFilter == nil {
-		sort = "name"
-		direction = "ASC"
-	} else {
-		sort = findFilter.GetSort("name")
-		direction = findFilter.GetDirection()
-	}
-
-	// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-	if err := studioSortOptions.validateSort(sort); err != nil {
+	sorts, err := findFilter.GetSortsOr("name")
+	if err != nil {
 		return "", nil, err
 	}
-
-	group := []string{}
-	sortQuery := ""
-	switch sort {
-	case "tag_count":
-		sortQuery += getCountSort(studioTable, studiosTagsTable, studioIDColumn, direction)
-	case "scenes_count":
-		sortQuery += getCountSort(studioTable, sceneTable, studioIDColumn, direction)
-	case "scenes_count_all":
-		sortQuery += qb.sortByScenesCountAll(direction)
-	case "scenes_duration":
-		sortQuery += qb.sortByScenesDuration(direction)
-	case "scenes_size":
-		sortQuery += qb.sortByScenesSize(direction)
-	case "audios_count":
-		sortQuery += getCountSort(studioTable, audioTable, studioIDColumn, direction)
-	case "audios_duration":
-		sortQuery += qb.sortByAudiosDuration(direction)
-	case "audios_size":
-		sortQuery += qb.sortByAudiosSize(direction)
-	case "images_count":
-		sortQuery += getCountSort(studioTable, imageTable, studioIDColumn, direction)
-	case "galleries_count":
-		sortQuery += getCountSort(studioTable, galleryTable, studioIDColumn, direction)
-	case "child_count":
-		sortQuery += getCountSort(studioTable, studioTable, studioParentIDColumn, direction)
-	case "scene_markers_count":
-		sortQuery += fmt.Sprintf(" ORDER BY (SELECT COUNT(*) FROM %s INNER JOIN %s ON %[1]s.scene_id = %[2]s.id WHERE %[2]s.%s = %s.id) %s", sceneMarkerTable, sceneTable, studioIDColumn, studioTable, getSortDirection(direction))
-	case "latest_scene":
-		sortQuery += qb.sortByLatestScene(direction)
-	case "latest_audio":
-		sortQuery += qb.sortByLatestAudio(direction)
-	case "o_counter":
-		sortQuery += qb.sortByOCounter(ctx, direction)
-	case "o_counter_all":
-		sortQuery += qb.sortByOCounterAll(ctx, direction)
-	case "performer_count":
-		sortQuery += qb.sortByPerformerCount(direction)
-	case "performer_count_all":
-		sortQuery += qb.sortByPerformerCountAll(direction)
-	case "rating", "favorite":
-		sortQuery += studioUserData.orderBy(ctx, sort, direction)
-	default:
-		var add string
-		add, group = getSort(sort, direction, "studios")
-		sortQuery += add
+	var group []string
+	sortQuery, err := orderBy(sorts, studioSortOptions, func(sort, direction string) (string, error) {
+		key, g := qb.studioSortKey(ctx, sort, direction)
+		group = append(group, g...)
+		return key, nil
+	})
+	if err != nil {
+		return "", nil, err
 	}
 
 	// Whatever the sorting, always use name/id as a final sort
 	sortQuery += ", COALESCE(studios.name, CAST(studios.id as text)) COLLATE \"natural_ci\" ASC"
 	group = append(group, "studios.name", "studios.id")
 	return sortQuery, group, nil
+}
+
+// studioSortKey returns the ORDER BY clause of one studio sort, and the
+// columns it needs to group by.
+// The sort must be one of studioSortOptions.
+func (qb *StudioStore) studioSortKey(ctx context.Context, sort, direction string) (string, []string) {
+	switch sort {
+	case "tag_count":
+		return getCountSort(studioTable, studiosTagsTable, studioIDColumn, direction), nil
+	case "scenes_count":
+		return getCountSort(studioTable, sceneTable, studioIDColumn, direction), nil
+	case "scenes_count_all":
+		return qb.sortByScenesCountAll(direction), nil
+	case "scenes_duration":
+		return qb.sortByScenesDuration(direction), nil
+	case "scenes_size":
+		return qb.sortByScenesSize(direction), nil
+	case "audios_count":
+		return getCountSort(studioTable, audioTable, studioIDColumn, direction), nil
+	case "audios_duration":
+		return qb.sortByAudiosDuration(direction), nil
+	case "audios_size":
+		return qb.sortByAudiosSize(direction), nil
+	case "images_count":
+		return getCountSort(studioTable, imageTable, studioIDColumn, direction), nil
+	case "galleries_count":
+		return getCountSort(studioTable, galleryTable, studioIDColumn, direction), nil
+	case "child_count":
+		return getCountSort(studioTable, studioTable, studioParentIDColumn, direction), nil
+	case "scene_markers_count":
+		return fmt.Sprintf(" ORDER BY (SELECT COUNT(*) FROM %s INNER JOIN %s ON %[1]s.scene_id = %[2]s.id WHERE %[2]s.%s = %s.id) %s", sceneMarkerTable, sceneTable, studioIDColumn, studioTable, getSortDirection(direction)), nil
+	case "latest_scene":
+		return qb.sortByLatestScene(direction), nil
+	case "latest_audio":
+		return qb.sortByLatestAudio(direction), nil
+	case "o_counter":
+		return qb.sortByOCounter(ctx, direction), nil
+	case "o_counter_all":
+		return qb.sortByOCounterAll(ctx, direction), nil
+	case "performer_count":
+		return qb.sortByPerformerCount(direction), nil
+	case "performer_count_all":
+		return qb.sortByPerformerCountAll(direction), nil
+	case "rating", "favorite":
+		return studioUserData.orderBy(ctx, sort, direction), nil
+	default:
+		return getSort(sort, direction, "studios")
+	}
 }
 
 func (qb *StudioStore) GetImage(ctx context.Context, studioID int) ([]byte, error) {

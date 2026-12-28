@@ -1,0 +1,102 @@
+-- created_at ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.created_at, galleries.title  ORDER BY galleries.created_at ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- created_at DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.created_at, galleries.title  ORDER BY galleries.created_at DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- date ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.date, galleries.title  ORDER BY galleries.date ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- date DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.date, galleries.title  ORDER BY galleries.date DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- file_count ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- file_count DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- file_mod_time ASC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id GROUP BY galleries.id, files.mod_time, galleries.title  ORDER BY files.mod_time ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- file_mod_time DESC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id GROUP BY galleries.id, files.mod_time, galleries.title  ORDER BY files.mod_time DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- id ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- id DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY galleries.id DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- images_count ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- images_count DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- o_counter ASC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries_user_data.o_counter, galleries.title  ORDER BY galleries_user_data.o_counter ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- o_counter DESC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries_user_data.o_counter, galleries.title  ORDER BY galleries_user_data.o_counter DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- organized ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.organized, galleries.title  ORDER BY galleries.organized ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- organized DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.organized, galleries.title  ORDER BY galleries.organized DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- path ASC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id GROUP BY galleries.id, folders.path, file_folder.path, files.basename, galleries.title  ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE "natural_ci" ASC, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- path DESC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id GROUP BY galleries.id, folders.path, file_folder.path, files.basename, galleries.title  ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE "natural_ci" DESC, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- performer_age ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COALESCE(MIN((galleries.date::date - performers.birthdate::date)), 9223372036854775807) FROM performers as performers INNER JOIN performers_galleries AS aggregation ON performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- performer_age DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COALESCE(MAX((galleries.date::date - performers.birthdate::date)), -9223372036854775808) FROM performers as performers INNER JOIN performers_galleries AS aggregation ON performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- performer_count ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- performer_count DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- random_12345 ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY mod((CAST(galleries.id AS DECIMAL) + 12345) * (CAST(galleries.id AS DECIMAL) + 12345) * 52959209 + (CAST(galleries.id AS DECIMAL) + 12345) * 1047483763, 2147483647) ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- random_12345 DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY mod((CAST(galleries.id AS DECIMAL) + 12345) * (CAST(galleries.id AS DECIMAL) + 12345) * 52959209 + (CAST(galleries.id AS DECIMAL) + 12345) * 1047483763, 2147483647) DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- rating ASC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries_user_data.rating, galleries.title  ORDER BY galleries_user_data.rating ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- rating DESC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries_user_data.rating, galleries.title  ORDER BY galleries_user_data.rating DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- favorite ASC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries.title  ORDER BY COALESCE(galleries_user_data.favorite, false) ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- favorite DESC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries.title  ORDER BY COALESCE(galleries_user_data.favorite, false) DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- tag_count ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- tag_count DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- title ASC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id GROUP BY galleries.id, galleries.title, files.basename, folders.path, file_folder.path  ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE "natural_ci" ASC, file_folder.path COLLATE "natural_ci" ASC, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- title DESC
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id GROUP BY galleries.id, galleries.title, files.basename, folders.path, file_folder.path  ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE "natural_ci" DESC, file_folder.path COLLATE "natural_ci" DESC, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- updated_at ASC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.updated_at, galleries.title  ORDER BY galleries.updated_at ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- updated_at DESC
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.updated_at, galleries.title  ORDER BY galleries.updated_at DESC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- no sort
+SELECT galleries.id FROM galleries GROUP BY galleries.id 
+-- created_at DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.created_at, galleries.title  ORDER BY galleries.created_at DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- date DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.date, galleries.title  ORDER BY galleries.date DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- file_count DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- file_mod_time DESC, then id
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id GROUP BY galleries.id, files.mod_time, galleries.title  ORDER BY files.mod_time DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- id DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY galleries.id DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- images_count DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- o_counter DESC, then id
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries_user_data.o_counter, galleries.title  ORDER BY galleries_user_data.o_counter DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- organized DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.organized, galleries.title  ORDER BY galleries.organized DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- path DESC, then id
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id GROUP BY galleries.id, folders.path, file_folder.path, files.basename, galleries.title  ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE natural_ci_tied DESC, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- performer_age DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COALESCE(MAX((galleries.date::date - performers.birthdate::date)), -9223372036854775808) FROM performers as performers INNER JOIN performers_galleries AS aggregation ON performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- performer_count DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- rating DESC, then id
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries_user_data.rating, galleries.title  ORDER BY galleries_user_data.rating DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- favorite DESC, then id
+SELECT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 GROUP BY galleries.id, galleries_user_data.gallery_id, galleries_user_data.user_id, galleries.title  ORDER BY COALESCE(galleries_user_data.favorite, false) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- tag_count DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.title  ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- title DESC, then id
+SELECT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id GROUP BY galleries.id, galleries.title, files.basename, folders.path, file_folder.path  ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE natural_ci_tied DESC, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC
+-- updated_at DESC, then id
+SELECT galleries.id FROM galleries GROUP BY galleries.id, galleries.updated_at, galleries.title  ORDER BY galleries.updated_at DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE "natural_ci" ASC

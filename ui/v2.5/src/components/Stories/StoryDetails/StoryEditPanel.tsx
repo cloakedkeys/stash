@@ -226,7 +226,7 @@ export const StoryEditPanel: React.FC<IProps> = ({
             {renderField(
               "tag_ids",
               intl.formatMessage({ id: "tags" }),
-              tagsControl(),
+              tagsControl(GQL.TagObjectType.Story),
               fullWidthProps
             )}
             {renderInputField("tagline")}

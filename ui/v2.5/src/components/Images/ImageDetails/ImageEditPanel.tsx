@@ -404,7 +404,12 @@ export const ImageEditPanel: React.FC<IProps> = ({
 
   function renderTagsField() {
     const title = intl.formatMessage({ id: "tags" });
-    return renderField("tag_ids", title, tagsControl(), fullWidthProps);
+    return renderField(
+      "tag_ids",
+      title,
+      tagsControl(GQL.TagObjectType.Image),
+      fullWidthProps
+    );
   }
 
   function renderDetailsField() {

@@ -16,6 +16,7 @@ fragment SlimStudioData on Studio {
   tags {
     id
     name
+    color
   }
   favorite
   ignore_auto_tag

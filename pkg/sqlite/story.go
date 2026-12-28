@@ -604,6 +604,8 @@ func (qb *StoryStore) GetFiles(ctx context.Context, id int) ([]models.File, erro
 	return ret, nil
 }
 
+var storySortOptions = sortOptions{"id", "title", "author", "date", "created_at", "updated_at", "rating"}
+
 func (qb *StoryStore) makeQuery(ctx context.Context, filter *models.StoryFilterType, find *models.FindFilterType) (*queryBuilder, error) {
 	if filter == nil {
 		filter = &models.StoryFilterType{}
@@ -628,15 +630,19 @@ func (qb *StoryStore) makeQuery(ctx context.Context, filter *models.StoryFilterT
 	if err := q.addFilter(filterBuilderFromHandler(ctx, &storyFilterHandler{filter})); err != nil {
 		return nil, err
 	}
-	sort := find.GetSort("title")
-	if err := (sortOptions{"id", "title", "author", "date", "created_at", "updated_at", "rating"}).validateSort(sort); err != nil {
+	sorts, err := find.GetSortsOr("title")
+	if err != nil {
 		return nil, err
 	}
-	if sort == "rating" {
-		storyUserData.joinSort(ctx, &q)
-		q.sortAndPagination = getSort(sort, find.GetDirection(), storiesUserDataTable)
-	} else {
-		q.sortAndPagination = getSort(sort, find.GetDirection(), storyTable)
+	q.sortAndPagination, err = orderBy(sorts, storySortOptions, func(sort, direction string) (string, error) {
+		if sort == "rating" {
+			storyUserData.joinSort(ctx, &q)
+			return getSort(sort, direction, storiesUserDataTable), nil
+		}
+		return getSort(sort, direction, storyTable), nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	q.sortAndPagination += ", stories.id ASC" + getPagination(find)
 	return &q, nil

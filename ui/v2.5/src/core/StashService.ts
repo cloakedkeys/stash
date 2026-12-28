@@ -615,12 +615,19 @@ export const queryFindTagsByIDForSelect = (tagIDs: string[]) =>
     },
   });
 
-export const queryFindTagsForSelect = (filter: ListFilterModel) =>
+export const queryFindTagsForSelect = (
+  filter: ListFilterModel,
+  /** only tags for this, that aren't hidden */
+  forType?: GQL.TagObjectType
+) =>
   client.query<GQL.FindTagsForSelectQuery>({
     query: GQL.FindTagsForSelectDocument,
     variables: {
       filter: filter.makeFindFilter(),
-      tag_filter: filter.makeFilter(),
+      tag_filter: {
+        ...filter.makeFilter(),
+        ...(forType && { hide_from_pickers: false, applies_to: forType }),
+      },
     },
   });
 
@@ -634,6 +641,25 @@ export const queryFindTagsByName = (name: string) => {
       tag_filter: { name: equals, OR: { aliases: equals } },
     },
   });
+};
+
+/** true if the tag with this exact name isn't hidden and is meant for this */
+export const queryTagUsableFor = async (
+  name: string,
+  forType: GQL.TagObjectType
+) => {
+  const { data } = await client.query<GQL.FindTagsForSelectQuery>({
+    query: GQL.FindTagsForSelectDocument,
+    variables: {
+      filter: { per_page: 1 },
+      tag_filter: {
+        name: { value: name, modifier: GQL.CriterionModifier.Equals },
+        hide_from_pickers: false,
+        applies_to: forType,
+      },
+    },
+  });
+  return data.findTags.tags.length > 0;
 };
 
 export const useFindSavedFilter = (id: string) =>
