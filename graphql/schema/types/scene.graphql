@@ -104,6 +104,8 @@ type Scene {
   movies: [SceneMovie!]! @deprecated(reason: "Use groups")
   tags: [Tag!]!
   performers: [Performer!]!
+  "The scene's performers, each with what they were in it"
+  performer_credits: [ScenePerformerCredit!]!
   voice_actors: [VoiceActor!]!
   stash_ids: [StashID!]!
 
@@ -129,6 +131,29 @@ input SceneGroupInput {
   scene_index: Int
 }
 
+"What one performer was in one scene"
+type ScenePerformerCredit {
+  performer: Performer!
+  "The name the performer was credited under. Null if their own name"
+  credited_as: String
+  "The part they played"
+  role: String
+  "Whether the part was a main one. Null if not said"
+  main: Boolean
+  "Tags that apply to this performer in the scene, and not to the others"
+  tags: [Tag!]!
+}
+
+input ScenePerformerCreditInput {
+  performer_id: ID!
+  "Trimmed, at most 255 characters. Empty or null: their own name"
+  credited_as: String
+  "Trimmed, at most 255 characters. Empty or null: none"
+  role: String
+  main: Boolean
+  tag_ids: [ID!]
+}
+
 input SceneCreateInput {
   favorite: Boolean
   title: String
@@ -146,6 +171,11 @@ input SceneCreateInput {
   gallery_ids: [ID!]
   voice_actor_ids: [ID!]
   performer_ids: [ID!]
+  """
+  The scene's performers, each with what they were in it. Replaces the
+  performers and their credits. Can't be given with performer_ids.
+  """
+  performer_credits: [ScenePerformerCreditInput!]
   groups: [SceneGroupInput!]
   movies: [SceneMovieInput!] @deprecated(reason: "Use groups")
   tag_ids: [ID!]
@@ -196,6 +226,11 @@ input SceneUpdateInput {
   gallery_ids: [ID!]
   voice_actor_ids: [ID!]
   performer_ids: [ID!]
+  """
+  The scene's performers, each with what they were in it. Replaces the
+  performers and their credits. Can't be given with performer_ids.
+  """
+  performer_credits: [ScenePerformerCreditInput!]
   groups: [SceneGroupInput!]
   movies: [SceneMovieInput!] @deprecated(reason: "Use groups")
   tag_ids: [ID!]

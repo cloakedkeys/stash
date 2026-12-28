@@ -84,6 +84,13 @@ func (r *mutationResolver) SceneCreate(ctx context.Context, input models.SceneCr
 	if err != nil {
 		return nil, fmt.Errorf("converting performer ids: %w", err)
 	}
+	performerCredits, err := translator.performerCredits(input.PerformerCredits, input.PerformerIds)
+	if err != nil {
+		return nil, err
+	}
+	if performerCredits != nil {
+		newScene.PerformerIDs = models.NewRelatedIDs(models.ScenePerformerCreditPerformerIDs(performerCredits))
+	}
 	newScene.TagIDs, err = translator.relatedIds(input.TagIds)
 	if err != nil {
 		return nil, fmt.Errorf("converting tag ids: %w", err)
@@ -133,6 +140,11 @@ func (r *mutationResolver) SceneCreate(ctx context.Context, input models.SceneCr
 		})
 		if err != nil {
 			return err
+		}
+		if performerCredits != nil {
+			if err := r.repository.Scene.SetPerformerCredits(ctx, ret.ID, performerCredits); err != nil {
+				return err
+			}
 		}
 		ids, err := handleIDList(input.VoiceActorIds, "voice_actor_ids")
 		if err != nil {
@@ -313,6 +325,16 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 	if err != nil {
 		return nil, err
 	}
+	performerCredits, err := translator.performerCredits(input.PerformerCredits, input.PerformerIds)
+	if err != nil {
+		return nil, err
+	}
+	if performerCredits != nil {
+		updatedScene.PerformerIDs = &models.UpdateIDs{
+			IDs:  models.ScenePerformerCreditPerformerIDs(performerCredits),
+			Mode: models.RelationshipUpdateModeSet,
+		}
+	}
 
 	if err := r.linkedStudioExists(ctx, updatedScene.StudioID); err != nil {
 		return nil, err
@@ -324,6 +346,11 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 
 	// locked fields are skipped, the rest of the update still applies
 	scene.SkipLockedFields(originalScene, updatedScene, "Scene update")
+	if performerCredits != nil && originalScene.IsLocked(models.SceneLockableFieldPerformers) {
+		// the performers may be the same, with other credits
+		logger.Warnf("Scene update: skipping locked field %s for scene %q", models.SceneLockableFieldPerformers, originalScene.DisplayName())
+		performerCredits = nil
+	}
 
 	// ensure that title is set where scene has no file
 	if updatedScene.Title.Set && updatedScene.Title.Value == "" {
@@ -400,6 +427,12 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 
 	if updatedScene.StartTime.Set || updatedScene.EndTime.Set {
 		if err := r.sceneService.InvalidateChangedGeneratedKey(ctx, originalScene, updated); err != nil {
+			return nil, err
+		}
+	}
+
+	if performerCredits != nil {
+		if err := qb.SetPerformerCredits(ctx, updated.ID, performerCredits); err != nil {
 			return nil, err
 		}
 	}

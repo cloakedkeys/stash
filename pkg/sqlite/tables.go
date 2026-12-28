@@ -209,13 +209,13 @@ var (
 		orderBy:      tagTableSort,
 	}
 
-	scenesPerformersTableMgr = &joinTable{
+	scenesPerformersTableMgr = &scenePerformersTable{joinTable{
 		table: table{
 			table:    scenesPerformersJoinTable,
 			idColumn: scenesPerformersJoinTable.Col(sceneIDColumn),
 		},
 		fkColumn: scenesPerformersJoinTable.Col(performerIDColumn),
-	}
+	}}
 
 	scenesGalleriesTableMgr = galleriesScenesTableMgr.invert()
 
