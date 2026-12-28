@@ -632,9 +632,9 @@ func (r *mutationResolver) SceneDestroy(ctx context.Context, input models.SceneD
 }
 
 func (r *mutationResolver) ScenesDestroy(ctx context.Context, input models.ScenesDestroyInput) (bool, error) {
-	sceneIDs, err := stringslice.StringSliceToIntSlice(input.Ids)
+	sceneIDs, err := handleDestroyIDList(input.Ids)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	var scenes []*models.Scene
@@ -1190,20 +1190,13 @@ func (r *mutationResolver) SceneMarkerDestroy(ctx context.Context, id string) (b
 }
 
 func (r *mutationResolver) SceneMarkersDestroy(ctx context.Context, markerIDs []string) (bool, error) {
-	ids, err := stringslice.StringSliceToIntSlice(markerIDs)
+	ids, err := handleDestroyIDList(markerIDs)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	var markers []*models.SceneMarker
-	fileNamingAlgo := manager.GetInstance().Config.GetVideoFileNamingAlgorithm()
-	trashPath := manager.GetInstance().Config.GetDeleteTrashPath()
-
-	fileDeleter := &scene.FileDeleter{
-		Deleter:        file.NewDeleterWithTrash(trashPath),
-		FileNamingAlgo: fileNamingAlgo,
-		Paths:          manager.GetInstance().Paths,
-	}
+	fileDeleter := newSceneFileDeleter()
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.SceneMarker
