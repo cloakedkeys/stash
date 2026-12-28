@@ -58,6 +58,8 @@ type FindFilterType struct {
 	PerPage   *int               `json:"per_page"`
 	Sort      *string            `json:"sort"`
 	Direction *SortDirectionEnum `json:"direction"`
+	// Sorts replaces Sort and Direction. Only scenes use it for now.
+	Sorts []FindSort `json:"sorts,omitempty"`
 }
 
 func (ff FindFilterType) GetSort(defaultSort string) string {

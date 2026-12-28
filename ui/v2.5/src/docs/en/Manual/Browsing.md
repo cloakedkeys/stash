@@ -58,7 +58,7 @@ Some filters have regex modifier as an option. Regex modifiers are case-sensitiv
 
 ### Sorting and page size
 
-The current sorting field is shown next to the query text field, indicating the current sort field and order. The page size dropdown allows selecting from a standard set of objects per page, and allows setting a custom page size.
+The current sorting field is shown next to the query text field, indicating the current sort field and order. For scenes, the sort menu also has **Then by**, to choose up to two more sorts for scenes that the first one ranks the same. For example: rating, then random. The page size dropdown allows selecting from a standard set of objects per page, and allows setting a custom page size.
 
 ### Saved filters
 

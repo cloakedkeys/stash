@@ -3160,6 +3160,10 @@ export function savedFilterFields(filter: GQL.SavedFilterDataFragment) {
           per_page: findFilter.per_page,
           sort: findFilter.sort,
           direction: findFilter.direction,
+          sorts: findFilter.sorts?.map(({ sort, direction }) => ({
+            sort,
+            direction,
+          })),
         }
       : null,
     object_filter: filter.object_filter,

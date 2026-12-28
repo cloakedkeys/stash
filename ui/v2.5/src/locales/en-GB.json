@@ -1985,6 +1985,7 @@
     },
     "welcome_to_stash": "Welcome to Stash"
   },
+  "sort_then_by": "Then by",
   "split_scene": {
     "copy_markers": "Copy the original scene's {count, plural, one {# marker} other {# markers}}",
     "copy_markers_note": "Marker times come from the original scene's files and may not match this file."
