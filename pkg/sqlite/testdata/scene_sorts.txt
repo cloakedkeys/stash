@@ -134,3 +134,7 @@ SELECT DISTINCT scenes.id FROM scenes ORDER BY scenes.updated_at DESC, COALESCE(
 SELECT DISTINCT scenes.id FROM scenes ORDER BY (SELECT COALESCE(MIN(JulianDay(COALESCE(NULLIF(scenes.production_date, ''), scenes.date)) - JulianDay(performers.birthdate)), 9223372036854775807) FROM performers as performers INNER JOIN performers_scenes AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.scene_id = scenes.id) ASC, COALESCE(scenes.title, scenes.id) COLLATE NATURAL_CI ASC
 -- performer_age DESC
 SELECT DISTINCT scenes.id FROM scenes ORDER BY (SELECT COALESCE(MAX(JulianDay(COALESCE(NULLIF(scenes.production_date, ''), scenes.date)) - JulianDay(performers.birthdate)), NULL) FROM performers as performers INNER JOIN performers_scenes AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.scene_id = scenes.id) DESC, COALESCE(scenes.title, scenes.id) COLLATE NATURAL_CI ASC
+-- watch_later_at ASC
+SELECT DISTINCT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 ORDER BY scenes_user_data.watch_later_at ASC NULLS LAST, COALESCE(scenes.title, scenes.id) COLLATE NATURAL_CI ASC
+-- watch_later_at DESC
+SELECT DISTINCT scenes.id FROM scenes LEFT JOIN scenes_user_data ON scenes_user_data.scene_id = scenes.id AND scenes_user_data.user_id = 0 ORDER BY scenes_user_data.watch_later_at DESC NULLS LAST, COALESCE(scenes.title, scenes.id) COLLATE NATURAL_CI ASC

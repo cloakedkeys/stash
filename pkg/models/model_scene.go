@@ -49,6 +49,8 @@ type Scene struct {
 
 	ResumeTime   float64 `json:"resume_time"`
 	PlayDuration float64 `json:"play_duration"`
+	// when the current user added this to their watch later list
+	WatchLaterAt *time.Time `json:"watch_later_at"`
 
 	URLs         RelatedStrings                    `json:"urls"`
 	LockedFields RelatedValues[SceneLockableField] `json:"locked_fields"`

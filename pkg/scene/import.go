@@ -23,6 +23,7 @@ type ImporterReaderWriter interface {
 	models.OHistoryWriter
 	models.CustomFieldsWriter
 	FindByFileID(ctx context.Context, fileID models.FileID) ([]*models.Scene, error)
+	RejectStashBoxMatch(ctx context.Context, sceneID int, endpoint, stashID string) error
 }
 
 type Importer struct {
@@ -491,6 +492,24 @@ func (i *Importer) PostImport(ctx context.Context, id int) error {
 		}
 	}
 
+	return i.addRejectedStashIDs(ctx, id)
+}
+
+func (i *Importer) addRejectedStashIDs(ctx context.Context, id int) error {
+	for _, r := range i.Input.RejectedStashIDs {
+		if r.Endpoint == "" || r.StashID == "" {
+			continue
+		}
+		// a real match wins
+		if slices.ContainsFunc(i.Input.StashIDs, func(s models.StashID) bool {
+			return s.Endpoint == r.Endpoint && s.StashID == r.StashID
+		}) {
+			continue
+		}
+		if err := i.ReaderWriter.RejectStashBoxMatch(ctx, id, r.Endpoint, r.StashID); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

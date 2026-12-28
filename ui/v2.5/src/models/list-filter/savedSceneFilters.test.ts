@@ -87,6 +87,7 @@ const sameAs: Record<string, string> = {
   StringBooleanCriterion: "BooleanCriterion",
   HasMarkersCriterion: "BooleanCriterion",
   OrganizedCriterion: "BooleanCriterion",
+  WatchLaterCriterion: "BooleanCriterion",
   InteractiveCriterion: "BooleanCriterion",
   FavoriteStudioCriterion: "BooleanCriterion",
   PerformerFavoriteCriterion: "BooleanCriterion",
