@@ -71,6 +71,7 @@ export const DeleteStoriesDialog: React.FC<IDeleteStoriesDialogProps> = (
     idsOnly: props.idsOnly,
     ids: deleteInput.ids,
     header,
+    singularEntity: singularEntity.toLocaleLowerCase(),
     pluralEntity: pluralEntity.toLocaleLowerCase(),
     typeName: "story",
     loadPaths: async (id) =>

@@ -61,6 +61,7 @@ export const DeleteImagesDialog: React.FC<IDeleteImageDialogProps> = (
     idsOnly: props.idsOnly,
     ids: props.selected.map((image) => image.id),
     header,
+    singularEntity: singularEntity.toLocaleLowerCase(),
     pluralEntity: pluralEntity.toLocaleLowerCase(),
     typeName: "image",
     loadPaths: async (id) =>

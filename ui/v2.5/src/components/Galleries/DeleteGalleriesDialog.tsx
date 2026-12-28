@@ -56,6 +56,7 @@ export const DeleteGalleriesDialog: React.FC<IDeleteGalleryDialogProps> = (
     idsOnly: props.idsOnly,
     ids: props.selected.map((gallery) => gallery.id!),
     header,
+    singularEntity: singularEntity.toLocaleLowerCase(),
     pluralEntity: pluralEntity.toLocaleLowerCase(),
     typeName: "gallery",
     loadPaths: async (id) =>

@@ -45,7 +45,8 @@ export async function loadFirstPaths(
  */
 export function isTypedCount(typed: string, count: number) {
   const text = typed.trim();
-  if (!/^\d[\d\s,.'\u2019\u00a0\u202f]*$/.test(text)) return false;
+  // a separator only between groups of three digits
+  if (!/^\d{1,3}(?:[\s,.'\u2019\u00a0\u202f]?\d{3})*$/.test(text)) return false;
   return text.replace(/\D/g, "") === String(count);
 }
 
@@ -59,6 +60,7 @@ export function useIdsOnlyDelete<I extends { ids: string[] }>({
   idsOnly: idsOnlyProp,
   ids,
   header,
+  singularEntity,
   pluralEntity,
   typeName,
   loadPaths,
@@ -69,7 +71,8 @@ export function useIdsOnlyDelete<I extends { ids: string[] }>({
   idsOnly?: boolean;
   ids: string[];
   header: string;
-  /** the items, in lower case: "scenes" */
+  /** an item and the items, in lower case: "scene", "scenes" */
+  singularEntity: string;
   pluralEntity: string;
   /** as the server names it in "scene with id 1 not found" */
   typeName: string;
@@ -113,7 +116,7 @@ export function useIdsOnlyDelete<I extends { ids: string[] }>({
     deleteText: idsOnly
       ? intl.formatMessage(
           { id: "actions.delete_count" },
-          { count, entity: pluralEntity }
+          { count, singularEntity, pluralEntity }
         )
       : intl.formatMessage({ id: "actions.delete" }),
 
@@ -127,7 +130,8 @@ export function useIdsOnlyDelete<I extends { ids: string[] }>({
               id="dialogs.delete_ids_only"
               values={{
                 count,
-                entity: pluralEntity,
+                singularEntity,
+                pluralEntity,
                 size: DELETE_CHUNK_SIZE,
               }}
             />
@@ -179,7 +183,7 @@ export function useIdsOnlyDelete<I extends { ids: string[] }>({
             {more > 0 && (
               <FormattedMessage
                 id="dialogs.delete_ids_only_more"
-                values={{ count: more, entity: pluralEntity }}
+                values={{ count: more, singularEntity, pluralEntity }}
               />
             )}
             {extra}

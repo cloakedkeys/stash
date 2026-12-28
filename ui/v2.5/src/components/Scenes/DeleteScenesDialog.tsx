@@ -80,6 +80,7 @@ export const DeleteScenesDialog: React.FC<IDeleteSceneDialogProps> = (
     idsOnly: props.idsOnly,
     ids: props.selected.map((scene) => scene.id),
     header,
+    singularEntity: singularEntity.toLocaleLowerCase(),
     pluralEntity: pluralEntity.toLocaleLowerCase(),
     typeName: "scene",
     loadPaths: async (id) => {

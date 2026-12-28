@@ -90,6 +90,20 @@ describe("the typed count", () => {
     expect(isTypedCount("12,345", 12345)).toBe(true);
     expect(isTypedCount(" 12 345 ", 12345)).toBe(true);
     expect(isTypedCount("12.345", 12345)).toBe(true);
+    expect(isTypedCount("1001", 1001)).toBe(true);
+    expect(isTypedCount("1,001", 1001)).toBe(true);
+    expect(isTypedCount("1 001", 1001)).toBe(true);
+    expect(isTypedCount("1\u202f001", 1001)).toBe(true);
+    expect(isTypedCount("1'234'567", 1234567)).toBe(true);
+  });
+
+  it("refuses separators that aren't between groups of three", () => {
+    expect(isTypedCount("10.01", 1001)).toBe(false);
+    expect(isTypedCount("1,0,0,1", 1001)).toBe(false);
+    expect(isTypedCount("1 00 1", 1001)).toBe(false);
+    expect(isTypedCount("100,1", 1001)).toBe(false);
+    expect(isTypedCount("1,,001", 1001)).toBe(false);
+    expect(isTypedCount(",1001", 1001)).toBe(false);
   });
 
   it("refuses a wrong number", () => {
@@ -145,13 +159,22 @@ interface IDialog {
   idsOnly?: boolean;
 }
 
-const dialogs: [string, React.FC<IDialog>, string, string, string][] = [
+// name, dialog, singular, plural, the delete-file and generated-files checks
+const dialogs: [
+  string,
+  React.FC<IDialog>,
+  string,
+  string,
+  string,
+  string | undefined,
+][] = [
   [
     "scenes",
     DeleteScenesDialog as React.FC<IDialog>,
     "scene",
     "scenes",
     "delete-file",
+    "delete-generated",
   ],
   [
     "images",
@@ -159,6 +182,7 @@ const dialogs: [string, React.FC<IDialog>, string, string, string][] = [
     "image",
     "images",
     "delete-image",
+    "delete-image-generated",
   ],
   [
     "galleries",
@@ -166,6 +190,7 @@ const dialogs: [string, React.FC<IDialog>, string, string, string][] = [
     "gallery",
     "galleries",
     "delete-file",
+    "delete-generated",
   ],
   [
     "audio",
@@ -173,6 +198,7 @@ const dialogs: [string, React.FC<IDialog>, string, string, string][] = [
     "audio",
     "audios",
     "delete-file",
+    undefined,
   ],
   [
     "stories",
@@ -180,6 +206,7 @@ const dialogs: [string, React.FC<IDialog>, string, string, string][] = [
     "story",
     "stories",
     "delete-file",
+    undefined,
   ],
 ];
 
@@ -198,7 +225,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe.each(
   dialogs
-)("deleting more than 1,000 %s", (_, Dialog, typeName, pluralId, fileCheck) => {
+)("deleting more than 1,000 %s", (_, Dialog, typeName, pluralId, fileCheck, generatedCheck) => {
   const onClose = vi.fn();
 
   function render() {
@@ -220,6 +247,7 @@ describe.each(
       typeCount: (value: string) =>
         byId("delete-type-count")!.onChange({ currentTarget: { value } }),
       tickDeleteFile: () => byId(fileCheck)!.onChange(),
+      tickGenerated: () => byId(generatedCheck!)!.onChange(),
     };
   }
 
@@ -232,7 +260,11 @@ describe.each(
   it("says how many it deletes, and waits for the count", () => {
     const { modal } = render();
     expect(modal!.accept!.text).toBe(
-      `actions.delete_count ${JSON.stringify({ count: 1001, entity: pluralId })}`
+      `actions.delete_count ${JSON.stringify({
+        count: 1001,
+        singularEntity: typeName,
+        pluralEntity: pluralId,
+      })}`
     );
     expect(modal!.disabled).toBe(true);
   });
@@ -269,6 +301,25 @@ describe.each(
     );
   });
 
+  it.runIf(generatedCheck)(
+    "deletes the generated files unless unticked",
+    async () => {
+      const run = await confirmAndDelete();
+      await run!.apply(["1"]);
+      expect(page.destroyPart).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ids: ["1"], delete_generated: true })
+      );
+
+      page.state = [];
+      render().tickGenerated();
+      const kept = await confirmAndDelete();
+      await kept!.apply(["2"]);
+      expect(page.destroyPart).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ids: ["2"], delete_generated: false })
+      );
+    }
+  );
+
   it("counts an item that's already gone as missing", async () => {
     const run = await confirmAndDelete();
     const missing = new Error(`${typeName} with id 5 not found`);
@@ -302,5 +353,34 @@ describe.each(
     expect(modal.accept!.text).toBe("actions.delete");
     expect(modal.disabled).toBe(false);
     expect(tree.some((e) => e.props.id === "delete-type-count")).toBe(false);
+  });
+});
+
+describe("the count in the messages", () => {
+  it("names one item in the singular", async () => {
+    const { createIntl } =
+      await vi.importActual<typeof import("react-intl")>("react-intl");
+    const { default: messages } = await import("src/locales/en-GB.json");
+    const { default: flattenMessages } = await import(
+      "src/utils/flattenMessages"
+    );
+    const intl = createIntl({
+      locale: "en-GB",
+      messages: flattenMessages(messages),
+    });
+    const say = (id: string, count: number) =>
+      intl.formatMessage(
+        { id },
+        { count, singularEntity: "scene", pluralEntity: "scenes", size: 100 }
+      );
+    expect(say("actions.delete_count", 1)).toBe("Delete 1 scene");
+    expect(say("actions.delete_count", 1001)).toBe("Delete 1,001 scenes");
+    expect(say("dialogs.delete_ids_only_more", 1)).toBe(
+      "…and the files of 1 more scene."
+    );
+    expect(say("dialogs.delete_ids_only_more", 2)).toBe(
+      "…and the files of 2 more scenes."
+    );
+    expect(say("dialogs.delete_ids_only", 1)).toMatch(/^This deletes 1 scene,/);
   });
 });

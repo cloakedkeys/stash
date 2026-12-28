@@ -53,6 +53,7 @@ export const DeleteAudiosDialog: React.FC<IDeleteAudioDialogProps> = (
     idsOnly: props.idsOnly,
     ids: props.selected.map((audio) => audio.id),
     header,
+    singularEntity: singularEntity.toLocaleLowerCase(),
     pluralEntity: pluralEntity.toLocaleLowerCase(),
     typeName: "audio",
     loadPaths: async (id) =>
