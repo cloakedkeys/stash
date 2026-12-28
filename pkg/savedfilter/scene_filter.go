@@ -139,7 +139,7 @@ func convertCondition(key string, saved object) (interface{}, error) {
 	text, isText := value.(string)
 
 	switch key {
-	case "favorite", "organized", "performer_favorite", "interactive":
+	case "favorite", "organized", "performer_favorite", "interactive", "watch_later":
 		return text == "true", nil
 	case "has_markers", "is_missing":
 		return text, nil

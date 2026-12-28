@@ -31,7 +31,7 @@ const (
 	dbConnTimeout = 30 * time.Second
 )
 
-var appSchemaVersion uint = 34
+var appSchemaVersion uint = 35
 
 //go:embed migrations/*.sql
 var migrationsBox embed.FS

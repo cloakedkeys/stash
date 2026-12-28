@@ -427,9 +427,9 @@ func (r *mutationResolver) GroupDestroy(ctx context.Context, input GroupDestroyI
 }
 
 func (r *mutationResolver) GroupsDestroy(ctx context.Context, groupIDs []string) (bool, error) {
-	ids, err := stringslice.StringSliceToIntSlice(groupIDs)
+	ids, err := handleDestroyIDList(groupIDs)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
