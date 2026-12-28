@@ -6,6 +6,7 @@ import TextUtils from "src/utils/text";
 import { markerTitle } from "src/core/markers";
 import { useConfigurationContext } from "src/hooks/Config";
 import { PerformerLink } from "src/components/Shared/TagLink";
+import { SceneMarkerUserData } from "src/components/Scenes/SceneMarkerUserData";
 
 interface IPrimaryTags {
   sceneMarkers: GQL.SceneMarkerDataFragment[];
@@ -84,6 +85,9 @@ export const PrimaryTags: React.FC<IPrimaryTags> = ({
                 Loop
               </Button>
             )}
+          </div>
+          <div className="d-flex align-items-center">
+            <SceneMarkerUserData marker={marker} />
           </div>
           <div className="card-section centered">{tags}</div>
           {performers.length > 0 && (

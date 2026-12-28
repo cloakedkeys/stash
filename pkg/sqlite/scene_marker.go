@@ -22,7 +22,9 @@ const (
 	// sceneMarkersPerformersTable holds the marker's own performers, apart
 	// from the performers of its scene
 	sceneMarkersPerformersTable = "scene_markers_performers"
-	sceneMarkerIDColumn         = "scene_marker_id"
+	// sceneMarkersUserDataTable holds each user's rating and O-count of a marker
+	sceneMarkersUserDataTable = "scene_markers_user_data"
+	sceneMarkerIDColumn       = "scene_marker_id"
 )
 
 const countSceneMarkersForTagQuery = `
@@ -31,6 +33,26 @@ LEFT JOIN scene_markers_tags as tags_join on tags_join.scene_marker_id = scene_m
 WHERE tags_join.tag_id = ? OR scene_markers.primary_tag_id = ?
 GROUP BY scene_markers.id
 `
+
+var sceneMarkerUserData = userDataTable{
+	table:       sceneMarkersUserDataTable,
+	idColumn:    sceneMarkerIDColumn,
+	objectTable: sceneMarkerTable,
+}
+
+// sceneMarkerUserDataRow is a row of a user's data for a marker.
+type sceneMarkerUserDataRow struct {
+	SceneMarkerID int `db:"scene_marker_id"`
+	UserID        int `db:"user_id"`
+	// expressed as 1-100
+	Rating   null.Int `db:"rating"`
+	OCounter int      `db:"o_counter"`
+}
+
+func (r sceneMarkerUserDataRow) apply(m *models.SceneMarker) {
+	m.Rating = nullIntPtr(r.Rating)
+	m.OCounter = r.OCounter
+}
 
 type sceneMarkerRow struct {
 	ID           int        `db:"id" goqu:"skipinsert"`
@@ -117,10 +139,14 @@ var (
 	}
 )
 
-type SceneMarkerStore struct{}
+type SceneMarkerStore struct {
+	oCounterManager
+}
 
 func NewSceneMarkerStore() *SceneMarkerStore {
-	return &SceneMarkerStore{}
+	return &SceneMarkerStore{
+		oCounterManager: oCounterManager{tableMgr: sceneMarkerTableMgr, userData: sceneMarkerUserData},
+	}
 }
 
 func (qb *SceneMarkerStore) table() exp.IdentifierExpression {
@@ -142,6 +168,12 @@ func (qb *SceneMarkerStore) Create(ctx context.Context, newObject *models.SceneM
 
 	if newObject.PerformerIDs.Loaded() {
 		if err := sceneMarkersPerformersTableMgr.insertJoins(ctx, id, newObject.PerformerIDs.List()); err != nil {
+			return err
+		}
+	}
+
+	if newObject.Rating != nil {
+		if err := sceneMarkerUserData.upsert(ctx, id, goqu.Record{"rating": *newObject.Rating}); err != nil {
 			return err
 		}
 	}
@@ -181,6 +213,13 @@ func (qb *SceneMarkerStore) UpdatePartial(ctx context.Context, id int, partial m
 		if err := sceneMarkersPerformersTableMgr.modifyJoins(ctx, id, partial.PerformerIDs.IDs, partial.PerformerIDs.Mode); err != nil {
 			return nil, fmt.Errorf("modifying scene marker performers: %w", err)
 		}
+	}
+
+	// the current user's own
+	userData := updateRecord{Record: make(exp.Record)}
+	userData.setNullInt("rating", partial.Rating)
+	if err := sceneMarkerUserData.upsert(ctx, id, goqu.Record(userData.Record)); err != nil {
+		return nil, err
 	}
 
 	return qb.find(ctx, id)
@@ -288,7 +327,41 @@ func (qb *SceneMarkerStore) getMany(ctx context.Context, q *goqu.SelectDataset) 
 		return nil, err
 	}
 
+	if err := qb.loadUserData(ctx, ret); err != nil {
+		return nil, err
+	}
+
 	return ret, nil
+}
+
+// loadUserData sets the current user's data on the provided markers.
+func (qb *SceneMarkerStore) loadUserData(ctx context.Context, markers []*models.SceneMarker) error {
+	if _, ok := models.UserIDFromContext(ctx); !ok || len(markers) == 0 {
+		return nil
+	}
+
+	byID := make(map[int]*models.SceneMarker, len(markers))
+	ids := make([]int, len(markers))
+	for i, m := range markers {
+		byID[m.ID] = m
+		ids[i] = m.ID
+	}
+
+	return batchExec(ids, defaultBatchSize, func(batch []int) error {
+		q := sceneMarkerUserData.selectForUser(ctx, batch)
+		const single = false
+		return queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
+			var r sceneMarkerUserDataRow
+			if err := rows.StructScan(&r); err != nil {
+				return err
+			}
+
+			if m := byID[r.SceneMarkerID]; m != nil {
+				r.apply(m)
+			}
+			return nil
+		})
+	})
 }
 
 func (qb *SceneMarkerStore) FindBySceneID(ctx context.Context, sceneID int) ([]*models.SceneMarker, error) {
@@ -362,7 +435,7 @@ func (qb *SceneMarkerStore) makeQuery(ctx context.Context, sceneMarkerFilter *mo
 		return nil, err
 	}
 
-	if err := qb.setSceneMarkerSort(&query, findFilter); err != nil {
+	if err := qb.setSceneMarkerSort(ctx, &query, findFilter); err != nil {
 		return nil, err
 	}
 	query.sortAndPagination += getPagination(findFilter)
@@ -408,16 +481,18 @@ var sceneMarkerSortOptions = sortOptions{
 	"seconds",
 	"updated_at",
 	"duration",
+	"rating",
+	"o_counter",
 }
 
-func (qb *SceneMarkerStore) setSceneMarkerSort(query *queryBuilder, findFilter *models.FindFilterType) error {
+func (qb *SceneMarkerStore) setSceneMarkerSort(ctx context.Context, query *queryBuilder, findFilter *models.FindFilterType) error {
 	sorts, err := findFilter.GetSortsOr("title")
 	if err != nil || len(sorts) == 0 {
 		return err
 	}
 
 	sort, err := orderBy(sorts, sceneMarkerSortOptions, func(sort, direction string) (string, error) {
-		return qb.sceneMarkerSortKey(query, sort, direction), nil
+		return qb.sceneMarkerSortKey(ctx, query, sort, direction), nil
 	})
 	if err != nil {
 		return err
@@ -431,12 +506,18 @@ func (qb *SceneMarkerStore) setSceneMarkerSort(query *queryBuilder, findFilter *
 
 // sceneMarkerSortKey returns the ORDER BY clause of one marker sort, and adds what it
 // needs to the query. The sort must be one of sceneMarkerSortOptions.
-func (qb *SceneMarkerStore) sceneMarkerSortKey(query *queryBuilder, sort, direction string) string {
+func (qb *SceneMarkerStore) sceneMarkerSortKey(ctx context.Context, query *queryBuilder, sort, direction string) string {
 	switch sort {
 	case "scenes_updated_at":
 		sort = "updated_at"
 		query.joinSort(sceneTable, "", "scenes.id = scene_markers.scene_id")
 		return getSort(sort, direction, sceneTable)
+	case "rating":
+		sceneMarkerUserData.joinSort(ctx, query)
+		return getSort(sort, direction, sceneMarkersUserDataTable)
+	case "o_counter":
+		sceneMarkerUserData.joinSort(ctx, query)
+		return " ORDER BY " + sceneMarkerUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
 	case "title":
 		query.joinSort(tagTable, "", "scene_markers.primary_tag_id = tags.id")
 		return " ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE NATURAL_CI " + direction
@@ -464,6 +545,10 @@ func (qb *SceneMarkerStore) querySceneMarkers(ctx context.Context, query string,
 		ret = append(ret, s)
 		return nil
 	}); err != nil {
+		return nil, err
+	}
+
+	if err := qb.loadUserData(ctx, ret); err != nil {
 		return nil, err
 	}
 

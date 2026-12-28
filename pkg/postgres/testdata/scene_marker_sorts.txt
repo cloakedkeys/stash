@@ -34,6 +34,14 @@ SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_mark
 SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.end_seconds, scene_markers.seconds  ORDER BY (scene_markers.end_seconds - scene_markers.seconds) ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
 -- duration DESC
 SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.end_seconds, scene_markers.seconds  ORDER BY (scene_markers.end_seconds - scene_markers.seconds) DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- rating ASC
+SELECT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 GROUP BY scene_markers.id, scene_markers_user_data.scene_marker_id, scene_markers_user_data.user_id, scene_markers_user_data.rating  ORDER BY scene_markers_user_data.rating ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- rating DESC
+SELECT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 GROUP BY scene_markers.id, scene_markers_user_data.scene_marker_id, scene_markers_user_data.user_id, scene_markers_user_data.rating  ORDER BY scene_markers_user_data.rating DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- o_counter ASC
+SELECT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 GROUP BY scene_markers.id, scene_markers_user_data.scene_marker_id, scene_markers_user_data.user_id, scene_markers_user_data.o_counter  ORDER BY COALESCE(scene_markers_user_data.o_counter, 0) ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- o_counter DESC
+SELECT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 GROUP BY scene_markers.id, scene_markers_user_data.scene_marker_id, scene_markers_user_data.user_id, scene_markers_user_data.o_counter  ORDER BY COALESCE(scene_markers_user_data.o_counter, 0) DESC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
 -- no sort
 SELECT scene_markers.id FROM scene_markers LEFT JOIN tags ON scene_markers.primary_tag_id = tags.id GROUP BY scene_markers.id, scene_markers.title, tags.name  ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE "natural_ci" ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
 -- created_at DESC, then id
@@ -52,3 +60,7 @@ SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_mark
 SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.updated_at  ORDER BY scene_markers.updated_at DESC NULLS LAST, scene_markers.id ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
 -- duration DESC, then id
 SELECT scene_markers.id FROM scene_markers GROUP BY scene_markers.id, scene_markers.end_seconds, scene_markers.seconds  ORDER BY (scene_markers.end_seconds - scene_markers.seconds) DESC NULLS LAST, scene_markers.id ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- rating DESC, then id
+SELECT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 GROUP BY scene_markers.id, scene_markers_user_data.scene_marker_id, scene_markers_user_data.user_id, scene_markers_user_data.rating  ORDER BY scene_markers_user_data.rating DESC NULLS LAST, scene_markers.id ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- o_counter DESC, then id
+SELECT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 GROUP BY scene_markers.id, scene_markers_user_data.scene_marker_id, scene_markers_user_data.user_id, scene_markers_user_data.o_counter  ORDER BY COALESCE(scene_markers_user_data.o_counter, 0) DESC NULLS LAST, scene_markers.id ASC NULLS LAST, scene_markers.scene_id ASC, scene_markers.seconds ASC

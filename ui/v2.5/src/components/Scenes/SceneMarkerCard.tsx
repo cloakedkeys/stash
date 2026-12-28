@@ -19,6 +19,8 @@ import { PerformerLink } from "../Shared/TagLink";
 import { ScenePreview } from "./SceneCard";
 import { TruncatedText } from "../Shared/TruncatedText";
 import { SceneQueue } from "src/models/sceneQueue";
+import { RatingBanner } from "../Shared/RatingBanner";
+import { OCounterButton } from "../Shared/CountButton";
 
 interface ISceneMarkerCardProps {
   marker: GQL.SceneMarkerDataFragment;
@@ -76,6 +78,12 @@ const SceneMarkerCardPopovers = PatchComponent(
       );
     }
 
+    function maybeRenderOCounter() {
+      if (props.marker.o_counter) {
+        return <OCounterButton value={props.marker.o_counter} />;
+      }
+    }
+
     function renderPopoverButtonGroup() {
       if (!props.compact) {
         return (
@@ -84,6 +92,7 @@ const SceneMarkerCardPopovers = PatchComponent(
             <ButtonGroup className="card-popovers">
               {maybeRenderPerformerPopoverButton()}
               {renderTagPopoverButton()}
+              {maybeRenderOCounter()}
             </ButtonGroup>
           </>
         );
@@ -173,6 +182,7 @@ const SceneMarkerCardImage = PatchComponent(
           fallback={markerPreviewRange(props.marker)}
         />
         {maybeRenderSceneSpecsOverlay()}
+        <RatingBanner rating={props.marker.rating100} />
       </>
     );
   }

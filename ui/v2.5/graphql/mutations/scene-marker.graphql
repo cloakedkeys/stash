@@ -72,3 +72,22 @@ mutation SceneMarkerDestroy($id: ID!) {
 mutation SceneMarkersDestroy($ids: [ID!]!) {
   sceneMarkersDestroy(ids: $ids)
 }
+
+mutation SceneMarkerUserDataUpdate($input: SceneMarkerUserRatingInput!) {
+  sceneMarkerUserDataUpdate(input: $input) {
+    id
+    rating100
+  }
+}
+
+mutation SceneMarkerIncrementO($id: ID!) {
+  sceneMarkerIncrementO(id: $id)
+}
+
+mutation SceneMarkerDecrementO($id: ID!) {
+  sceneMarkerDecrementO(id: $id)
+}
+
+mutation SceneMarkerResetO($id: ID!) {
+  sceneMarkerResetO(id: $id)
+}

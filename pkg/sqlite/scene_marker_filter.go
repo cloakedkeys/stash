@@ -42,6 +42,8 @@ func (qb *sceneMarkerFilterHandler) criterionHandler() criterionHandler {
 		qb.sceneTagsCriterionHandler(sceneMarkerFilter.SceneTags),
 		qb.performersCriterionHandler(sceneMarkerFilter.Performers),
 		qb.markerPerformersCriterionHandler(sceneMarkerFilter.MarkerPerformers),
+		sceneMarkerUserData.intCriterionHandler(sceneMarkerFilter.Rating100, sceneMarkerUserData.column("rating")),
+		sceneMarkerUserData.intCriterionHandler(sceneMarkerFilter.OCounter, sceneMarkerUserData.columnOrDefault("o_counter", "0")),
 		qb.scenesCriterionHandler(sceneMarkerFilter.Scenes),
 		floatCriterionHandler(sceneMarkerFilter.Duration, "COALESCE(scene_markers.end_seconds - scene_markers.seconds, NULL)", nil),
 		&timestampCriterionHandler{sceneMarkerFilter.CreatedAt, "scene_markers.created_at", nil},

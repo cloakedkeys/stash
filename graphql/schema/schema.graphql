@@ -346,6 +346,7 @@ type Mutation {
   performerUserDataUpdate(input: UserRatingFavoriteInput!): Performer @hasRole(role: READ)
   studioUserDataUpdate(input: UserRatingFavoriteInput!): Studio @hasRole(role: READ)
   tagUserDataUpdate(input: UserRatingFavoriteInput!): Tag @hasRole(role: READ)
+  sceneMarkerUserDataUpdate(input: SceneMarkerUserRatingInput!): SceneMarker @hasRole(role: READ)
   voiceActorUserDataUpdate(input: UserFavoriteInput!): VoiceActor! @hasRole(role: READ)
 
   voiceActorCreate(input: VoiceActorCreateInput!): VoiceActor! @hasRole(role: MODIFY)
@@ -434,6 +435,12 @@ type Mutation {
     @hasRole(role: MODIFY)
   sceneMarkerDestroy(id: ID!): Boolean! @hasRole(role: MODIFY)
   sceneMarkersDestroy(ids: [ID!]!): Boolean! @hasRole(role: MODIFY)
+  "Increments the current user's o-counter for a marker. Returns the new value"
+  sceneMarkerIncrementO(id: ID!): Int! @hasRole(role: READ)
+  "Decrements the current user's o-counter for a marker. Returns the new value"
+  sceneMarkerDecrementO(id: ID!): Int! @hasRole(role: READ)
+  "Resets the current user's o-counter for a marker to 0. Returns the new value"
+  sceneMarkerResetO(id: ID!): Int! @hasRole(role: READ)
 
   sceneAssignFile(input: AssignSceneFileInput!): Boolean! @hasRole(role: MODIFY)
 

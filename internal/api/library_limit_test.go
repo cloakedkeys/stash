@@ -32,7 +32,7 @@ func TestLibraryLimitListsMatchSchema(t *testing.T) {
 	}
 
 	// a mutation without an object to check would always be refused
-	inputs := map[string]bool{"UserRatingInput": true, "UserRatingFavoriteInput": true, "UserFavoriteInput": true, "StoryUserRatingInput": true}
+	inputs := map[string]bool{"UserRatingInput": true, "UserRatingFavoriteInput": true, "UserFavoriteInput": true, "StoryUserRatingInput": true, "SceneMarkerUserRatingInput": true}
 	for name := range limitedObjectMutations {
 		field := schema.Mutation.Fields.ForName(name)
 		require.NotNil(t, field, name)
@@ -124,6 +124,8 @@ func TestLibraryLimitOverHTTP(t *testing.T) {
 	const visibleID, hiddenID = 1, 2
 	db.Scene.On("Find", mock.Anything, visibleID).Return(&models.Scene{ID: visibleID}, nil)
 	db.Scene.On("Find", mock.Anything, hiddenID).Return(nil, nil)
+	db.SceneMarker.On("Find", mock.Anything, visibleID).Return(&models.SceneMarker{ID: visibleID}, nil)
+	db.SceneMarker.On("Find", mock.Anything, hiddenID).Return(nil, nil)
 	db.Audio.On("Find", mock.Anything, hiddenID).Return(nil, nil)
 
 	limit := &models.LibraryLimit{TagIDs: []int{7}}
@@ -146,6 +148,8 @@ func TestLibraryLimitOverHTTP(t *testing.T) {
 		`audioAddPlay(id:"2") { count }`,
 		`sceneSaveActivity(id:"2",resume_time:1)`,
 		`sceneUserDataUpdate(input:{id:"2",rating100:60}) { id }`,
+		`sceneMarkerIncrementO(id:"2")`,
+		`sceneMarkerUserDataUpdate(input:{id:"2",rating100:60}) { id }`,
 	} {
 		body := request("mutation { " + mutation + " }")
 		require.Contains(t, body, `"message":"not found"`, mutation)

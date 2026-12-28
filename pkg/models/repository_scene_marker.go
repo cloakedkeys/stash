@@ -37,6 +37,11 @@ type SceneMarkerUpdater interface {
 	Update(ctx context.Context, updatedSceneMarker *SceneMarker) error
 	UpdatePartial(ctx context.Context, id int, updatedSceneMarker SceneMarkerPartial) (*SceneMarker, error)
 	UpdateTags(ctx context.Context, markerID int, tagIDs []int) error
+
+	// The current user's O-count; it never drops below zero.
+	IncrementOCounter(ctx context.Context, id int) (int, error)
+	DecrementOCounter(ctx context.Context, id int) (int, error)
+	ResetOCounter(ctx context.Context, id int) (int, error)
 }
 
 // SceneMarkerDestroyer provides methods to destroy scene markers.

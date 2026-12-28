@@ -2558,6 +2558,48 @@ export const useBulkSceneMarkerUpdate = () =>
     },
   });
 
+// The current user's rating and O-count of a marker. They don't change the
+// marker counts or the tag lists, only marker lists filtered or sorted on them.
+export const useSceneMarkerUserDataUpdate = () =>
+  GQL.useSceneMarkerUserDataUpdateMutation({
+    update(cache, result) {
+      if (!result.data?.sceneMarkerUserDataUpdate) return;
+
+      evictQueries(cache, [GQL.FindSceneMarkersDocument]);
+    },
+  });
+
+function updateSceneMarkerO(id: string, o: number | undefined) {
+  return (cache: ApolloCache<Record<string, StoreObject>>) => {
+    if (o === undefined) return;
+
+    // a marker's count is its own: the scene's and performers' don't change
+    updateO(cache, "SceneMarker", id, o);
+    evictQueries(cache, [GQL.FindSceneMarkersDocument]);
+  };
+}
+
+export const useSceneMarkerIncrementO = (id: string) =>
+  GQL.useSceneMarkerIncrementOMutation({
+    variables: { id },
+    update: (cache, result) =>
+      updateSceneMarkerO(id, result.data?.sceneMarkerIncrementO)(cache),
+  });
+
+export const useSceneMarkerDecrementO = (id: string) =>
+  GQL.useSceneMarkerDecrementOMutation({
+    variables: { id },
+    update: (cache, result) =>
+      updateSceneMarkerO(id, result.data?.sceneMarkerDecrementO)(cache),
+  });
+
+export const useSceneMarkerResetO = (id: string) =>
+  GQL.useSceneMarkerResetOMutation({
+    variables: { id },
+    update: (cache, result) =>
+      updateSceneMarkerO(id, result.data?.sceneMarkerResetO)(cache),
+  });
+
 export const useSceneMarkerDestroy = () =>
   GQL.useSceneMarkerDestroyMutation({
     update(cache, result, { variables }) {

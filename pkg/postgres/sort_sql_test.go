@@ -112,7 +112,7 @@ func TestSceneMarkerSortSQL(t *testing.T) {
 	pinSortSQL(t, "scene_marker", sceneMarkerSortOptions, func(ctx context.Context, findFilter *models.FindFilterType) (string, error) {
 		query := sceneMarkerRepository.newQuery()
 		distinctIDs(&query, sceneMarkerTable)
-		err := (&SceneMarkerStore{}).setSceneMarkerSort(&query, findFilter)
+		err := (&SceneMarkerStore{}).setSceneMarkerSort(ctx, &query, findFilter)
 		return query.toSQL(true), err
 	})
 }
