@@ -740,6 +740,14 @@ func (t *ImportTask) ImportScenes(ctx context.Context) {
 
 	r := t.repository
 
+	// scenes that aren't duplicates are stored once every scene is in
+	type notDuplicate struct {
+		sceneID int
+		name    string
+		refs    []jsonschema.SceneFileRef
+	}
+	var notDuplicates []notDuplicate
+
 	for i, fi := range files {
 		index := i + 1
 
@@ -778,6 +786,10 @@ func (t *ImportTask) ImportScenes(ctx context.Context) {
 				return nil
 			}
 
+			if len(sceneJSON.NotDuplicateOf) > 0 {
+				notDuplicates = append(notDuplicates, notDuplicate{sceneImporter.ID, fi.Name(), sceneJSON.NotDuplicateOf})
+			}
+
 			// import the scene markers
 			for _, m := range sceneJSON.Markers {
 				markerImporter := &scene.MarkerImporter{
@@ -796,6 +808,22 @@ func (t *ImportTask) ImportScenes(ctx context.Context) {
 			return nil
 		}); err != nil {
 			logger.Errorf("[scenes] <%s> import failed: %v", fi.Name(), err)
+		}
+	}
+
+	notDuplicateImporter := &scene.NotDuplicateImporter{
+		ReaderWriter: r.Scene,
+		FileFinder:   r.File,
+	}
+	for _, n := range notDuplicates {
+		if err := r.WithTxn(ctx, func(ctx context.Context) error {
+			missing, err := notDuplicateImporter.Import(ctx, n.sceneID, n.refs)
+			for _, m := range missing {
+				logger.Warnf("[scenes] <%s> scene that isn't a duplicate not found: %s", n.name, m.Path)
+			}
+			return err
+		}); err != nil {
+			logger.Errorf("[scenes] <%s> failed to import scenes that aren't duplicates: %v", n.name, err)
 		}
 	}
 
