@@ -237,11 +237,19 @@ const getFingerprintStatus = (
     );
 };
 
+interface IMatchRejection {
+  rejected: boolean;
+  onReject: () => Promise<void>;
+  onRestore: () => Promise<unknown>;
+}
+
 interface IStashSearchResultProps {
   scene: IScrapedScene;
   stashScene: GQL.SlimSceneDataFragment;
   index: number;
   isActive: boolean;
+  // only for stash-box results
+  rejection?: IMatchRejection;
 }
 
 const StashSearchResult: React.FC<IStashSearchResultProps> = ({
@@ -249,6 +257,7 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
   stashScene,
   index,
   isActive,
+  rejection,
 }) => {
   const intl = useIntl();
 
@@ -916,6 +925,13 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
           {maybeRenderCoverImage()}
           <div className="d-flex flex-column justify-content-center scene-metadata">
             {renderTitle()}
+            {rejection?.rejected && (
+              <div>
+                <Badge variant="warning" className="rejected-match">
+                  <FormattedMessage id="component_tagger.results.rejected" />
+                </Badge>
+              </div>
+            )}
 
             {!isActive && (
               <>
@@ -947,6 +963,26 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
           {maybeRenderTagsField()}
 
           <div className="row no-gutters mt-2 align-items-center justify-content-end">
+            {rejection && !rejection.rejected && (
+              <OperationButton
+                variant="secondary"
+                className="mr-2"
+                operation={rejection.onReject}
+              >
+                <FormattedMessage id="component_tagger.verb_wrong_match" />
+              </OperationButton>
+            )}
+            {rejection?.rejected && (
+              <OperationButton
+                variant="secondary"
+                className="mr-2"
+                operation={async () => {
+                  await rejection.onRestore();
+                }}
+              >
+                <FormattedMessage id="actions.restore" />
+              </OperationButton>
+            )}
             <OperationButton operation={handleSave}>
               <FormattedMessage id="actions.save" />
             </OperationButton>
@@ -960,11 +996,19 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
 export interface ISceneSearchResults {
   target: GQL.SlimSceneDataFragment;
   scenes: IScrapedScene[];
+  // for stash-box results: which are rejected, and how to change it
+  rejection?: {
+    isRejected: (scene: IScrapedScene) => boolean;
+    isMatched: (scene: IScrapedScene) => boolean;
+    onReject: (stashID: string) => Promise<void>;
+    onRestore: (stashID: string) => Promise<unknown>;
+  };
 }
 
 export const SceneSearchResults: React.FC<ISceneSearchResults> = ({
   target,
   scenes: unsortedScenes,
+  rejection,
 }) => {
   const [selectedResult, setSelectedResult] = useState<number | undefined>();
 
@@ -1001,7 +1045,7 @@ export const SceneSearchResults: React.FC<ISceneSearchResults> = ({
         // XXbiome-ignore jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions, react/no-array-index-key: intentional
         <li
           // XXbiome-ignore react/no-array-index-key: intentional
-          key={i}
+          key={s.remote_site_id ?? i}
           onClick={() => setSelectedResult(i)}
           className={getClassName(i)}
         >
@@ -1010,6 +1054,15 @@ export const SceneSearchResults: React.FC<ISceneSearchResults> = ({
             isActive={i === selectedResult}
             scene={s}
             stashScene={target}
+            rejection={
+              rejection && s.remote_site_id && !rejection.isMatched(s)
+                ? {
+                    rejected: rejection.isRejected(s),
+                    onReject: () => rejection.onReject(s.remote_site_id!),
+                    onRestore: () => rejection.onRestore(s.remote_site_id!),
+                  }
+                : undefined
+            }
           />
         </li>
       ))}
