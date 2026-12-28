@@ -100,7 +100,9 @@ export const GalleryScrapeDialog: React.FC<IGalleryScrapeDialogProps> = ({
 
   const { tags, newTags, scrapedTagsRow, linkDialog } = useScrapedTags(
     galleryTags,
-    scraped.tags
+    scraped.tags,
+    undefined,
+    GQL.TagObjectType.Gallery
   );
 
   const [details, setDetails] = useState<ScrapeResult<string>>(

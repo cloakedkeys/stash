@@ -13,7 +13,8 @@ import { toastOperation, useToast } from "src/hooks/Toast";
 export function useScrapedTags(
   existingTags: Tag[],
   scrapedTags?: GQL.Maybe<GQL.ScrapedTag[]>,
-  endpoint?: string
+  endpoint?: string,
+  forType?: GQL.TagObjectType
 ) {
   const intl = useIntl();
   const Toast = useToast();
@@ -66,11 +67,15 @@ export function useScrapedTags(
 
           // adjust scrape result
           if (result.data?.tagCreate) {
-            linkScrapedTag(
-              result.data.tagCreate.id,
-              result.data.tagCreate.name,
-              linkedTag?.name ?? ""
-            );
+            if (result.data.tagCreate.hide_from_pickers) {
+              setNewTags(newTags.filter((t) => t.name !== linkedTag?.name));
+            } else {
+              linkScrapedTag(
+                result.data.tagCreate.id,
+                result.data.tagCreate.name,
+                linkedTag?.name ?? ""
+              );
+            }
           }
         },
         intl.formatMessage(
@@ -89,11 +94,15 @@ export function useScrapedTags(
 
           // adjust scrape result
           if (result.data?.tagUpdate) {
-            linkScrapedTag(
-              result.data.tagUpdate.id,
-              result.data.tagUpdate.name,
-              linkedTag?.name ?? ""
-            );
+            if (result.data.tagUpdate.hide_from_pickers) {
+              setNewTags(newTags.filter((t) => t.name !== linkedTag?.name));
+            } else {
+              linkScrapedTag(
+                result.data.tagUpdate.id,
+                result.data.tagUpdate.name,
+                linkedTag?.name ?? ""
+              );
+            }
           }
         },
         intl.formatMessage(
@@ -125,6 +134,7 @@ export function useScrapedTags(
       newObjects={newTags}
       onCreateNew={createNewTag}
       onLinkExisting={(l) => setLinkedTag(l)}
+      forType={forType}
     />
   );
 

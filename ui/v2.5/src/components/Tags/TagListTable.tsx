@@ -15,6 +15,7 @@ import cx from "classnames";
 import { IColumn, ListTable } from "../List/ListTable";
 import { RatingSystem } from "../Shared/Rating/RatingSystem";
 import { useConfigurationContext } from "src/hooks/Config";
+import { HiddenTagBadge } from "./HiddenTagBadge";
 
 interface ITagListTableProps {
   tags: GQL.TagListDataFragment[];
@@ -73,11 +74,14 @@ export const TagListTable: React.FC<ITagListTableProps> = (
   );
 
   const NameCell = (tag: GQL.TagListDataFragment) => (
-    <Link to={`/tags/${tag.id}`}>
-      <div className="ellips-data" title={tag.name}>
-        {tag.name}
-      </div>
-    </Link>
+    <div className="d-flex align-items-center">
+      <Link to={`/tags/${tag.id}`}>
+        <div className="ellips-data" title={tag.name}>
+          {tag.name}
+        </div>
+      </Link>
+      {tag.hide_from_pickers && <HiddenTagBadge className="ml-2" />}
+    </div>
   );
 
   const AliasesCell = (tag: GQL.TagListDataFragment) => {

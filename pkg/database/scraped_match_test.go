@@ -122,3 +122,64 @@ func TestScrapedStudioExistingParent(t *testing.T) {
 		})
 	}
 }
+
+func TestScrapedSceneTagsDropsHiddenAndKeepsWrongAppliesTo(t *testing.T) {
+	runWithRollbackTxn(t, "hidden and wrong object type tags", func(t *testing.T, ctx context.Context) {
+		const endpoint = "https://stashbox.example/graphql"
+
+		hiddenTag := models.NewTag()
+		hiddenTag.Name = "Hidden Category"
+		hiddenTag.HideFromPickers = true
+		hiddenTag.Aliases = models.NewRelatedStrings([]string{"HiddenAlias"})
+		require.NoError(t, db.Tag().Create(ctx, &models.CreateTagInput{Tag: &hiddenTag}))
+
+		hiddenByStashID := models.NewTag()
+		hiddenByStashID.Name = "Local Hidden StashBox Tag"
+		hiddenByStashID.HideFromPickers = true
+		hiddenByStashID.StashIDs = models.NewRelatedStashIDs([]models.StashID{
+			{Endpoint: endpoint, StashID: "remote-hidden-id"},
+		})
+		require.NoError(t, db.Tag().Create(ctx, &models.CreateTagInput{Tag: &hiddenByStashID}))
+
+		performerOnly := models.NewTag()
+		performerOnly.Name = "Performer Only Tag"
+		performerOnly.AppliesTo = models.NewRelatedValues([]models.TagObjectType{models.TagObjectTypePerformer})
+		require.NoError(t, db.Tag().Create(ctx, &models.CreateTagInput{Tag: &performerOnly}))
+
+		visibleTag := models.NewTag()
+		visibleTag.Name = "Visible Scene Tag"
+		require.NoError(t, db.Tag().Create(ctx, &models.CreateTagInput{Tag: &visibleTag}))
+
+		remoteHiddenID := "remote-hidden-id"
+		scene := &models.ScrapedScene{
+			Tags: []*models.ScrapedTag{
+				{Name: "hidden category"},
+				{Name: "HIDDENALIAS"},
+				{Name: "Different Remote Name", RemoteSiteID: &remoteHiddenID},
+				{Name: "Performer Only Tag"},
+				{Name: "Visible Scene Tag"},
+				{Name: "Unmatched Tag"},
+			},
+		}
+
+		matcher := match.SceneRelationships{
+			PerformerFinder: db.Performer(),
+			TagFinder:       db.Tag(),
+			StudioFinder:    db.Studio(),
+		}
+		require.NoError(t, matcher.MatchRelationships(ctx, scene, endpoint))
+
+		require.Len(t, scene.Tags, 3)
+
+		assert.Equal(t, "Performer Only Tag", scene.Tags[0].Name)
+		require.NotNil(t, scene.Tags[0].StoredID)
+		assert.Equal(t, strconv.Itoa(performerOnly.ID), *scene.Tags[0].StoredID)
+
+		assert.Equal(t, "Visible Scene Tag", scene.Tags[1].Name)
+		require.NotNil(t, scene.Tags[1].StoredID)
+		assert.Equal(t, strconv.Itoa(visibleTag.ID), *scene.Tags[1].StoredID)
+
+		assert.Equal(t, "Unmatched Tag", scene.Tags[2].Name)
+		assert.Nil(t, scene.Tags[2].StoredID)
+	})
+}

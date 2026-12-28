@@ -17,6 +17,7 @@ import {
   useTagUpdate,
   useTagUserDataUpdate,
   useTagDestroy,
+  useBulkTagUpdate,
   mutateMetadataAutoTag,
 } from "src/core/StashService";
 import { DetailsEditNavbar } from "src/components/Shared/DetailsEditNavbar";
@@ -36,7 +37,7 @@ import { TagGalleriesPanel } from "./TagGalleriesPanel";
 import { CompressedTagDetailsPanel, TagDetailsPanel } from "./TagDetailsPanel";
 import { TagEditPanel } from "./TagEditPanel";
 import { TagMergeModal } from "../TagMergeDialog";
-import { faTrashAlt } from "@fortawesome/free-solid-svg-icons";
+import { faPalette, faTrashAlt } from "@fortawesome/free-solid-svg-icons";
 import { DetailImage } from "src/components/Shared/DetailImage";
 import { useLoadStickyHeader } from "src/hooks/detailsPanel";
 import { useScrollToTopOnMount } from "src/hooks/scrollToTop";
@@ -336,6 +337,8 @@ const TagPage: React.FC<IProps> = PatchComponent(
     const [isEditing, setIsEditing] = useState<boolean>(false);
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState<boolean>(false);
     const [isMerging, setIsMerging] = useState<boolean>(false);
+    const [isApplyColorOpen, setIsApplyColorOpen] = useState<boolean>(false);
+    const [isApplyingColor, setIsApplyingColor] = useState<boolean>(false);
 
     // Editing tag state
     const [image, setImage] = useState<string | null>();
@@ -345,6 +348,10 @@ const TagPage: React.FC<IProps> = PatchComponent(
 
     const [setTagUserData] = useTagUserDataUpdate();
     const [deleteTag] = useTagDestroy({ id: tag.id });
+    const [bulkUpdateTags] = useBulkTagUpdate({
+      ids: tag.children.map((c) => c.id),
+      color: tag.color ?? "",
+    });
 
     const showAllCounts = uiConfig?.showChildTagContent;
 
@@ -539,6 +546,70 @@ const TagPage: React.FC<IProps> = PatchComponent(
       );
     }
 
+    async function onApplyColorToChildren() {
+      if (!tag.color || tag.children.length === 0) return;
+
+      setIsApplyingColor(true);
+      try {
+        await bulkUpdateTags({
+          variables: {
+            input: {
+              ids: tag.children.map((c) => c.id),
+              color: tag.color,
+            },
+          },
+        });
+        setIsApplyColorOpen(false);
+        Toast.success(
+          intl.formatMessage(
+            { id: "toast.updated_entity" },
+            { entity: intl.formatMessage({ id: "tags" }).toLocaleLowerCase() }
+          )
+        );
+      } catch (e) {
+        Toast.error(e);
+      } finally {
+        setIsApplyingColor(false);
+      }
+    }
+
+    function renderApplyColorButton() {
+      if (!tag.color || tag.children.length === 0) return;
+      return (
+        <Button variant="secondary" onClick={() => setIsApplyColorOpen(true)}>
+          <FormattedMessage id="actions.apply_color_to_sub_tags" />…
+        </Button>
+      );
+    }
+
+    function renderApplyColorDialog() {
+      if (!tag.color || tag.children.length === 0) return;
+      return (
+        <ModalComponent
+          show={isApplyColorOpen}
+          icon={faPalette}
+          header={intl.formatMessage({ id: "actions.apply_color_to_sub_tags" })}
+          accept={{
+            text: intl.formatMessage({ id: "actions.apply" }),
+            onClick: onApplyColorToChildren,
+          }}
+          cancel={{
+            text: intl.formatMessage({ id: "actions.cancel" }),
+            onClick: () => setIsApplyColorOpen(false),
+            variant: "secondary",
+          }}
+          isRunning={isApplyingColor}
+        >
+          <p>
+            <FormattedMessage
+              id="dialogs.apply_color_to_sub_tags_confirm"
+              values={{ count: tag.children.length }}
+            />
+          </p>
+        </ModalComponent>
+      );
+    }
+
     const headerClassName = cx("detail-header", {
       edit: isEditing,
       collapsed,
@@ -613,7 +684,12 @@ const TagPage: React.FC<IProps> = PatchComponent(
                     autoTagDisabled={tag.ignore_auto_tag}
                     onDelete={onDelete}
                     classNames="mb-2"
-                    customButtons={renderMergeButton()}
+                    customButtons={
+                      <>
+                        {renderMergeButton()}
+                        {renderApplyColorButton()}
+                      </>
+                    }
                   />
                 )}
               </div>
@@ -643,6 +719,7 @@ const TagPage: React.FC<IProps> = PatchComponent(
         </div>
         {renderDeleteAlert()}
         {renderMergeDialog()}
+        {renderApplyColorDialog()}
       </div>
     );
   }

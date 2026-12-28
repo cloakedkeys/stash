@@ -395,7 +395,7 @@ export const ScrapedGroupsRow: React.FC<
 };
 
 export const ScrapedTagsRow: React.FC<
-  IScrapedObjectRowImpl<GQL.ScrapedTag>
+  IScrapedObjectRowImpl<GQL.ScrapedTag> & { forType?: GQL.TagObjectType }
 > = ({
   title,
   field,
@@ -404,6 +404,7 @@ export const ScrapedTagsRow: React.FC<
   newObjects,
   onCreateNew,
   onLinkExisting,
+  forType,
 }) => {
   function renderScrapedTags(
     scrapeResult: ScrapeResult<GQL.ScrapedTag[]>,
@@ -422,6 +423,7 @@ export const ScrapedTagsRow: React.FC<
     return (
       <TagIDSelect
         isMulti
+        forType={forType}
         className="form-control"
         isDisabled={!isNew}
         onSelect={(items) => {

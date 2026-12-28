@@ -325,7 +325,8 @@ export const PerformerScrapeDialog: React.FC<IPerformerScrapeDialogProps> = (
   const { tags, newTags, scrapedTagsRow, linkDialog } = useScrapedTags(
     props.performerTags,
     props.scraped.tags,
-    endpoint
+    endpoint,
+    GQL.TagObjectType.Performer
   );
 
   const [image, setImage] = useState<ScrapeResult<string>>(

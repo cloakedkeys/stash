@@ -614,6 +614,7 @@ const PerformerMergeDetails: React.FC<IPerformerMergeDetailsProps> = ({
           title={intl.formatMessage({ id: "tags" })}
           result={tags}
           onChange={(value) => setTags(value)}
+          forType={GQL.TagObjectType.Performer}
         />
         <ScrapedTextAreaRow
           field="details"

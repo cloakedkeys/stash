@@ -11,19 +11,13 @@ import (
 	"github.com/stashapp/stash/pkg/sliceutil"
 )
 
-func postProcessTags(ctx context.Context, tqb models.TagNameFinder, scrapedTags []*models.ScrapedTag) (ret []*models.ScrapedTag, err error) {
-	ret = make([]*models.ScrapedTag, 0, len(scrapedTags))
-
-	for _, t := range scrapedTags {
-		// Pass empty string for endpoint since this is used by general scrapers, not just stash-box
-		err := match.ScrapedTag(ctx, tqb, t, "")
-		if err != nil {
-			return nil, err
-		}
-		ret = append(ret, t)
+func postProcessTags(ctx context.Context, tqb models.TagNameFinder, scrapedTags []*models.ScrapedTag) ([]*models.ScrapedTag, error) {
+	if scrapedTags == nil {
+		return []*models.ScrapedTag{}, nil
 	}
 
-	return ret, err
+	// Pass empty string for endpoint since this is used by general scrapers, not just stash-box
+	return match.ScrapedTags(ctx, tqb, scrapedTags, "")
 }
 
 // FilterTags removes tags matching excluded tag patterns from the list of scraped tags

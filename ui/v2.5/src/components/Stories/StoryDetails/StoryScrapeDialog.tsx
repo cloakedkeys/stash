@@ -120,7 +120,9 @@ export const StoryScrapeDialog: React.FC<IStoryScrapeDialogProps> = ({
 
   const { tags, newTags, scrapedTagsRow, linkDialog } = useScrapedTags(
     storyTags,
-    scraped.tags
+    scraped.tags,
+    undefined,
+    GQL.TagObjectType.Story
   );
 
   // nothing found, so there's nothing to choose from

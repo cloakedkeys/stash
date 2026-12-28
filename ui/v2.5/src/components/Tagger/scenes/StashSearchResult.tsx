@@ -517,8 +517,10 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
     t: GQL.ScrapedTag,
     updateInput: GQL.TagUpdateInput
   ) {
-    await updateTag(t, updateInput);
-    setTagIDs(uniq([...tagIDs, updateInput.id]));
+    const hidden = await updateTag(t, updateInput);
+    if (!hidden) {
+      setTagIDs(uniq([...tagIDs, updateInput.id]));
+    }
   }
 
   function showTagModal(t: GQL.ScrapedTag) {
@@ -869,6 +871,7 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
             <Col sm={9} xl={12}>
               <TagSelect
                 isMulti
+                forType={GQL.TagObjectType.Scene}
                 onSelect={(items) => {
                   setTagIDs(items.map((i) => i.id));
                 }}
