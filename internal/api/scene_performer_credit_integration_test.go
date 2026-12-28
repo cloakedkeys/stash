@@ -253,3 +253,20 @@ func TestScenePerformerCreditsKeptByPerformerIDsOnDatabase(t *testing.T) {
 	update(fmt.Sprintf(`performer_credits:[{performer_id:"%d"},{performer_id:"%d"}]`, p[0], p[2]))
 	require.Contains(t, f.credits(t, f.sceneID), janeCredit)
 }
+
+// A reader limited to part of the library sees the tags on the credits of the
+// scenes they can see. Runs on SQLite, or PostgreSQL when PGSQL_TEST is set.
+func TestScenePerformerCreditTagsWithLibraryLimitOnDatabase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	f := newPerformerCreditsFixture(ctx, t)
+	p, tg := f.performers, f.tags
+
+	// the scene is visible for its own tag, T0; T1 is only on a credit
+	body := f.request(t, fmt.Sprintf(`mutation { sceneUpdate(input:{id:"%d",tag_ids:["%d"],performer_credits:[{performer_id:"%d",tag_ids:["%d"]}]}) { id } }`, f.sceneID, tg[0], p[0], tg[1]))
+	require.NotContains(t, body, "errors")
+
+	reader := models.User{Username: "reader", Roles: models.Roles{models.RoleEnumRead}, LibraryLimit: &models.LibraryLimit{TagIDs: []int{tg[0]}}}
+	body = customFieldsRequest(t, f.gql, reader, fmt.Sprintf(`{ findScene(id:"%d") { performer_credits { tags { name } } } }`, f.sceneID), "{}")
+	require.JSONEq(t, `{"data":{"findScene":{"performer_credits":[{"tags":[{"name":"Tall"}]}]}}}`, body)
+}

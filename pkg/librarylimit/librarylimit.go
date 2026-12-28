@@ -240,6 +240,7 @@ func visibleTags(l *models.LibraryLimit) string {
 	return union(
 		allowed,
 		fmt.Sprintf(`SELECT "tag_id" FROM "scenes_tags" WHERE "scene_id" IN (%s)`, visibleScenes(l)),
+		fmt.Sprintf(`SELECT "tag_id" FROM "performers_scenes_tags" WHERE "scene_id" IN (%s)`, visibleScenes(l)),
 		fmt.Sprintf(`SELECT "tag_id" FROM "images_tags" WHERE "image_id" IN (%s)`, visibleImages(l)),
 		fmt.Sprintf(`SELECT "tag_id" FROM "galleries_tags" WHERE "gallery_id" IN (%s)`, visibleGalleries(l)),
 		fmt.Sprintf(`SELECT "tag_id" FROM "audios_tags" WHERE "audio_id" IN (%s)`, visibleAudios(l)),
