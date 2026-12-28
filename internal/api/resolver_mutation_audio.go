@@ -467,9 +467,9 @@ func (r *mutationResolver) BulkAudioUpdate(ctx context.Context, input BulkAudioU
 }
 
 func (r *mutationResolver) AudiosDestroy(ctx context.Context, input models.AudiosDestroyInput) (bool, error) {
-	audioIDs, err := stringslice.StringSliceToIntSlice(input.Ids)
+	audioIDs, err := handleDestroyIDList(input.Ids)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	var audios []*models.Audio

@@ -772,6 +772,27 @@ export const useSceneUserDataUpdate = () =>
     },
   });
 
+export const mutateSceneSetWatchLater = (ids: string[], value: boolean) =>
+  client.mutate<GQL.SceneSetWatchLaterMutation>({
+    mutation: GQL.SceneSetWatchLaterDocument,
+    variables: { ids, value },
+    update(cache, result) {
+      if (!result.data?.sceneSetWatchLater) return;
+
+      for (const id of ids) {
+        cache.modify({
+          id: cache.identify({ __typename: "Scene", id }),
+          fields: {
+            watch_later_at: () => (value ? new Date().toISOString() : null),
+          },
+        });
+      }
+      evictQueries(cache, [
+        GQL.FindScenesDocument, // filter by watch later
+      ]);
+    },
+  });
+
 export const useBulkSceneUpdate = () =>
   GQL.useBulkSceneUpdateMutation({
     update(cache, result) {
@@ -781,6 +802,31 @@ export const useBulkSceneUpdate = () =>
       evictQueries(cache, sceneMutationImpactedQueries);
     },
   });
+
+// One part of an edit of many scenes. The cache is left alone until the whole
+// edit is done: see evictUpdatedScenes.
+export const mutateBulkSceneUpdateIDs = (input: GQL.BulkSceneUpdateInput) =>
+  client.mutate<GQL.BulkSceneUpdateIDsMutation>({
+    mutation: GQL.BulkSceneUpdateIDsDocument,
+    variables: { input },
+  });
+
+// The edited scenes come back with their ids only, so the cached ones are
+// dropped and loaded again when they are shown.
+export function evictUpdatedScenes(ids: string[]) {
+  // as the update functions of the mutations get it
+  const cache = client.cache as ApolloCache<Record<string, StoreObject>>;
+  // the shown queries hear of it once, at the end, not once per scene
+  cache.batch({
+    update() {
+      for (const id of ids) {
+        cache.evict({ id: cache.identify({ __typename: "Scene", id }) });
+      }
+      evictTypeFields(cache, sceneMutationImpactedTypeFields);
+      evictQueries(cache, sceneMutationImpactedQueries);
+    },
+  });
+}
 
 export const useScenesUpdate = (input: GQL.SceneUpdateInput[]) =>
   GQL.useScenesUpdateMutation({
@@ -1158,6 +1204,11 @@ export const useSceneIncrementPlayCount = () =>
           },
           play_history() {
             return history;
+          },
+          // playing a scene removes it from the list. A play added for a
+          // given time can be an old one, so the server keeps it then.
+          watch_later_at(value) {
+            return variables.times?.length ? value : null;
           },
         },
       });
@@ -2772,6 +2823,22 @@ export const mutateSceneDuplicatesRestore = (
 ) =>
   client.mutate<GQL.SceneDuplicatesRestoreMutation>({
     mutation: GQL.SceneDuplicatesRestoreDocument,
+    variables: { input },
+  });
+
+export const mutateSceneStashBoxMatchReject = (
+  input: GQL.SceneStashBoxRejectInput
+) =>
+  client.mutate<GQL.SceneStashBoxMatchRejectMutation>({
+    mutation: GQL.SceneStashBoxMatchRejectDocument,
+    variables: { input },
+  });
+
+export const mutateSceneStashBoxMatchRestore = (
+  input: GQL.SceneStashBoxRestoreInput
+) =>
+  client.mutate<GQL.SceneStashBoxMatchRestoreMutation>({
+    mutation: GQL.SceneStashBoxMatchRestoreDocument,
     variables: { input },
   });
 

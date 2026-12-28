@@ -69,6 +69,7 @@ import { goBackOrReplace } from "src/utils/history";
 import { FormattedDate } from "src/components/Shared/Date";
 import { StudioLogo } from "src/components/Shared/StudioLogo";
 import { JobFragment, useMonitorJob } from "src/utils/job";
+import { useSetWatchLater } from "../watchLater";
 import { usePlayedFile } from "./playedFile";
 
 const SubmitStashBoxDraft = lazyComponent(
@@ -217,6 +218,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
   const history = useHistory();
   const [updateScene] = useSceneUpdate();
   const [setSceneUserData] = useSceneUserDataUpdate();
+  const setWatchLater = useSetWatchLater();
   const [generateScreenshot] = useSceneGenerateScreenshot();
   const [screenshotJobID, setScreenshotJobID] = useState<string>();
   const { configuration } = useConfigurationContext();
@@ -507,12 +509,29 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
       </Dropdown.Toggle>
       <Dropdown.Menu className="bg-secondary text-white">
         <Dropdown.Item
-          key="make-group"
+          key="watch-later"
           className="bg-secondary text-white"
-          onClick={() => history.push(`/groups/new?from_scene_id=${scene.id}`)}
+          onClick={() => setWatchLater([scene.id], !scene.watch_later_at)}
         >
-          <FormattedMessage id="actions.make_group_from_scene" />
+          <FormattedMessage
+            id={
+              scene.watch_later_at
+                ? "actions.remove_watch_later"
+                : "actions.watch_later"
+            }
+          />
         </Dropdown.Item>
+        {canModify && (
+          <Dropdown.Item
+            key="make-group"
+            className="bg-secondary text-white"
+            onClick={() =>
+              history.push(`/groups/new?from_scene_id=${scene.id}`)
+            }
+          >
+            <FormattedMessage id="actions.make_group_from_scene" />
+          </Dropdown.Item>
+        )}
         {canAdminister && !!scene.files.length && (
           <Dropdown.Item
             key="rescan"
@@ -531,7 +550,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
             <FormattedMessage id="actions.generate" />…
           </Dropdown.Item>
         )}
-        {boxes.length > 0 && (
+        {canModify && boxes.length > 0 && (
           <Dropdown.Item
             key="submit"
             className="bg-secondary text-white"
@@ -540,24 +559,28 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
             <FormattedMessage id="actions.submit_stash_box" />
           </Dropdown.Item>
         )}
-        <Dropdown.Item
-          key="merge-scene"
-          className="bg-secondary text-white"
-          onClick={() => setIsMerging(true)}
-        >
-          <FormattedMessage id="actions.merge" />
-          ...
-        </Dropdown.Item>
-        <Dropdown.Item
-          key="delete-scene"
-          className="bg-secondary text-white"
-          onClick={() => setIsDeleteAlertOpen(true)}
-        >
-          <FormattedMessage
-            id="actions.delete"
-            values={{ entityType: intl.formatMessage({ id: "scene" }) }}
-          />
-        </Dropdown.Item>
+        {canModify && (
+          <Dropdown.Item
+            key="merge-scene"
+            className="bg-secondary text-white"
+            onClick={() => setIsMerging(true)}
+          >
+            <FormattedMessage id="actions.merge" />
+            ...
+          </Dropdown.Item>
+        )}
+        {canModify && (
+          <Dropdown.Item
+            key="delete-scene"
+            className="bg-secondary text-white"
+            onClick={() => setIsDeleteAlertOpen(true)}
+          >
+            <FormattedMessage
+              id="actions.delete"
+              values={{ entityType: intl.formatMessage({ id: "scene" }) }}
+            />
+          </Dropdown.Item>
+        )}
       </Dropdown.Menu>
     </Dropdown>
   );
@@ -805,7 +828,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
                   onClick={onOrganizedClick}
                 />
               </span>
-              {canModify && <span>{renderOperations()}</span>}
+              <span>{renderOperations()}</span>
             </span>
           </div>
         </div>

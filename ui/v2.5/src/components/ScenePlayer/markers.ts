@@ -94,7 +94,6 @@ class MarkersPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
     markerSet.dot.addEventListener("click", () =>
       this.player.currentTime(marker.seconds)
     );
-    markerSet.dot.toggleAttribute("marker-tooltip-shown", true);
 
     // Set background color based on tag (if available)
     if (marker.primaryTag?.name && this.tagColors[marker.primaryTag.name]) {

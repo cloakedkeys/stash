@@ -125,6 +125,7 @@ func (qb *sceneFilterHandler) criterionHandler() criterionHandler {
 		},
 
 		sceneUserData.boolCriterionHandler(sceneFilter.Favorite, sceneUserData.columnOrDefault("favorite", "false")),
+		sceneUserData.boolCriterionHandler(sceneFilter.WatchLater, "("+sceneUserData.column("watch_later_at")+" IS NOT NULL)"),
 		sceneUserData.intCriterionHandler(sceneFilter.Rating100, sceneUserData.column("rating")),
 		qb.oCountCriterionHandler(sceneFilter.OCounter),
 		boolCriterionHandler(sceneFilter.Organized, "scenes.organized", nil),
