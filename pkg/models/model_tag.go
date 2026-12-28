@@ -6,21 +6,26 @@ import (
 )
 
 type Tag struct {
-	ID            int       `json:"id"`
-	Name          string    `json:"name"`
-	SortName      string    `json:"sort_name"`
-	Favorite      bool      `json:"favorite"`
-	Description   string    `json:"description"`
-	IgnoreAutoTag bool      `json:"ignore_auto_tag"`
-	Organized     bool      `json:"organized"`
-	Rating        *int      `json:"rating"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            int    `json:"id"`
+	Name          string `json:"name"`
+	SortName      string `json:"sort_name"`
+	Favorite      bool   `json:"favorite"`
+	Description   string `json:"description"`
+	IgnoreAutoTag bool   `json:"ignore_auto_tag"`
+	// like #a1b2c3. Empty for none
+	Color           string    `json:"color"`
+	HideFromPickers bool      `json:"hide_from_pickers"`
+	Rating          *int      `json:"rating"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	Organized       bool      `json:"organized"`
 
 	Aliases   RelatedStrings  `json:"aliases"`
 	ParentIDs RelatedIDs      `json:"parent_ids"`
 	ChildIDs  RelatedIDs      `json:"tag_ids"`
 	StashIDs  RelatedStashIDs `json:"stash_ids"`
+	// what the tag is meant for. Empty for everything
+	AppliesTo RelatedValues[TagObjectType] `json:"applies_to"`
 }
 
 func NewTag() Tag {
@@ -68,20 +73,23 @@ func (s *Tag) LoadStashIDs(ctx context.Context, l StashIDLoader) error {
 }
 
 type TagPartial struct {
-	Name          OptionalString
-	SortName      OptionalString
-	Description   OptionalString
-	Favorite      OptionalBool
-	IgnoreAutoTag OptionalBool
-	Organized     OptionalBool
-	Rating        OptionalInt
-	CreatedAt     OptionalTime
-	UpdatedAt     OptionalTime
+	Name            OptionalString
+	SortName        OptionalString
+	Description     OptionalString
+	Favorite        OptionalBool
+	IgnoreAutoTag   OptionalBool
+	Color           OptionalString
+	HideFromPickers OptionalBool
+	Rating          OptionalInt
+	CreatedAt       OptionalTime
+	UpdatedAt       OptionalTime
+	Organized       OptionalBool
 
 	Aliases   *UpdateStrings
 	ParentIDs *UpdateIDs
 	ChildIDs  *UpdateIDs
 	StashIDs  *UpdateStashIDs
+	AppliesTo *UpdateValues[TagObjectType]
 
 	CustomFields CustomFieldsInput
 }

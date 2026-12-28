@@ -37,14 +37,6 @@ func (i *Importer) PreImport(ctx context.Context) error {
 	i.studio = studioJSONtoStudio(i.Input)
 	i.customFields = i.Input.CustomFields
 
-	if err := i.populateParentStudio(ctx); err != nil {
-		return err
-	}
-
-	if err := i.populateTags(ctx); err != nil {
-		return err
-	}
-
 	var err error
 	if len(i.Input.Image) > 0 {
 		i.imageData, err = utils.ProcessBase64ImageForImport(i.Input.Image)
@@ -198,7 +190,26 @@ func (i *Importer) FindExistingID(ctx context.Context) (*int, error) {
 	return nil, nil
 }
 
+// populateRefs finds the objects the studio links to, and makes the missing
+// ones when asked to. It runs only when the studio is created or updated, so
+// nothing is made for one that is skipped as a duplicate.
+func (i *Importer) populateRefs(ctx context.Context) error {
+	if err := i.populateParentStudio(ctx); err != nil {
+		return err
+	}
+
+	if err := i.populateTags(ctx); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (i *Importer) Create(ctx context.Context) (*int, error) {
+	if err := i.populateRefs(ctx); err != nil {
+		return nil, err
+	}
+
 	err := i.ReaderWriter.Create(ctx, &models.CreateStudioInput{
 		Studio:       &i.studio,
 		CustomFields: i.customFields,
@@ -212,6 +223,10 @@ func (i *Importer) Create(ctx context.Context) (*int, error) {
 }
 
 func (i *Importer) Update(ctx context.Context, id int) error {
+	if err := i.populateRefs(ctx); err != nil {
+		return err
+	}
+
 	studio := i.studio
 	studio.ID = id
 	if studio.ParentID != nil {

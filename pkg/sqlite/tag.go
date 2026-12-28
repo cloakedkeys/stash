@@ -40,15 +40,17 @@ var tagUserData = userDataTable{
 }
 
 type tagRow struct {
-	ID            int         `db:"id" goqu:"skipinsert"`
-	Name          null.String `db:"name"` // TODO: make schema non-nullable
-	SortName      zero.String `db:"sort_name"`
-	Description   zero.String `db:"description"`
-	IgnoreAutoTag bool        `db:"ignore_auto_tag"`
-	Organized     bool        `db:"organized"`
-	Rating        null.Int    `db:"rating"`
-	CreatedAt     Timestamp   `db:"created_at"`
-	UpdatedAt     Timestamp   `db:"updated_at"`
+	ID              int         `db:"id" goqu:"skipinsert"`
+	Name            null.String `db:"name"` // TODO: make schema non-nullable
+	SortName        zero.String `db:"sort_name"`
+	Description     zero.String `db:"description"`
+	IgnoreAutoTag   bool        `db:"ignore_auto_tag"`
+	Color           zero.String `db:"color"`
+	HideFromPickers bool        `db:"hide_from_pickers"`
+	Rating          null.Int    `db:"rating"`
+	CreatedAt       Timestamp   `db:"created_at"`
+	UpdatedAt       Timestamp   `db:"updated_at"`
+	Organized       bool        `db:"organized"`
 
 	// not used in resolutions or updates
 	ImageBlob zero.String `db:"image_blob"`
@@ -60,6 +62,8 @@ func (r *tagRow) fromTag(o models.Tag) {
 	r.SortName = zero.StringFrom((o.SortName))
 	r.Description = zero.StringFrom(o.Description)
 	r.IgnoreAutoTag = o.IgnoreAutoTag
+	r.Color = zero.StringFrom(o.Color)
+	r.HideFromPickers = o.HideFromPickers
 	r.Organized = o.Organized
 	r.Rating = intFromPtr(o.Rating)
 	r.CreatedAt = Timestamp{Timestamp: o.CreatedAt}
@@ -68,15 +72,17 @@ func (r *tagRow) fromTag(o models.Tag) {
 
 func (r *tagRow) resolve() *models.Tag {
 	ret := &models.Tag{
-		ID:            r.ID,
-		Name:          r.Name.String,
-		SortName:      r.SortName.String,
-		Description:   r.Description.String,
-		IgnoreAutoTag: r.IgnoreAutoTag,
-		Organized:     r.Organized,
-		Rating:        nullIntPtr(r.Rating),
-		CreatedAt:     r.CreatedAt.Timestamp,
-		UpdatedAt:     r.UpdatedAt.Timestamp,
+		ID:              r.ID,
+		Name:            r.Name.String,
+		SortName:        r.SortName.String,
+		Description:     r.Description.String,
+		IgnoreAutoTag:   r.IgnoreAutoTag,
+		Color:           r.Color.String,
+		HideFromPickers: r.HideFromPickers,
+		Rating:          nullIntPtr(r.Rating),
+		CreatedAt:       r.CreatedAt.Timestamp,
+		UpdatedAt:       r.UpdatedAt.Timestamp,
+		Organized:       r.Organized,
 	}
 
 	return ret
@@ -130,6 +136,8 @@ func (r *tagRowRecord) fromPartial(o models.TagPartial) {
 	r.setNullString("sort_name", o.SortName)
 	r.setNullString("description", o.Description)
 	r.setBool("ignore_auto_tag", o.IgnoreAutoTag)
+	r.setNullString("color", o.Color)
+	r.setBool("hide_from_pickers", o.HideFromPickers)
 	r.setBool("organized", o.Organized)
 	r.setNullInt("rating", o.Rating)
 	r.setTimestamp("created_at", o.CreatedAt)
@@ -289,6 +297,12 @@ func (qb *TagStore) Create(ctx context.Context, newObject *models.CreateTagInput
 		}
 	}
 
+	if newObject.AppliesTo.Loaded() {
+		if err := tagsObjectTypesTableMgr.insertJoins(ctx, id, objectTypeStrings(newObject.AppliesTo.List())); err != nil {
+			return err
+		}
+	}
+
 	if newObject.StashIDs.Loaded() {
 		if err := tagsStashIDsTableMgr.insertJoins(ctx, id, newObject.StashIDs.List()); err != nil {
 			return err
@@ -347,6 +361,12 @@ func (qb *TagStore) UpdatePartial(ctx context.Context, id int, partial models.Ta
 		}
 	}
 
+	if partial.AppliesTo != nil {
+		if err := tagsObjectTypesTableMgr.modifyJoins(ctx, id, objectTypeStrings(partial.AppliesTo.Values), partial.AppliesTo.Mode); err != nil {
+			return nil, err
+		}
+	}
+
 	if partial.StashIDs != nil {
 		if err := tagsStashIDsTableMgr.modifyJoins(ctx, id, partial.StashIDs.StashIDs, partial.StashIDs.Mode); err != nil {
 			return nil, err
@@ -386,6 +406,12 @@ func (qb *TagStore) Update(ctx context.Context, updatedObject *models.UpdateTagI
 
 	if updatedObject.ChildIDs.Loaded() {
 		if err := tagsChildTagsTableMgr.replaceJoins(ctx, updatedObject.ID, updatedObject.ChildIDs.List()); err != nil {
+			return err
+		}
+	}
+
+	if updatedObject.AppliesTo.Loaded() {
+		if err := tagsObjectTypesTableMgr.replaceJoins(ctx, updatedObject.ID, objectTypeStrings(updatedObject.AppliesTo.List())); err != nil {
 			return err
 		}
 	}
@@ -1218,6 +1244,13 @@ WHERE tag_id IN `+inBinding, args...)
 		return err
 	}
 
+	// the first source with a color wins, if the destination has none
+	for _, id := range source {
+		if _, err := dbWrapper.Exec(ctx, "UPDATE "+tagTable+" SET color = (SELECT color FROM "+tagTable+" WHERE id = ?) WHERE id = ? AND color IS NULL", id, destination); err != nil {
+			return err
+		}
+	}
+
 	for _, id := range source {
 		err = qb.Destroy(ctx, id)
 		if err != nil {
@@ -1334,4 +1367,18 @@ func (s *tagRelationshipStore) CountByTagID(ctx context.Context, tagID int) (int
 
 func (s *tagRelationshipStore) GetTagIDs(ctx context.Context, id int) ([]int, error) {
 	return s.joinTable.get(ctx, id)
+}
+
+// GetAppliesTo returns the object types that the tag is meant for. It's empty if
+// the tag is for everything.
+func (qb *TagStore) GetAppliesTo(ctx context.Context, tagID int) ([]models.TagObjectType, error) {
+	v, err := tagsObjectTypesTableMgr.get(ctx, tagID)
+	if err != nil {
+		return nil, err
+	}
+	return sliceutil.Map(v, func(t string) models.TagObjectType { return models.TagObjectType(t) }), nil
+}
+
+func objectTypeStrings(v []models.TagObjectType) []string {
+	return sliceutil.Map(v, models.TagObjectType.String)
 }

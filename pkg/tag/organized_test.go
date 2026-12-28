@@ -26,6 +26,7 @@ func TestImportOrganized(t *testing.T) {
 			reader.On("GetImage", ctx, i.tag.ID).Return(nil, nil).Once()
 			reader.On("FindByChildTagID", ctx, i.tag.ID).Return(nil, nil).Once()
 			reader.On("GetCustomFields", ctx, i.tag.ID).Return(nil, nil).Once()
+			reader.On("GetAppliesTo", ctx, i.tag.ID).Return(nil, nil).Once()
 			output, err := ToJSON(ctx, reader, &i.tag)
 			require.NoError(t, err)
 			require.Equal(t, i.tag.Organized, output.Organized)

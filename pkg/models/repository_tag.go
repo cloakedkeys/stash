@@ -95,6 +95,7 @@ type TagReader interface {
 	TagCounter
 
 	AliasLoader
+	AppliesToLoader
 	TagRelationLoader
 	StashIDLoader
 	CustomFieldsReader
