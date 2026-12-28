@@ -93,6 +93,13 @@ fragment SlimSceneData on Scene {
     image_path
   }
 
+  performer_credits {
+    performer {
+      id
+    }
+    credited_as
+  }
+
   stash_ids {
     endpoint
     stash_id

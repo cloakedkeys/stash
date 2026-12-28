@@ -77,6 +77,13 @@ import { sceneLockableFields } from "src/components/Scenes/lockableFields";
 import { usePerformerPictureFromFrame } from "./usePerformerPictureFromFrame";
 import { SceneNotDuplicateOf } from "src/components/SceneDuplicateChecker/NotDuplicates";
 import { SceneRejectedMatches } from "src/components/Tagger/scenes/RejectedMatches";
+import { ScenePerformerCredits } from "./ScenePerformerCredits";
+import {
+  creditsFromScene,
+  creditsInput,
+  keepCredits,
+  PerformerCredits,
+} from "./performerCredits";
 
 const SceneScrapeDialog = lazyComponent(() => import("./SceneScrapeDialog"));
 const SceneQueryModal = lazyComponent(() => import("./SceneQueryModal"));
@@ -191,6 +198,7 @@ export const SceneEditPanel: React.FC<IProps> = ({
     studio_id: yup.string().required().nullable(),
     voice_actor_ids: yup.array(yup.string().required()).defined(),
     performer_ids: yup.array(yup.string().required()).defined(),
+    performer_credits: yup.mixed<PerformerCredits>().defined(),
     groups: yup
       .array(
         yup.object({
@@ -225,6 +233,7 @@ export const SceneEditPanel: React.FC<IProps> = ({
       studio_id: scene.studio?.id ?? null,
       voice_actor_ids: (scene.voice_actors ?? []).map((p) => p.id),
       performer_ids: (scene.performers ?? []).map((p) => p.id),
+      performer_credits: creditsFromScene(scene.performer_credits),
       groups: (scene.groups ?? []).map((m) => {
         return { group_id: m.group.id, scene_index: m.scene_index ?? null };
       }),
@@ -242,9 +251,25 @@ export const SceneEditPanel: React.FC<IProps> = ({
 
   const [customFieldsError, setCustomFieldsError] = useState<string>();
 
-  function getInput(values: InputValues) {
+  // the form's values as the scene input
+  type SceneInput = Omit<InputValues, "performer_ids" | "performer_credits"> & {
+    performer_ids?: string[];
+    performer_credits?: GQL.ScenePerformerCreditInput[];
+  };
+
+  function getInput(values: InputValues): SceneInput {
+    const { performer_credits, performer_ids, ...rest } = schema.cast(values);
+    // performer_ids keeps the credits of the performers who stay, so the
+    // credits are only sent when they were changed
+    const performers = isEqual(
+      performer_credits,
+      initialValues.performer_credits
+    )
+      ? { performer_ids }
+      : { performer_credits: creditsInput(performer_ids, performer_credits) };
     return {
-      ...schema.cast(values),
+      ...rest,
+      ...performers,
       custom_fields: formatCustomFieldInput(isNew, values.custom_fields),
     };
   }
@@ -354,11 +379,19 @@ export const SceneEditPanel: React.FC<IProps> = ({
 
   function onSetPerformers(items: Performer[]) {
     setPerformers(items);
+    const ids = items.map((item) => item.id);
+    formik.setFieldValue("performer_ids", ids);
     formik.setFieldValue(
-      "performer_ids",
-      items.map((item) => item.id)
+      "performer_credits",
+      keepCredits(formik.values.performer_credits, ids)
     );
   }
+
+  // the tags on the scene's credits, so the pickers can show them by name
+  const creditTags = useMemo(
+    () => (scene.performer_credits ?? []).flatMap((c) => c.tags),
+    [scene.performer_credits]
+  );
 
   function onSetStudio(item: Studio | null) {
     setStudio(item);
@@ -405,7 +438,7 @@ export const SceneEditPanel: React.FC<IProps> = ({
     formik.setFieldValue("groups", newGroups);
   }
 
-  async function onSave(input: InputValues, andNew?: boolean) {
+  async function onSave(input: SceneInput, andNew?: boolean) {
     if (autoSaveEnabled) {
       setIsSaving(true);
     } else {
@@ -587,9 +620,10 @@ export const SceneEditPanel: React.FC<IProps> = ({
       return;
     }
 
+    const { performer_credits: _credits, ...values } = formik.values;
     const currentScene = {
       id: scene.id!,
-      ...formik.values,
+      ...values,
     };
 
     if (!currentScene.cover_image) {
@@ -868,10 +902,15 @@ export const SceneEditPanel: React.FC<IProps> = ({
     const key = sceneLockableFields[field].inputKey as keyof InputValues;
     // the server skips changes to a field that is locked before and after the
     // save, so a changed field that was locked must be saved before re-locking
+    const changed =
+      !isEqual(formik.values[key], initialValues[key]) ||
+      (field === GQL.SceneLockableField.Performers &&
+        !isEqual(
+          formik.values.performer_credits,
+          initialValues.performer_credits
+        ));
     const relockBlocked =
-      !locked &&
-      initialValues.locked_fields.includes(field) &&
-      !isEqual(formik.values[key], initialValues[key]);
+      !locked && initialValues.locked_fields.includes(field) && changed;
 
     return {
       ...props,
@@ -941,12 +980,23 @@ export const SceneEditPanel: React.FC<IProps> = ({
     const title = intl.formatMessage({ id: "performers" });
     const control = autoSaveField(
       "performer_ids",
-      <PerformerSelect
-        isMulti
-        onSelect={onSetPerformers}
-        values={performers}
-        ageFromDate={date}
-      />
+      <>
+        <PerformerSelect
+          isMulti
+          onSelect={onSetPerformers}
+          values={performers}
+          ageFromDate={date}
+        />
+        {autoSaveField(
+          "performer_credits",
+          <ScenePerformerCredits
+            performers={performers}
+            credits={formik.values.performer_credits}
+            initialTags={creditTags}
+            onChange={(c) => formik.setFieldValue("performer_credits", c)}
+          />
+        )}
+      </>
     );
 
     return renderField(

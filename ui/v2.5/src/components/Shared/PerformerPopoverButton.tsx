@@ -4,6 +4,8 @@ import { Button } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import * as GQL from "src/core/generated-graphql";
 import { sortPerformers } from "src/core/performers";
+import { creditedAs } from "src/components/Scenes/SceneDetails/performerCredits";
+import { useIntl } from "react-intl";
 import { HoverPopover } from "./HoverPopover";
 import { Icon } from "./Icon";
 import { PerformerLink, PerformerLinkType } from "./TagLink";
@@ -14,13 +16,30 @@ interface IProps {
     "id" | "name" | "image_path" | "disambiguation" | "gender"
   >[];
   linkType?: PerformerLinkType;
+  // the names the performers were credited under, in a scene
+  credits?: {
+    performer: Pick<GQL.Performer, "id">;
+    credited_as?: string | null;
+  }[];
 }
 
 export const PerformerPopoverButton: React.FC<IProps> = ({
   performers,
   linkType,
+  credits,
 }) => {
+  const intl = useIntl();
   const sorted = sortPerformers(performers);
+  function maybeRenderCreditedAs(performer: IProps["performers"][number]) {
+    const name = creditedAs(credits, performer);
+    if (!name) return;
+    return (
+      <span className="performer-credited-as d-block">
+        {intl.formatMessage({ id: "performer_credit.as" }, { name })}
+      </span>
+    );
+  }
+
   const popoverContent = sorted.map((performer) => (
     <div className="performer-tag-container row" key={performer.id}>
       <Link
@@ -39,6 +58,7 @@ export const PerformerPopoverButton: React.FC<IProps> = ({
         className="d-block"
         linkType={linkType}
       />
+      {maybeRenderCreditedAs(performer)}
     </div>
   ));
 
