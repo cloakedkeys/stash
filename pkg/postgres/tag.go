@@ -1005,64 +1005,64 @@ func (qb *TagStore) getDefaultTagSort() (string, []string) {
 }
 
 func (qb *TagStore) getTagSort(ctx context.Context, query *queryBuilder, findFilter *models.FindFilterType) (string, []string, error) {
-	var sort string
-	var direction string
-	if findFilter == nil {
-		sort = "name"
-		direction = "ASC"
-	} else {
-		sort = findFilter.GetSort("name")
-		direction = findFilter.GetDirection()
-	}
-
-	// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-	if err := tagSortOptions.validateSort(sort); err != nil {
+	sorts, err := findFilter.GetSortsOr("name")
+	if err != nil {
 		return "", nil, err
 	}
-
-	group := []string{}
-	sortQuery := ""
-	switch sort {
-	case "name":
-		sortQuery += fmt.Sprintf(" ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE \"natural_ci\" %s", getSortDirection(direction))
-	case "scenes_count":
-		sortQuery += getCountSort(tagTable, scenesTagsTable, tagIDColumn, direction)
-	case "scenes_count_all":
-		sortQuery += qb.sortByScenesCountAll(direction)
-	case "scenes_duration":
-		sortQuery += qb.sortByScenesDuration(direction)
-	case "scenes_size":
-		sortQuery += qb.sortByScenesSize(direction)
-	case "scene_markers_count":
-		sortQuery += fmt.Sprintf(" ORDER BY (SELECT COUNT(*) FROM scene_markers_tags WHERE tags.id = scene_markers_tags.tag_id)+(SELECT COUNT(*) FROM scene_markers WHERE tags.id = scene_markers.primary_tag_id) %s", getSortDirection(direction))
-	case "images_count":
-		sortQuery += getCountSort(tagTable, imagesTagsTable, tagIDColumn, direction)
-	case "audios_count":
-		sortQuery += getCountSort(tagTable, audiosTagsTable, tagIDColumn, direction)
-	case "audios_duration":
-		sortQuery += qb.sortByAudiosDuration(direction)
-	case "audios_size":
-		sortQuery += qb.sortByAudiosSize(direction)
-	case "galleries_count":
-		sortQuery += getCountSort(tagTable, galleriesTagsTable, tagIDColumn, direction)
-	case "performers_count":
-		sortQuery += getCountSort(tagTable, performersTagsTable, tagIDColumn, direction)
-	case "studios_count":
-		sortQuery += getCountSort(tagTable, studiosTagsTable, tagIDColumn, direction)
-	case "movies_count", "groups_count":
-		sortQuery += getCountSort(tagTable, groupsTagsTable, tagIDColumn, direction)
-	case "favorite":
-		sortQuery += tagUserData.orderBy(ctx, sort, direction)
-	default:
-		var add string
-		add, group = getSort(sort, direction, "tags")
-		sortQuery += add
+	var group []string
+	sortQuery, err := orderBy(sorts, tagSortOptions, func(sort, direction string) (string, error) {
+		key, g := qb.tagSortKey(ctx, query, sort, direction)
+		group = append(group, g...)
+		return key, nil
+	})
+	if err != nil {
+		return "", nil, err
 	}
 
 	// Whatever the sorting, always use sort_name/name/id as a final sort
 	sortQuery += ", COALESCE(tags.sort_name, tags.name, CAST(tags.id as text)) COLLATE \"natural_ci\" ASC"
 	group = append(group, "tags.sort_name", "tags.name", "tags.id")
 	return sortQuery, group, nil
+}
+
+// tagSortKey returns the ORDER BY clause of one tag sort, and the
+// columns it needs to group by.
+// The sort must be one of tagSortOptions.
+func (qb *TagStore) tagSortKey(ctx context.Context, query *queryBuilder, sort, direction string) (string, []string) {
+	switch sort {
+	case "name":
+		return fmt.Sprintf(" ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE \"natural_ci\" %s", getSortDirection(direction)), nil
+	case "scenes_count":
+		return getCountSort(tagTable, scenesTagsTable, tagIDColumn, direction), nil
+	case "scenes_count_all":
+		return qb.sortByScenesCountAll(direction), nil
+	case "scenes_duration":
+		return qb.sortByScenesDuration(direction), nil
+	case "scenes_size":
+		return qb.sortByScenesSize(direction), nil
+	case "scene_markers_count":
+		return fmt.Sprintf(" ORDER BY (SELECT COUNT(*) FROM scene_markers_tags WHERE tags.id = scene_markers_tags.tag_id)+(SELECT COUNT(*) FROM scene_markers WHERE tags.id = scene_markers.primary_tag_id) %s", getSortDirection(direction)), nil
+	case "images_count":
+		return getCountSort(tagTable, imagesTagsTable, tagIDColumn, direction), nil
+	case "audios_count":
+		return getCountSort(tagTable, audiosTagsTable, tagIDColumn, direction), nil
+	case "audios_duration":
+		return qb.sortByAudiosDuration(direction), nil
+	case "audios_size":
+		return qb.sortByAudiosSize(direction), nil
+	case "galleries_count":
+		return getCountSort(tagTable, galleriesTagsTable, tagIDColumn, direction), nil
+	case "performers_count":
+		return getCountSort(tagTable, performersTagsTable, tagIDColumn, direction), nil
+	case "studios_count":
+		return getCountSort(tagTable, studiosTagsTable, tagIDColumn, direction), nil
+	case "movies_count", "groups_count":
+		return getCountSort(tagTable, groupsTagsTable, tagIDColumn, direction), nil
+	case "favorite":
+		return tagUserData.orderBy(ctx, sort, direction), nil
+	default:
+		return getSort(sort, direction, "tags")
+	}
 }
 
 func (qb *TagStore) queryTags(ctx context.Context, query string, args []interface{}) ([]*models.Tag, error) {

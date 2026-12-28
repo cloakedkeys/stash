@@ -1,0 +1,44 @@
+-- id ASC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.id ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- id DESC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.id DESC, stories.id ASC LIMIT 25 OFFSET 0 
+-- title ASC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.title COLLATE NATURAL_CI ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- title DESC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.title COLLATE NATURAL_CI DESC, stories.id ASC LIMIT 25 OFFSET 0 
+-- author ASC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.author ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- author DESC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.author DESC, stories.id ASC LIMIT 25 OFFSET 0 
+-- date ASC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.date ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- date DESC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.date DESC, stories.id ASC LIMIT 25 OFFSET 0 
+-- created_at ASC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.created_at ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- created_at DESC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.created_at DESC, stories.id ASC LIMIT 25 OFFSET 0 
+-- updated_at ASC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.updated_at ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- updated_at DESC
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.updated_at DESC, stories.id ASC LIMIT 25 OFFSET 0 
+-- rating ASC
+SELECT DISTINCT stories.id FROM stories LEFT JOIN stories_user_data ON stories_user_data.story_id = stories.id AND stories_user_data.user_id = 0 ORDER BY stories_user_data.rating ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- rating DESC
+SELECT DISTINCT stories.id FROM stories LEFT JOIN stories_user_data ON stories_user_data.story_id = stories.id AND stories_user_data.user_id = 0 ORDER BY stories_user_data.rating DESC, stories.id ASC LIMIT 25 OFFSET 0 
+-- no sort
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.title COLLATE NATURAL_CI ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- id DESC, then id
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.id DESC, stories.id ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- title DESC, then id
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.title COLLATE NATURAL_CI_TIED DESC, stories.id ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- author DESC, then id
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.author DESC, stories.id ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- date DESC, then id
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.date DESC, stories.id ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- created_at DESC, then id
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.created_at DESC, stories.id ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- updated_at DESC, then id
+SELECT DISTINCT stories.id FROM stories ORDER BY stories.updated_at DESC, stories.id ASC, stories.id ASC LIMIT 25 OFFSET 0 
+-- rating DESC, then id
+SELECT DISTINCT stories.id FROM stories LEFT JOIN stories_user_data ON stories_user_data.story_id = stories.id AND stories_user_data.user_id = 0 ORDER BY stories_user_data.rating DESC, stories.id ASC, stories.id ASC LIMIT 25 OFFSET 0 

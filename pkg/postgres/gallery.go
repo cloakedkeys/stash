@@ -1065,17 +1065,29 @@ var gallerySortOptions = sortOptions{
 }
 
 func (qb *GalleryStore) setGallerySort(ctx context.Context, query *queryBuilder, findFilter *models.FindFilterType) error {
-	if findFilter == nil || findFilter.Sort == nil || *findFilter.Sort == "" {
-		return nil
-	}
-	sort := findFilter.GetSort("path")
-	direction := findFilter.GetDirection()
-
-	// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-	if err := gallerySortOptions.validateSort(sort); err != nil {
+	sorts, err := findFilter.GetSorts()
+	if err != nil || len(sorts) == 0 {
 		return err
 	}
 
+	sort, err := orderBy(sorts, gallerySortOptions, func(sort, direction string) (string, error) {
+		return qb.gallerySortKey(ctx, query, sort, direction), nil
+	})
+	if err != nil {
+		return err
+	}
+	query.sort += sort
+
+	// Whatever the sorting, always use title/id as a final sort
+	query.sort += ", COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE \"natural_ci\" ASC"
+	query.addGroupBy("galleries.title", "galleries.id")
+
+	return nil
+}
+
+// gallerySortKey returns the ORDER BY clause of one gallery sort, and adds what it
+// needs to the query. The sort must be one of gallerySortOptions.
+func (qb *GalleryStore) gallerySortKey(ctx context.Context, query *queryBuilder, sort, direction string) string {
 	addFileTable := func() {
 		query.addJoins(
 			join{
@@ -1109,13 +1121,13 @@ func (qb *GalleryStore) setGallerySort(ctx context.Context, query *queryBuilder,
 
 	switch sort {
 	case "file_count":
-		query.sort += getCountSort(galleryTable, galleriesFilesTable, galleryIDColumn, direction)
+		return getCountSort(galleryTable, galleriesFilesTable, galleryIDColumn, direction)
 	case "images_count":
-		query.sort += getCountSort(galleryTable, galleriesImagesTable, galleryIDColumn, direction)
+		return getCountSort(galleryTable, galleriesImagesTable, galleryIDColumn, direction)
 	case "tag_count":
-		query.sort += getCountSort(galleryTable, galleriesTagsTable, galleryIDColumn, direction)
+		return getCountSort(galleryTable, galleriesTagsTable, galleryIDColumn, direction)
 	case "performer_count":
-		query.sort += getCountSort(galleryTable, performersGalleriesTable, galleryIDColumn, direction)
+		return getCountSort(galleryTable, performersGalleriesTable, galleryIDColumn, direction)
 	case "performer_age":
 		// Multi-performer semantics:
 		// - ASC sorts by the youngest performer in each gallery (MIN age)
@@ -1133,7 +1145,7 @@ func (qb *GalleryStore) setGallerySort(ctx context.Context, query *queryBuilder,
 			// DESC puts larger values first; coalesce NULL to sqlite min int to keep NULLs last.
 			fallback = "-9223372036854775808"
 		}
-		query.sort += fmt.Sprintf(
+		return fmt.Sprintf(
 			" ORDER BY (SELECT COALESCE(%s((galleries.date::date - performers.birthdate::date)), %s) FROM %s as performers INNER JOIN %s AS aggregation ON performers.id = aggregation.%s AND aggregation.%s = %s.id) %s",
 			aggregation,
 			fallback,
@@ -1148,38 +1160,32 @@ func (qb *GalleryStore) setGallerySort(ctx context.Context, query *queryBuilder,
 		// special handling for path
 		addFileTable()
 		addFolderTable()
-		query.sort += fmt.Sprintf(" ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE \"natural_ci\" %s", direction)
 		query.addGroupBy("folders.path", "file_folder.path", "files.basename")
+		return fmt.Sprintf(" ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE \"natural_ci\" %s", direction)
 	case "file_mod_time":
 		sort = "mod_time"
 		addFileTable()
 		add, agg := getSort(sort, direction, fileTable)
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	case "title":
 		addFileTable()
 		addFolderTable()
-		query.sort += " ORDER BY COALESCE(galleries.title, files.basename, " + getBasenameSQL("COALESCE(folders.path, '')") + ") COLLATE \"natural_ci\" " + direction + ", file_folder.path COLLATE \"natural_ci\" " + direction
 		query.addGroupBy("galleries.title", "files.basename", "folders.path", "file_folder.path")
+		return " ORDER BY COALESCE(galleries.title, files.basename, " + getBasenameSQL("COALESCE(folders.path, '')") + ") COLLATE \"natural_ci\" " + direction + ", file_folder.path COLLATE \"natural_ci\" " + direction
 	case "favorite":
 		galleryUserData.joinSort(ctx, query)
-		query.sort += " ORDER BY " + galleryUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
+		return " ORDER BY " + galleryUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
 	case "rating", "o_counter":
 		galleryUserData.joinSort(ctx, query)
 		add, agg := getSort(sort, direction, galleriesUserDataTable)
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	default:
 		add, agg := getSort(sort, direction, "galleries")
-		query.sort += add
 		query.addGroupBy(agg...)
+		return add
 	}
-
-	// Whatever the sorting, always use title/id as a final sort
-	query.sort += ", COALESCE(galleries.title, CAST(galleries.id as text)) COLLATE \"natural_ci\" ASC"
-	query.addGroupBy("galleries.title", "galleries.id")
-
-	return nil
 }
 
 func (qb *GalleryStore) GetURLs(ctx context.Context, galleryID int) ([]string, error) {

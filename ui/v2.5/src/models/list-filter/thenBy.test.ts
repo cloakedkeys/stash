@@ -108,11 +108,34 @@ describe("more sorts of a list", () => {
     expect(filter.makeFindFilter()).not.toHaveProperty("sorts");
   });
 
-  it("is only for lists whose server query has it", () => {
-    const filter = sorted(FilterMode.Galleries).setThenBy([
-      { sortBy: "date", direction: Asc },
-    ]);
-    expect(filter.makeFindFilter()).not.toHaveProperty("sorts");
+  it.each(Object.values(FilterMode))("is for every list: %s", (mode) => {
+    const filter = sorted(mode).setThenBy([{ sortBy: "date", direction: Asc }]);
+    const sorts = [
+      { sort: "rating", direction: Desc },
+      { sort: "date", direction: Asc },
+    ];
+    expect(filter.makeFindFilter().sorts).toEqual(sorts);
+
+    const fromURL = new ListFilterModel(mode);
+    fromURL.configureFromQueryString(filter.makeQueryParameters());
+    expect(fromURL.makeFindFilter().sorts).toEqual(sorts);
+
+    const saved = new ListFilterModel(mode);
+    saved.configureFromSavedFilter({
+      find_filter: filter.makeFindFilter(),
+    } as unknown as SavedFilterDataFragment);
+    expect(saved.makeFindFilter().sorts).toEqual(sorts);
+  });
+
+  it("keeps a saved filter from before as it was", () => {
+    const saved = new ListFilterModel(FilterMode.Galleries);
+    saved.configureFromSavedFilter({
+      find_filter: { sort: "date", direction: Desc },
+    } as unknown as SavedFilterDataFragment);
+    const find = saved.makeFindFilter();
+    expect(find.sort).toBe("date");
+    expect(find.direction).toBe(Desc);
+    expect(find).not.toHaveProperty("sorts");
   });
 
   it("only gives the random sort a new seed on request", () => {

@@ -1142,114 +1142,16 @@ var imageSortOptions = sortOptions{
 func (qb *ImageStore) setImageSortAndPagination(ctx context.Context, q *queryBuilder, findFilter *models.FindFilterType) error {
 	sortClause := ""
 
-	if findFilter != nil && findFilter.Sort != nil && *findFilter.Sort != "" {
-		sort := findFilter.GetSort("title")
-		direction := findFilter.GetDirection()
-
-		// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-		if err := imageSortOptions.validateSort(sort); err != nil {
+	sorts, err := findFilter.GetSorts()
+	if err != nil {
+		return err
+	}
+	if len(sorts) > 0 {
+		sortClause, err = orderBy(sorts, imageSortOptions, func(sort, direction string) (string, error) {
+			return qb.imageSortKey(ctx, q, sort, direction), nil
+		})
+		if err != nil {
 			return err
-		}
-
-		// translate sort field
-		if sort == "file_mod_time" {
-			sort = "mod_time"
-		}
-
-		addFilesJoin := func() {
-			q.addJoins(
-				join{
-					sort:     true,
-					table:    imagesFilesTable,
-					onClause: "images_files.image_id = images.id",
-				},
-				join{
-					sort:     true,
-					table:    fileTable,
-					onClause: "images_files.file_id = files.id",
-				},
-			)
-		}
-
-		addFolderJoin := func() {
-			q.addJoins(join{
-				sort:     true,
-				table:    folderTable,
-				onClause: "files.parent_folder_id = folders.id",
-			})
-		}
-
-		switch sort {
-		case "path":
-			addFilesJoin()
-			addFolderJoin()
-			sortClause = " ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE \"natural_ci\" " + direction
-			q.addGroupBy("folders.path", "files.basename")
-		case "file_count":
-			sortClause = getCountSort(imageTable, imagesFilesTable, imageIDColumn, direction)
-		case "tag_count":
-			sortClause = getCountSort(imageTable, imagesTagsTable, imageIDColumn, direction)
-		case "performer_count":
-			sortClause = getCountSort(imageTable, performersImagesTable, imageIDColumn, direction)
-		case "filesize":
-			sortClause = getFileSizeSort(imageTable, imagesFilesTable, imageIDColumn, direction)
-		case "mod_time":
-			addFilesJoin()
-			add, agg := getSort(sort, direction, "files")
-			sortClause = add
-			q.addGroupBy(agg...)
-		case "resolution":
-			addFilesJoin()
-			q.addJoins(join{
-				sort:     true,
-				table:    imageFileTable,
-				onClause: "images_files.file_id = image_files.file_id",
-			})
-			sortClause = " ORDER BY LEAST(image_files.width, image_files.height) " + direction
-			q.addGroupBy("image_files.width", "image_files.height")
-		case "favorite":
-			imageUserData.joinSort(ctx, q)
-			sortClause = " ORDER BY " + imageUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
-		case "rating":
-			imageUserData.joinSort(ctx, q)
-			add, agg := getSort(sort, direction, imagesUserDataTable)
-			sortClause = add
-			q.addGroupBy(agg...)
-		case "o_counter":
-			imageUserData.joinSort(ctx, q)
-			sortClause = " ORDER BY " + imageUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
-		case "title":
-			addFilesJoin()
-			addFolderJoin()
-			sortClause = " ORDER BY COALESCE(images.title, files.basename) COLLATE \"natural_ci\" " + direction + ", folders.path COLLATE \"natural_ci\" " + direction
-			q.addGroupBy("files.basename", "folders.path")
-		case "performer_age":
-			// Looking at the youngest performer by default
-			aggregation := "MIN"
-			if direction == "DESC" {
-				// When sorting by performer's age DESC, I should consider the oldest performer instead
-				aggregation = "MAX"
-			}
-			fallback := "NULL"
-			if direction == "ASC" {
-				// When sorting ascending, NULLs are first by default. Coalescing to the MAX int value supported by sqlite
-				fallback = "9223372036854775807"
-			}
-			sortClause = fmt.Sprintf(
-				" ORDER BY (SELECT COALESCE(%s((images.date::date - performers.birthdate::date)), %s) FROM %s as performers INNER JOIN %s AS aggregation ON performers.id = aggregation.%s AND aggregation.%s = %s.id) %s",
-				aggregation,
-				fallback,
-				performerTable,
-				performersImagesTable,
-				performerIDColumn,
-				imageIDColumn,
-				imageTable,
-				getSortDirection(direction),
-			)
-		default:
-			add, agg := getSort(sort, direction, "images")
-			sortClause = add
-			q.addGroupBy(agg...)
 		}
 
 		// Whatever the sorting, always use title/id as a final sort
@@ -1261,6 +1163,111 @@ func (qb *ImageStore) setImageSortAndPagination(ctx context.Context, q *queryBui
 	q.pagination = getPagination(findFilter)
 
 	return nil
+}
+
+// imageSortKey returns the ORDER BY clause of one image sort, and adds what it
+// needs to the query. The sort must be one of imageSortOptions.
+func (qb *ImageStore) imageSortKey(ctx context.Context, q *queryBuilder, sort, direction string) string {
+	// translate sort field
+	if sort == "file_mod_time" {
+		sort = "mod_time"
+	}
+
+	addFilesJoin := func() {
+		q.addJoins(
+			join{
+				sort:     true,
+				table:    imagesFilesTable,
+				onClause: "images_files.image_id = images.id",
+			},
+			join{
+				sort:     true,
+				table:    fileTable,
+				onClause: "images_files.file_id = files.id",
+			},
+		)
+	}
+
+	addFolderJoin := func() {
+		q.addJoins(join{
+			sort:     true,
+			table:    folderTable,
+			onClause: "files.parent_folder_id = folders.id",
+		})
+	}
+
+	switch sort {
+	case "path":
+		addFilesJoin()
+		addFolderJoin()
+		q.addGroupBy("folders.path", "files.basename")
+		return " ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE \"natural_ci\" " + direction
+	case "file_count":
+		return getCountSort(imageTable, imagesFilesTable, imageIDColumn, direction)
+	case "tag_count":
+		return getCountSort(imageTable, imagesTagsTable, imageIDColumn, direction)
+	case "performer_count":
+		return getCountSort(imageTable, performersImagesTable, imageIDColumn, direction)
+	case "filesize":
+		return getFileSizeSort(imageTable, imagesFilesTable, imageIDColumn, direction)
+	case "mod_time":
+		addFilesJoin()
+		add, agg := getSort(sort, direction, "files")
+		q.addGroupBy(agg...)
+		return add
+	case "resolution":
+		addFilesJoin()
+		q.addJoins(join{
+			sort:     true,
+			table:    imageFileTable,
+			onClause: "images_files.file_id = image_files.file_id",
+		})
+		q.addGroupBy("image_files.width", "image_files.height")
+		return " ORDER BY LEAST(image_files.width, image_files.height) " + direction
+	case "favorite":
+		imageUserData.joinSort(ctx, q)
+		return " ORDER BY " + imageUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
+	case "rating":
+		imageUserData.joinSort(ctx, q)
+		add, agg := getSort(sort, direction, imagesUserDataTable)
+		q.addGroupBy(agg...)
+		return add
+	case "o_counter":
+		imageUserData.joinSort(ctx, q)
+		return " ORDER BY " + imageUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
+	case "title":
+		addFilesJoin()
+		addFolderJoin()
+		q.addGroupBy("files.basename", "folders.path")
+		return " ORDER BY COALESCE(images.title, files.basename) COLLATE \"natural_ci\" " + direction + ", folders.path COLLATE \"natural_ci\" " + direction
+	case "performer_age":
+		// Looking at the youngest performer by default
+		aggregation := "MIN"
+		if direction == "DESC" {
+			// When sorting by performer's age DESC, I should consider the oldest performer instead
+			aggregation = "MAX"
+		}
+		fallback := "NULL"
+		if direction == "ASC" {
+			// When sorting ascending, NULLs are first by default. Coalescing to the MAX int value supported by sqlite
+			fallback = "9223372036854775807"
+		}
+		return fmt.Sprintf(
+			" ORDER BY (SELECT COALESCE(%s((images.date::date - performers.birthdate::date)), %s) FROM %s as performers INNER JOIN %s AS aggregation ON performers.id = aggregation.%s AND aggregation.%s = %s.id) %s",
+			aggregation,
+			fallback,
+			performerTable,
+			performersImagesTable,
+			performerIDColumn,
+			imageIDColumn,
+			imageTable,
+			getSortDirection(direction),
+		)
+	default:
+		add, agg := getSort(sort, direction, "images")
+		q.addGroupBy(agg...)
+		return add
+	}
 }
 
 func (qb *ImageStore) AddFileID(ctx context.Context, id int, fileID models.FileID) error {

@@ -1182,16 +1182,28 @@ var audioSortOptions = sortOptions{
 }
 
 func (qb *AudioStore) setAudioSort(ctx context.Context, query *queryBuilder, findFilter *models.FindFilterType) error {
-	if findFilter == nil || findFilter.Sort == nil || *findFilter.Sort == "" {
-		return nil
-	}
-	sort := findFilter.GetSort("title")
-
-	// CVE-2024-32231 - ensure sort is in the list of allowed sorts
-	if err := audioSortOptions.validateSort(sort); err != nil {
+	sorts, err := findFilter.GetSorts()
+	if err != nil || len(sorts) == 0 {
 		return err
 	}
 
+	sort, err := orderBy(sorts, audioSortOptions, func(sort, direction string) (string, error) {
+		return qb.audioSortKey(ctx, query, sort, direction), nil
+	})
+	if err != nil {
+		return err
+	}
+	query.sortAndPagination += sort
+
+	// Whatever the sorting, always use title/id as a final sort
+	query.sortAndPagination += ", COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC"
+
+	return nil
+}
+
+// audioSortKey returns the ORDER BY clause of one audio sort, and adds what it
+// needs to the query. The sort must be one of audioSortOptions.
+func (qb *AudioStore) audioSortKey(ctx context.Context, query *queryBuilder, sort, direction string) string {
 	addFileTable := func() {
 		query.addJoins(
 			join{
@@ -1228,62 +1240,61 @@ func (qb *AudioStore) setAudioSort(ctx context.Context, query *queryBuilder, fin
 		)
 	}
 
-	direction := findFilter.GetDirection()
 	switch sort {
 	case "group_audio_number":
 		query.joinSort(groupsAudiosTable, "audio_group", "audios.id = audio_group.audio_id")
-		query.sortAndPagination += getSort("audio_index", direction, "audio_group")
+		return getSort("audio_index", direction, "audio_group")
 	case "tag_count":
-		query.sortAndPagination += getCountSort(audioTable, audiosTagsTable, audioIDColumn, direction)
+		return getCountSort(audioTable, audiosTagsTable, audioIDColumn, direction)
 	case "performer_count":
-		query.sortAndPagination += getCountSort(audioTable, performersAudiosTable, audioIDColumn, direction)
+		return getCountSort(audioTable, performersAudiosTable, audioIDColumn, direction)
 	case "file_count":
-		query.sortAndPagination += getCountSort(audioTable, audiosFilesTable, audioIDColumn, direction)
+		return getCountSort(audioTable, audiosFilesTable, audioIDColumn, direction)
 	case "path":
 		// special handling for path
 		addFileTable()
 		addFolderTable()
-		query.sortAndPagination += fmt.Sprintf(" ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI %s", direction)
+		return fmt.Sprintf(" ORDER BY COALESCE(folders.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI %s", direction)
 	case "bitrate":
 		sort = "bit_rate"
 		addAudioFileTable()
-		query.sortAndPagination += getSort(sort, direction, audioFileTable)
+		return getSort(sort, direction, audioFileTable)
 	case "file_mod_time":
 		sort = "mod_time"
 		addFileTable()
-		query.sortAndPagination += getSort(sort, direction, fileTable)
+		return getSort(sort, direction, fileTable)
 	case "sample_rate":
 		sort = "sample_rate"
 		addAudioFileTable()
-		query.sortAndPagination += getSort(sort, direction, audioFileTable)
+		return getSort(sort, direction, audioFileTable)
 	case "filesize":
 		sort = "size"
 		addFileTable()
-		query.sortAndPagination += getSort(sort, direction, fileTable)
+		return getSort(sort, direction, fileTable)
 	case "duration":
 		addAudioFileTable()
-		query.sortAndPagination += getSort(sort, direction, audioFileTable)
+		return getSort(sort, direction, audioFileTable)
 	case "title":
 		addFileTable()
 		addFolderTable()
-		query.sortAndPagination += " ORDER BY COALESCE(audios.title, files.basename) COLLATE NATURAL_CI " + direction + ", folders.path COLLATE NATURAL_CI " + direction
+		return " ORDER BY COALESCE(audios.title, files.basename) COLLATE NATURAL_CI " + direction + ", folders.path COLLATE NATURAL_CI " + direction
 	case "play_count":
-		query.sortAndPagination += getUserCountSort(audioTable, audiosPlayDatesTable, audioIDColumn, currentUserID(ctx), direction)
+		return getUserCountSort(audioTable, audiosPlayDatesTable, audioIDColumn, currentUserID(ctx), direction)
 	case "last_played_at":
-		query.sortAndPagination += fmt.Sprintf(" ORDER BY (SELECT MAX(play_date) FROM %s AS sort WHERE sort.%s = %s.id AND sort.%s = %d) %s", audiosPlayDatesTable, audioIDColumn, audioTable, userIDColumn, currentUserID(ctx), getSortDirection(direction))
+		return fmt.Sprintf(" ORDER BY (SELECT MAX(play_date) FROM %s AS sort WHERE sort.%s = %s.id AND sort.%s = %d) %s", audiosPlayDatesTable, audioIDColumn, audioTable, userIDColumn, currentUserID(ctx), getSortDirection(direction))
 	case "last_o_at":
-		query.sortAndPagination += fmt.Sprintf(" ORDER BY (SELECT MAX(o_date) FROM %s AS sort WHERE sort.%s = %s.id AND sort.%s = %d) %s", audiosODatesTable, audioIDColumn, audioTable, userIDColumn, currentUserID(ctx), getSortDirection(direction))
+		return fmt.Sprintf(" ORDER BY (SELECT MAX(o_date) FROM %s AS sort WHERE sort.%s = %s.id AND sort.%s = %d) %s", audiosODatesTable, audioIDColumn, audioTable, userIDColumn, currentUserID(ctx), getSortDirection(direction))
 	case "o_counter":
-		query.sortAndPagination += getUserCountSort(audioTable, audiosODatesTable, audioIDColumn, currentUserID(ctx), direction)
+		return getUserCountSort(audioTable, audiosODatesTable, audioIDColumn, currentUserID(ctx), direction)
 	case "favorite":
 		audioUserData.joinSort(ctx, query)
-		query.sortAndPagination += " ORDER BY " + audioUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
+		return " ORDER BY " + audioUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
 	case "rating":
 		audioUserData.joinSort(ctx, query)
-		query.sortAndPagination += getSort(sort, direction, audiosUserDataTable)
+		return getSort(sort, direction, audiosUserDataTable)
 	case "resume_time", "play_duration":
 		audioUserData.joinSort(ctx, query)
-		query.sortAndPagination += " ORDER BY " + audioUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
+		return " ORDER BY " + audioUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
 	case "performer_age":
 		// Looking at the youngest performer by default
 		aggregation := "MIN"
@@ -1296,7 +1307,7 @@ func (qb *AudioStore) setAudioSort(ctx context.Context, query *queryBuilder, fin
 			// When sorting ascending, NULLs are first by default. Coalescing to the MAX int value supported by sqlite
 			fallback = "9223372036854775807"
 		}
-		query.sortAndPagination += fmt.Sprintf(
+		return fmt.Sprintf(
 			" ORDER BY (SELECT COALESCE(%s(JulianDay(audios.date) - JulianDay(performers.birthdate)), %s) FROM %s as performers INNER JOIN %s AS aggregation WHERE performers.id = aggregation.%s AND aggregation.%s = %s.id) %s",
 			aggregation,
 			fallback,
@@ -1309,15 +1320,10 @@ func (qb *AudioStore) setAudioSort(ctx context.Context, query *queryBuilder, fin
 		)
 	case "studio":
 		query.joinSort(studioTable, "", "audios.studio_id = studios.id")
-		query.sortAndPagination += getSort("name", direction, studioTable)
+		return getSort("name", direction, studioTable)
 	default:
-		query.sortAndPagination += getSort(sort, direction, "audios")
+		return getSort(sort, direction, "audios")
 	}
-
-	// Whatever the sorting, always use title/id as a final sort
-	query.sortAndPagination += ", COALESCE(audios.title, audios.id) COLLATE NATURAL_CI ASC"
-
-	return nil
 }
 
 func (qb *AudioStore) SaveActivity(ctx context.Context, id int, resumeTime *float64, playDuration *float64) (bool, error) {
