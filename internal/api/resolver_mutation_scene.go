@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -346,7 +347,7 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 
 	// locked fields are skipped, the rest of the update still applies
 	scene.SkipLockedFields(originalScene, updatedScene, "Scene update")
-	if performerCredits != nil && originalScene.IsLocked(models.SceneLockableFieldPerformers) {
+	if performerCredits != nil && performersLockedBeforeAndAfter(originalScene, updatedScene) {
 		// the performers may be the same, with other credits
 		logger.Warnf("Scene update: skipping locked field %s for scene %q", models.SceneLockableFieldPerformers, originalScene.DisplayName())
 		performerCredits = nil
@@ -460,6 +461,14 @@ func (r *mutationResolver) sceneUpdate(ctx context.Context, input models.SceneUp
 	}
 
 	return updated, nil
+}
+
+// performersLockedBeforeAndAfter reports whether the scene's performers are
+// locked, and stay locked after the update, as for scene.SkipLockedFields.
+func performersLockedBeforeAndAfter(s *models.Scene, p *models.ScenePartial) bool {
+	before := s.LockedFields.List()
+	after := p.LockedFields.Apply(before)
+	return slices.Contains(before, models.SceneLockableFieldPerformers) && slices.Contains(after, models.SceneLockableFieldPerformers)
 }
 
 func (r *mutationResolver) sceneUpdateCoverImage(ctx context.Context, s *models.Scene, coverImageData []byte) error {
