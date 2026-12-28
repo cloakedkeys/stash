@@ -1236,8 +1236,8 @@ ul.selectable-list {
 // the items an edit in parts couldn't change can be many
 .chunked-run-failed {
   max-height: 15rem;
-  overflow-y: auto;
   overflow-wrap: anywhere;
+  overflow-y: auto;
 }
 
 .scene-list-toolbar .selected-items-info,
