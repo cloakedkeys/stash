@@ -33,6 +33,9 @@ vi.mock("src/core/StashService", () => ({
   useGroupCreate: () => [mocks.create],
   useStudioCreate: () => [mocks.create],
 }));
+vi.mock("src/hooks/Config", () => ({
+  useConfigurationContextOptional: () => null,
+}));
 vi.mock("src/hooks/Toast", () => ({ useToast: () => mocks }));
 vi.mock("src/components/Performers/PerformerSelect", () => ({
   PerformerSelect: "performers",

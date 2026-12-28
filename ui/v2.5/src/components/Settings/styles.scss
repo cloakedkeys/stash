@@ -89,6 +89,10 @@
     width: 100%;
   }
 
+  .vr-tag-select {
+    width: min(300px, 45vw);
+  }
+
   .setting {
     align-items: center;
     display: flex;
@@ -306,6 +310,20 @@
   padding-top: 1rem;
   white-space: pre-wrap;
 
+  // The timestamp starts directly inside the row, without a column gutter.
+  > .row {
+    margin-inline: 0;
+  }
+
+  .col {
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    @include media-breakpoint-down(xs) {
+      flex-basis: 100%;
+    }
+  }
+
   .debug {
     color: lightgreen;
     font-weight: bold;
@@ -384,18 +402,38 @@
   padding: 0;
 }
 
+.selected-directory-path {
+  overflow-wrap: anywhere;
+}
+
 .scraper-conflict-sides {
   display: flex;
   gap: 1.5rem;
+
+  @include media-breakpoint-down(xs) {
+    flex-direction: column;
+  }
 }
 
 .scraper-conflict-side {
   flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  @include media-breakpoint-down(xs) {
+    flex: auto;
+  }
+
+  // Bootstrap sets its own wrapping rule on code.
+  code {
+    overflow-wrap: anywhere;
+  }
 }
 
 .scraper-conflict-side-heading {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 

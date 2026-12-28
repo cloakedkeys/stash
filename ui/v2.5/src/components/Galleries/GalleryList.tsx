@@ -59,6 +59,7 @@ import { SidebarAgeFilter } from "../List/Filters/SidebarAgeFilter";
 import { PerformerAgeCriterionOption } from "src/models/list-filter/galleries";
 import { SidebarFolderFilter } from "../List/Filters/FolderFilter";
 import { ParentFolderCriterionOption } from "src/models/list-filter/criteria/folder";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 // list table columns whose sort field has a different name
 const galleryColumnSortMap: Record<string, string> = {
@@ -383,6 +384,7 @@ export const FilteredGalleryList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditGalleriesDialog
           selected={selectedItems}
@@ -392,6 +394,7 @@ export const FilteredGalleryList = PatchComponent(
     }
 
     function onDelete() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <DeleteGalleriesDialog
           selected={selectedItems}
@@ -428,6 +431,7 @@ export const FilteredGalleryList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -485,6 +489,8 @@ export const FilteredGalleryList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="gallery-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
+        deleteDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

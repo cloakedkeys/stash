@@ -1,3 +1,4 @@
+import { renderPatched } from "src/utils/renderPatched";
 import React from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { FilterMode, SortDirectionEnum } from "src/core/generated-graphql";
@@ -89,11 +90,11 @@ function elements(node: React.ReactNode): React.ReactElement<Props>[] {
 }
 function render() {
   const tree = elements(
-    FilteredSceneList({
+    renderPatched(FilteredSceneList, {
       fromGroupId: "10",
       manualSortBy: "group_scene_number",
       onMove: page.move,
-    }) as React.ReactNode
+    })
   );
   return {
     numbers: tree.find((element) => element.type === GroupSceneNumbers)!.props,

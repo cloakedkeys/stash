@@ -101,6 +101,19 @@ input ImagesDestroyInput {
   destroy_file_entry: Boolean
 }
 
+input ImagesMergeInput {
+  "Images that are merged into the destination, and removed"
+  source: [ID!]!
+  destination: ID!
+  "Values for the destination, instead of its own"
+  values: ImageUpdateInput
+  "Add every user's O-counts of the source images to those of the destination"
+  o_counter: Boolean
+  "Delete the files of the source images, instead of moving them to the destination"
+  delete_source_files: Boolean
+  delete_generated: Boolean
+}
+
 type FindImagesResultType {
   count: Int!
   "Total megapixels of the images"

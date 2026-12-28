@@ -165,6 +165,7 @@ func (t *GenerateMarkersTask) generateMarker(videoFile *models.VideoFile, scene 
 	generator := *t.generator
 	g := &generator
 	g.Range = ffmpeg.StreamRange{Start: scene.StartTime, End: scene.EndTime}
+	g.FlatVR = flatVRFilter(videoFile)
 	if scenePkg.HasRange(scene) && g.Range.End == nil {
 		end := videoFile.Duration
 		g.Range.End = &end
