@@ -1435,14 +1435,15 @@ func (qb *AudioStore) MergeUserData(ctx context.Context, destinationID int, sour
 
 	table := audioUserData.goquTable()
 	for _, sourceID := range sourceIDs {
-		q := dialect.Insert(table).Cols(audioIDColumn, userIDColumn, "rating", "resume_time", "play_duration").FromQuery(
+		q := dialect.Insert(table).Cols(audioIDColumn, userIDColumn, "rating", "favorite", "resume_time", "play_duration").FromQuery(
 			dialect.From(table).Select(
-				goqu.V(destinationID), table.Col(userIDColumn), table.Col("rating"), table.Col("resume_time"), table.Col("play_duration"),
+				goqu.V(destinationID), table.Col(userIDColumn), table.Col("rating"), table.Col("favorite"), table.Col("resume_time"), table.Col("play_duration"),
 			).Where(table.Col(audioIDColumn).Eq(sourceID)),
 		).OnConflict(goqu.DoUpdate(audioIDColumn+", "+userIDColumn, goqu.Record{
 			"rating":        goqu.L("COALESCE(audios_user_data.rating, excluded.rating)"),
 			"resume_time":   goqu.L("CASE WHEN audios_user_data.resume_time = 0 THEN excluded.resume_time ELSE audios_user_data.resume_time END"),
 			"play_duration": goqu.L("audios_user_data.play_duration + excluded.play_duration"),
+			"favorite":      goqu.L("audios_user_data.favorite OR excluded.favorite"),
 		}))
 		if _, err := exec(ctx, q); err != nil {
 			return fmt.Errorf("merging %s: %w", audiosUserDataTable, err)

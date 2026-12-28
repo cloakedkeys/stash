@@ -75,6 +75,8 @@ type Scene {
   resume_time: Float
   "The total time a scene has spent playing"
   play_duration: Float
+  "When the current user added this to their watch later list"
+  watch_later_at: Time
   "The number of times a scene has been played"
   play_count: Int
   """

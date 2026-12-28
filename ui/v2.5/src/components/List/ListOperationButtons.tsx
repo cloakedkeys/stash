@@ -84,6 +84,29 @@ export const OperationDropdownItem: React.FC<{
   );
 };
 
+// An operation drawn as an icon button. Like OperationDropdownItem, it is greyed
+// out with the reason as its tooltip when it can't be used, and still clickable
+// so that onClick can tell the reason. The text stays its name.
+const OperationIconButton: React.FC<{ operation: IListFilterOperation }> = ({
+  operation,
+}) => {
+  const { disabledReason } = operation;
+  return (
+    <Button
+      variant={operation.buttonVariant ?? "secondary"}
+      onClick={operation.onClick}
+      aria-label={operation.text}
+      aria-disabled={!!disabledReason}
+      title={disabledReason ?? operation.text}
+      className={cx(operation.className, {
+        "disabled-with-reason": disabledReason,
+      })}
+    >
+      <Icon icon={operation.icon!} />
+    </Button>
+  );
+};
+
 export interface IListFilterOperation {
   text: string;
   onClick: () => void;
@@ -187,18 +210,9 @@ export const ListOperationButtons: React.FC<IListOperationButtonsProps> = ({
   const operationButtons = useMemo(() => {
     return (
       <>
-        {buttons.map((button) => {
-          return (
-            <Button
-              key={button.text}
-              variant={button.buttonVariant ?? "secondary"}
-              onClick={button.onClick}
-              title={button.text}
-            >
-              <Icon icon={button.icon!} />
-            </Button>
-          );
-        })}
+        {buttons.map((button) => (
+          <OperationIconButton key={button.text} operation={button} />
+        ))}
       </>
     );
   }, [buttons]);
@@ -268,13 +282,13 @@ export const ListOperationButtons: React.FC<IListOperationButtonsProps> = ({
         })
         .forEach((o) => {
           options.push(
-            <Dropdown.Item
+            <OperationDropdownItem
               key={o.text}
-              className="bg-secondary text-white"
               onClick={o.onClick}
-            >
-              {o.text}
-            </Dropdown.Item>
+              text={o.text}
+              className={o.className}
+              disabledReason={o.disabledReason}
+            />
           );
         });
     }
@@ -410,17 +424,7 @@ export const ListOperations: React.FC<{
     addButton(deleteButton);
 
     otherButtons.forEach((button) => {
-      addButton(
-        <Button
-          key={button.text}
-          variant={button.buttonVariant ?? "secondary"}
-          onClick={button.onClick}
-          title={button.text}
-          className={button.className}
-        >
-          <Icon icon={button.icon!} />
-        </Button>
-      );
+      addButton(<OperationIconButton key={button.text} operation={button} />);
     });
 
     if (ret.length === 0) {

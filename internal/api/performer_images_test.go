@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stashapp/stash/internal/api/loaders"
@@ -144,19 +145,68 @@ func TestPerformerImageAddFormsAndProtection(t *testing.T) {
 	db.AssertExpectations(t)
 }
 
+// performerImagesBulkStore records the ids of each bulk image request and
+// returns one image per performer, with the checksum "img<id>".
+type performerImagesBulkStore struct {
+	models.PerformerReaderWriter
+	mu    sync.Mutex
+	calls [][]int
+}
+
+func (s *performerImagesBulkStore) GetAlternateImagesBulk(_ context.Context, ids []int) ([][]models.PerformerImage, error) {
+	s.mu.Lock()
+	s.calls = append(s.calls, append([]int(nil), ids...))
+	s.mu.Unlock()
+	ret := make([][]models.PerformerImage, len(ids))
+	for i, id := range ids {
+		ret[i] = []models.PerformerImage{{Checksum: fmt.Sprintf("img%d", id)}}
+	}
+	return ret, nil
+}
+
+// The images are only loaded when asked for, through the bulk request, each
+// performer's once. The loader waits a moment for more performers before it
+// sends a request, so a slow machine may send one per performer: how many
+// isn't checked here, but in loaders.TestPerformerImagesAreBatched.
 func TestPerformerListAlternateImagesAreLazyAndBatched(t *testing.T) {
 	db := mocks.NewDatabase()
 	r := newResolver(db)
+	store := &performerImagesBulkStore{PerformerReaderWriter: db.Performer}
+	r.repository.Performer = store
 	people := []*models.Performer{{ID: 1}, {ID: 2}}
 	db.Performer.On("Query", mock.Anything, mock.Anything, mock.Anything).Return(people, 2, nil)
 	srv := newTestGraphQLServer(r)
 	h := loaders.Middleware{Repository: r.repository}.Middleware(srv)
 	require.NotContains(t, performerImageQuery(t, h, "{ findPerformers { performers { id } } }", models.RoleEnumRead), "errors")
-	db.Performer.AssertNotCalled(t, "GetAlternateImagesBulk", mock.Anything, mock.Anything)
-	db.Performer.On("GetAlternateImagesBulk", mock.Anything, mock.MatchedBy(func(ids []int) bool { return len(ids) == 2 && ids[0] != ids[1] })).Return([][]models.PerformerImage{{{Checksum: "a"}}, {{Checksum: "b"}}}, nil).Once()
+	require.Empty(t, store.calls, "images loaded without being asked for")
+
 	result := performerImageQuery(t, h, "{ findPerformers { performers { id alternate_images { checksum path } } } }", models.RoleEnumRead)
 	require.NotContains(t, result, "errors")
-	require.Contains(t, result, "/image/a?t=a")
+	var loaded []int
+	for _, ids := range store.calls {
+		loaded = append(loaded, ids...)
+	}
+	require.ElementsMatch(t, []int{1, 2}, loaded, "each performer's images are loaded once")
+	// each performer gets its own images
+	var got struct {
+		Data struct {
+			FindPerformers struct {
+				Performers []struct {
+					ID              string
+					AlternateImages []struct{ Checksum, Path string } `json:"alternate_images"`
+				}
+			} `json:"findPerformers"`
+		}
+	}
+	require.NoError(t, json.Unmarshal([]byte(result), &got))
+	performers := got.Data.FindPerformers.Performers
+	require.Len(t, performers, 2)
+	for _, p := range performers {
+		require.Len(t, p.AlternateImages, 1, p.ID)
+		checksum := "img" + p.ID
+		require.Equal(t, checksum, p.AlternateImages[0].Checksum)
+		require.Contains(t, p.AlternateImages[0].Path, "/image/"+checksum+"?t="+checksum)
+	}
 	// GetImage/GetAlternateImage have no expectations and would fail if bytes were read.
 	db.AssertExpectations(t)
 }
