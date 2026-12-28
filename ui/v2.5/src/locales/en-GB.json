@@ -1,6 +1,17 @@
 {
   "list": {
     "all_results_selected": "All {count, number} results are selected.",
+    "chunks": {
+      "applied": "Applied to {applied, number} of {total, number} {entity}.",
+      "failed": "{count, plural, one {# item} other {# items}} failed:",
+      "failed_item": "ID {id}: {error}",
+      "missing": "{count, plural, one {# item no longer exists and was} other {# items no longer exist and were}} skipped.",
+      "progress": "{done, number} of {total, number} {entity}",
+      "progress_label": "Progress",
+      "stopped": "Stopped. The rest were not changed.",
+      "stopped_error": "Stopped after an error, the rest were not changed: {error}",
+      "stopping": "Stopping after this part..."
+    },
     "many_results": "Actions on so many items take a while.",
     "needs_fewer_items": "This only works when up to {max, number} results were selected together.",
     "page_selected": "All items on this page are selected.",
@@ -50,6 +61,7 @@
     "allow_temporarily": "Allow temporarily",
     "anonymise": "Anonymise",
     "apply": "Apply",
+    "apply_to_count": "Apply to {count, number} {entity}",
     "assign_stashid_to_parent_studio": "Assign Stash ID to existing parent studio and update metadata",
     "auto_tag": "Auto tag",
     "backup": "Backup",
@@ -1273,7 +1285,9 @@
   "details": "Details",
   "developmentVersion": "Development Version",
   "dialogs": {
+    "bulk_edit_ids_only": "Editing {count, number} {entity}. Current values aren't shown for a selection this large. A field locked on an item stays unchanged on it.",
     "bulk_edit_locked_fields_warning": "{count, plural, one {# scene has} other {# scenes have}} locked fields that will not be changed.",
+    "bulk_edit_set_replaces": "Replaces the {field} on all {count, number} {entity}.",
     "clear_o_history_confirm": "Are you sure you want to clear the O history?",
     "clear_o_history_confirm_sfw": "Are you sure you want to clear the like history?",
     "clear_play_history_confirm": "Are you sure you want to clear the play history?",

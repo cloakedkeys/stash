@@ -770,6 +770,26 @@ export const useBulkSceneUpdate = () =>
     },
   });
 
+// One part of an edit of many scenes. The cache is left alone until the whole
+// edit is done: see evictUpdatedScenes.
+export const mutateBulkSceneUpdateIDs = (input: GQL.BulkSceneUpdateInput) =>
+  client.mutate<GQL.BulkSceneUpdateIDsMutation>({
+    mutation: GQL.BulkSceneUpdateIDsDocument,
+    variables: { input },
+  });
+
+// The edited scenes come back with their ids only, so the cached ones are
+// dropped and loaded again when they are shown.
+export function evictUpdatedScenes(ids: string[]) {
+  // as the update functions of the mutations get it
+  const cache = client.cache as ApolloCache<Record<string, StoreObject>>;
+  for (const id of ids) {
+    cache.evict({ id: cache.identify({ __typename: "Scene", id }) });
+  }
+  evictTypeFields(cache, sceneMutationImpactedTypeFields);
+  evictQueries(cache, sceneMutationImpactedQueries);
+}
+
 export const useScenesUpdate = (input: GQL.SceneUpdateInput[]) =>
   GQL.useScenesUpdateMutation({
     variables: { input },
