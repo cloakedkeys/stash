@@ -94,6 +94,8 @@ type SceneFilterType struct {
 	PerformerAge *IntCriterionInput `json:"performer_age"`
 	// Filter to only include scenes with these performers
 	Performers *MultiCriterionInput `json:"performers"`
+	// Filter by what one performer was in the scene
+	PerformerCredit *PerformerCreditCriterionInput `json:"performer_credit"`
 	// Filter by performer count
 	PerformerCount *IntCriterionInput `json:"performer_count"`
 	// Filter by StashID

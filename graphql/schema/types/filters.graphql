@@ -295,6 +295,22 @@ input SceneMarkerFilterType {
   scene_filter: SceneFilterType
 }
 
+"""
+Matches scenes where a single performer's credit meets every part of the
+criterion
+"""
+input PerformerCreditCriterionInput {
+  "Match scenes where one of these performers..."
+  performer_ids: [ID!]!
+  "...has all of these tags on their credit"
+  tag_ids: [ID!]
+  "Also accept a tag that is on the scene itself"
+  include_scene_tags: Boolean
+  role: StringCriterionInput
+  credited_as: StringCriterionInput
+  main: Boolean
+}
+
 input SceneFilterType {
   favorite: Boolean
   "Filter by whether the scene is on the current user's watch later list"
@@ -373,6 +389,8 @@ input SceneFilterType {
   performer_age: IntCriterionInput
   "Filter to only include scenes with these performers"
   performers: MultiCriterionInput
+  "Filter by what one performer was in the scene"
+  performer_credit: PerformerCreditCriterionInput
   "Filter by performer count"
   performer_count: IntCriterionInput
   "Filter by StashID"

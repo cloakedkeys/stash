@@ -1239,10 +1239,16 @@ func (qb *SceneStore) makeQuery(ctx context.Context, sceneFilter *models.SceneFi
 				table:    sceneMarkerTable,
 				onClause: "scene_markers.scene_id = scenes.id",
 			},
+			// the names performers were credited under
+			join{
+				table:    performersScenesTable,
+				as:       "performers_scenes_search",
+				onClause: "performers_scenes_search.scene_id = scenes.id",
+			},
 		)
 
 		filepathColumn := "COALESCE(folders.path, '') || '" + string(filepath.Separator) + "' || COALESCE(files.basename, '')"
-		searchColumns := []string{"scenes.title", "scenes.details", filepathColumn, "files_fingerprints.fingerprint", "scene_markers.title"}
+		searchColumns := []string{"scenes.title", "scenes.details", filepathColumn, "files_fingerprints.fingerprint", "scene_markers.title", "performers_scenes_search.credited_as"}
 		query.parseQueryString(searchColumns, *q)
 	}
 

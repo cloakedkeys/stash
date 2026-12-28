@@ -180,6 +180,7 @@ export type CriterionType =
   | "image_count"
   | "gallery_count"
   | "performer_count"
+  | "performer_credit"
   | "studio_count"
   | "group_count"
   | "death_year"
