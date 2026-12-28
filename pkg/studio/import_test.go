@@ -76,7 +76,7 @@ func TestImporterPreImport(t *testing.T) {
 	assert.Equal(t, models.CustomFieldMap(customFields), i.customFields)
 }
 
-func TestImporterPreImportWithTag(t *testing.T) {
+func TestImporterPopulateRefsWithTag(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -98,18 +98,18 @@ func TestImporterPreImportWithTag(t *testing.T) {
 	}, nil).Once()
 	db.Tag.On("FindByNames", testCtx, []string{existingTagErr}, false).Return(nil, errors.New("FindByNames error")).Once()
 
-	err := i.PreImport(testCtx)
+	err := importRefs(&i)
 	assert.Nil(t, err)
 	assert.Equal(t, existingTagID, i.studio.TagIDs.List()[0])
 
 	i.Input.Tags = []string{existingTagErr}
-	err = i.PreImport(testCtx)
+	err = importRefs(&i)
 	assert.NotNil(t, err)
 
 	db.AssertExpectations(t)
 }
 
-func TestImporterPreImportWithMissingTag(t *testing.T) {
+func TestImporterPopulateRefsWithMissingTag(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -129,22 +129,22 @@ func TestImporterPreImportWithMissingTag(t *testing.T) {
 		t.Tag.ID = existingTagID
 	}).Return(nil)
 
-	err := i.PreImport(testCtx)
+	err := importRefs(&i)
 	assert.NotNil(t, err)
 
 	i.MissingRefBehaviour = models.ImportMissingRefEnumIgnore
-	err = i.PreImport(testCtx)
+	err = importRefs(&i)
 	assert.Nil(t, err)
 
 	i.MissingRefBehaviour = models.ImportMissingRefEnumCreate
-	err = i.PreImport(testCtx)
+	err = importRefs(&i)
 	assert.Nil(t, err)
 	assert.Equal(t, existingTagID, i.studio.TagIDs.List()[0])
 
 	db.AssertExpectations(t)
 }
 
-func TestImporterPreImportWithMissingTagCreateErr(t *testing.T) {
+func TestImporterPopulateRefsWithMissingTagCreateErr(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -161,13 +161,13 @@ func TestImporterPreImportWithMissingTagCreateErr(t *testing.T) {
 	db.Tag.On("FindByNames", testCtx, []string{missingTagName}, false).Return(nil, nil).Once()
 	db.Tag.On("Create", testCtx, mock.AnythingOfType("*models.CreateTagInput")).Return(errors.New("Create error"))
 
-	err := i.PreImport(testCtx)
+	err := importRefs(&i)
 	assert.NotNil(t, err)
 
 	db.AssertExpectations(t)
 }
 
-func TestImporterPreImportWithParent(t *testing.T) {
+func TestImporterPopulateRefsWithParent(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -184,18 +184,18 @@ func TestImporterPreImportWithParent(t *testing.T) {
 	}, nil).Once()
 	db.Studio.On("FindByName", testCtx, existingParentStudioErr, false).Return(nil, errors.New("FindByName error")).Once()
 
-	err := i.PreImport(testCtx)
+	err := importRefs(&i)
 	assert.Nil(t, err)
 	assert.Equal(t, existingStudioID, *i.studio.ParentID)
 
 	i.Input.ParentStudio = existingParentStudioErr
-	err = i.PreImport(testCtx)
+	err = importRefs(&i)
 	assert.NotNil(t, err)
 
 	db.AssertExpectations(t)
 }
 
-func TestImporterPreImportWithMissingParent(t *testing.T) {
+func TestImporterPopulateRefsWithMissingParent(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -214,22 +214,22 @@ func TestImporterPreImportWithMissingParent(t *testing.T) {
 		s.Studio.ID = existingStudioID
 	}).Return(nil)
 
-	err := i.PreImport(testCtx)
+	err := importRefs(&i)
 	assert.NotNil(t, err)
 
 	i.MissingRefBehaviour = models.ImportMissingRefEnumIgnore
-	err = i.PreImport(testCtx)
+	err = importRefs(&i)
 	assert.Nil(t, err)
 
 	i.MissingRefBehaviour = models.ImportMissingRefEnumCreate
-	err = i.PreImport(testCtx)
+	err = importRefs(&i)
 	assert.Nil(t, err)
 	assert.Equal(t, existingStudioID, *i.studio.ParentID)
 
 	db.AssertExpectations(t)
 }
 
-func TestImporterPreImportWithMissingParentCreateErr(t *testing.T) {
+func TestImporterPopulateRefsWithMissingParentCreateErr(t *testing.T) {
 	db := mocks.NewDatabase()
 
 	i := Importer{
@@ -245,7 +245,7 @@ func TestImporterPreImportWithMissingParentCreateErr(t *testing.T) {
 	db.Studio.On("FindByName", testCtx, missingParentStudioName, false).Return(nil, nil).Once()
 	db.Studio.On("Create", testCtx, mock.AnythingOfType("*models.CreateStudioInput")).Return(errors.New("Create error"))
 
-	err := i.PreImport(testCtx)
+	err := importRefs(&i)
 	assert.NotNil(t, err)
 
 	db.AssertExpectations(t)
@@ -396,4 +396,13 @@ func TestImporterUpdateParentLoop(t *testing.T) {
 	i := Importer{ReaderWriter: db.Studio, studio: models.Studio{Name: "parent", ParentID: new(int(childID))}}
 	require.ErrorIs(t, i.Update(testCtx, parentID), ErrStudioOwnAncestor)
 	db.Studio.AssertNotCalled(t, "Update", testCtx, mock.Anything)
+}
+
+// importRefs runs the import up to where the item is written: the objects it
+// links to are only looked up then.
+func importRefs(i *Importer) error {
+	if err := i.PreImport(testCtx); err != nil {
+		return err
+	}
+	return i.populateRefs(testCtx)
 }
