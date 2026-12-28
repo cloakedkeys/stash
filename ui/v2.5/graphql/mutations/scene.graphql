@@ -153,7 +153,10 @@ mutation SceneStashBoxMatchReject($input: SceneStashBoxRejectInput!) {
     rejection {
       endpoint
       stash_id
+      reported
     }
+    reported_count
+    report_note
   }
 }
 
