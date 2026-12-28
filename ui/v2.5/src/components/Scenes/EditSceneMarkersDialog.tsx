@@ -14,6 +14,7 @@ import { MultiSet } from "../Shared/MultiSet";
 import {
   getAggregateState,
   getAggregateStateObject,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import { BulkUpdateFormGroup, BulkUpdateTextInput } from "../Shared/BulkUpdate";
 import { faPencilAlt } from "@fortawesome/free-solid-svg-icons";
@@ -112,7 +113,10 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
 
   function getSceneMarkerInput(): GQL.BulkSceneMarkerUpdateInput {
     const sceneMarkerInput: GQL.BulkSceneMarkerUpdateInput = {
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState.state, [
+        ...scenemarkerFields,
+        "primary_tag_id",
+      ]),
       tag_ids: tagIds,
     };
 

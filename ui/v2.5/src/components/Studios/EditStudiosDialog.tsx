@@ -15,6 +15,7 @@ import { MultiSet } from "../Shared/MultiSet";
 import {
   getAggregateState,
   getAggregateStateObject,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import { IndeterminateCheckbox } from "../Shared/IndeterminateCheckbox";
 import { BulkUpdateFormGroup, BulkUpdateTextInput } from "../Shared/BulkUpdate";
@@ -115,7 +116,10 @@ export const EditStudiosDialog: React.FC<IListOperationProps> = (
 
   function getStudioInput(): GQL.BulkStudioUpdateInput {
     const studioInput: GQL.BulkStudioUpdateInput = {
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState.state, [
+        ...studioFields,
+        "parent_id",
+      ]),
       tag_ids: tagIds,
     };
 

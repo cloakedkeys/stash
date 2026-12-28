@@ -20,6 +20,7 @@ import {
   getAggregateTagIds,
   getAggregateStudioId,
   getAggregateGalleryIds,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import { faPencilAlt } from "@fortawesome/free-solid-svg-icons";
 import { IndeterminateCheckbox } from "../Shared/IndeterminateCheckbox";
@@ -131,7 +132,10 @@ export const EditImagesDialog: React.FC<IListOperationProps> = (
 
   function getImageInput(): GQL.BulkImageUpdateInput {
     const imageInput: GQL.BulkImageUpdateInput = {
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState.state, [
+        ...imageFields,
+        "studio_id",
+      ]),
       tag_ids: tagIds,
       performer_ids: performerIds,
       gallery_ids: galleryIds,

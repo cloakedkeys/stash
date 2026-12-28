@@ -111,18 +111,38 @@ export function getAggregateInputValue<V>(
   inputValue: V | null | undefined,
   aggregateValue: V | null | undefined
 ) {
+  if (isEqual(inputValue, aggregateValue)) {
+    return undefined;
+  }
   if (inputValue === undefined) {
-    // and all objects have the same value, then we are unsetting the value.
-    if (aggregateValue !== undefined) {
+    // and all objects have the same non-empty value, then we are unsetting the value.
+    if (aggregateValue !== undefined && aggregateValue !== null) {
       // null to unset rating
       return null;
     }
     // otherwise not setting the rating
     return undefined;
-  } else {
-    // if value is set, then we are setting the value for all
-    return inputValue;
   }
+  // if value is set, then we are setting the value for all
+  return inputValue;
+}
+
+export function getAggregateNumberInput(
+  inputValue: string | null | undefined,
+  aggregateValue: string | null | undefined
+): number | null | undefined {
+  const parse = (v: string | null | undefined) => {
+    if (v === undefined) return undefined;
+    if (v === null || v.trim() === "") return null;
+    const n = parseFloat(v);
+    return Number.isNaN(n) ? undefined : n;
+  };
+  const parsedInput = parse(inputValue);
+  const parsedAggregate = parse(aggregateValue);
+  if (parsedInput === undefined || isEqual(parsedInput, parsedAggregate)) {
+    return undefined;
+  }
+  return parsedInput;
 }
 
 // TODO - remove - this is incorrect
@@ -195,13 +215,13 @@ export function getAggregateStateObject<O, I>(
  */
 export function omitUnchanged<T extends object>(
   input: T,
-  initial: T,
+  initial: Partial<Record<keyof T, unknown>>,
   fields: string[]
 ): T {
   const ret = { ...input };
   for (const key of fields) {
     const k = key as keyof T;
-    if (isEqual(input[k], initial[k])) delete ret[k];
+    if (input[k] === undefined || isEqual(input[k], initial[k])) delete ret[k];
   }
   return ret;
 }

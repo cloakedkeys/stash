@@ -18,6 +18,7 @@ import {
   getAggregateStateObject,
   getAggregateTagIds,
   getAggregateStudioId,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import { faPencilAlt } from "@fortawesome/free-solid-svg-icons";
 import { IndeterminateCheckbox } from "../Shared/IndeterminateCheckbox";
@@ -128,7 +129,10 @@ export const EditAudiosDialog: React.FC<IListOperationProps> = (
 
   function getAudioInput(): GQL.BulkAudioUpdateInput {
     const audioInput: GQL.BulkAudioUpdateInput = {
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState.state, [
+        ...audioFields,
+        "studio_id",
+      ]),
       tag_ids: tagIds,
       performer_ids: performerIds,
       group_ids: groupIds,

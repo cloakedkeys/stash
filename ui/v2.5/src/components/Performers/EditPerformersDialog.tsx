@@ -14,6 +14,7 @@ import { useIsAdmin } from "src/hooks/CurrentUser";
 import { MultiSet } from "../Shared/MultiSet";
 import {
   getAggregateInputValue,
+  getAggregateNumberInput,
   getAggregateState,
   getAggregateStateObject,
   omitUnchanged,
@@ -59,9 +60,9 @@ const performerFields = [
   "eye_color",
   // "height",
   // "weight",
+  // "penis_length",
   "measurements",
   "fake_tits",
-  "penis_length",
   "circumcised",
   "hair_color",
   "tattoos",
@@ -89,10 +90,15 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
   const [existingTagIds, setExistingTagIds] = useState<string[]>();
   const [aggregateState, setAggregateState] =
     useState<GQL.BulkPerformerUpdateInput>({});
-  // height and weight needs conversion to/from number
+  // height, weight and penis_length need conversion to/from number
   const [height, setHeight] = useState<string | undefined | null>();
   const [weight, setWeight] = useState<string | undefined | null>();
   const [penis_length, setPenisLength] = useState<string | undefined | null>();
+  const [aggregateNumbers, setAggregateNumbers] = useState<{
+    height?: string | null;
+    weight?: string | null;
+    penis_length?: string | null;
+  }>({});
   const [updateInput, setUpdateInput] = useState<GQL.BulkPerformerUpdateInput>(
     {}
   );
@@ -174,16 +180,18 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
       aggregateState.circumcised
     );
 
-    if (height !== undefined) {
-      performerInput.height_cm = height === null ? null : parseFloat(height);
-    }
-    if (weight !== undefined) {
-      performerInput.weight = weight === null ? null : parseFloat(weight);
-    }
-    if (penis_length !== undefined) {
-      performerInput.penis_length =
-        penis_length === null ? null : parseFloat(penis_length);
-    }
+    performerInput.height_cm = getAggregateNumberInput(
+      height,
+      aggregateNumbers.height
+    );
+    performerInput.weight = getAggregateNumberInput(
+      weight,
+      aggregateNumbers.weight
+    );
+    performerInput.penis_length = getAggregateNumberInput(
+      penis_length,
+      aggregateNumbers.penis_length
+    );
 
     // organized and ignore_auto_tag may only be changed by administrators
     if (!isAdmin) {
@@ -266,6 +274,12 @@ export const EditPerformersDialog: React.FC<IListOperationProps> = (
     setExistingTagIds(updateTagIds);
     setHeight(updateHeight);
     setWeight(updateWeight);
+    setPenisLength(updatePenisLength);
+    setAggregateNumbers({
+      height: updateHeight,
+      weight: updateWeight,
+      penis_length: updatePenisLength,
+    });
     setAggregateState(updateState);
     setUpdateInput(updateState);
   }, [loaded]);

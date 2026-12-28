@@ -19,6 +19,7 @@ import {
   getAggregateTagIds,
   getAggregateStudioId,
   getAggregateIds,
+  omitUnchanged,
 } from "src/utils/bulkUpdate";
 import { faPencilAlt } from "@fortawesome/free-solid-svg-icons";
 import { BulkUpdateFormGroup, BulkUpdateTextInput } from "../Shared/BulkUpdate";
@@ -167,7 +168,10 @@ export const EditGroupsDialog: React.FC<IListOperationProps> = (
 
   function getGroupInput(): GQL.BulkGroupUpdateInput {
     const groupInput: GQL.BulkGroupUpdateInput = {
-      ...updateInput,
+      ...omitUnchanged(updateInput, aggregateState.state, [
+        ...groupFields,
+        "studio_id",
+      ]),
       tag_ids: tagIds,
     };
 
