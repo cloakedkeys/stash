@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
@@ -1199,21 +1200,29 @@ func (qb *PerformerStore) Merge(ctx context.Context, source []int, destination i
 		return err
 	}
 
-	performerTables := map[string]string{
-		performersScenesTable:    sceneIDColumn,
-		performersGalleriesTable: galleryIDColumn,
-		performersImagesTable:    imageIDColumn,
-		performersTagsTable:      tagIDColumn,
+	// each table, with the columns that a row links the performer to. A
+	// scene link keeps its credit; where the destination is in the scene
+	// already, its own credit wins and the tags on the two credits are joined.
+	performerTables := map[string][]string{
+		performersScenesTable:     {sceneIDColumn},
+		performersScenesTagsTable: {sceneIDColumn, tagIDColumn},
+		performersGalleriesTable:  {galleryIDColumn},
+		performersImagesTable:     {imageIDColumn},
+		performersTagsTable:       {tagIDColumn},
 	}
 
 	args = append(args, destination)
 
 	// for each table, update source performer ids to destination performer id, ignoring duplicates
-	for table, idColumn := range performerTables {
+	for table, idColumns := range performerTables {
+		conditions := make([]string, len(idColumns))
+		for i, c := range idColumns {
+			conditions[i] = "o." + c + " = " + table + "." + c
+		}
 		_, err := dbWrapper.Exec(ctx, `UPDATE OR IGNORE `+table+`
 SET performer_id = ?
 WHERE performer_id IN `+inBinding+`
-AND NOT EXISTS(SELECT 1 FROM `+table+` o WHERE o.`+idColumn+` = `+table+`.`+idColumn+` AND o.performer_id = ?)`,
+AND NOT EXISTS(SELECT 1 FROM `+table+` o WHERE `+strings.Join(conditions, " AND ")+` AND o.performer_id = ?)`,
 			args...,
 		)
 		if err != nil {

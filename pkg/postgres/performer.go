@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
@@ -1213,18 +1214,23 @@ func (qb *PerformerStore) Merge(ctx context.Context, source []int, destination i
 		return err
 	}
 
-	performerTables := map[string]string{
-		performersScenesTable:    sceneIDColumn,
-		performersGalleriesTable: galleryIDColumn,
-		performersImagesTable:    imageIDColumn,
-		performersTagsTable:      tagIDColumn,
+	// each table, with the columns copied with a row. A scene link keeps its
+	// credit; where the destination is in the scene already, its own credit
+	// wins and the tags on the two credits are joined.
+	performerTables := map[string][]string{
+		performersScenesTable:     {sceneIDColumn, "credited_as", "role", "main"},
+		performersScenesTagsTable: {sceneIDColumn, tagIDColumn},
+		performersGalleriesTable:  {galleryIDColumn},
+		performersImagesTable:     {imageIDColumn},
+		performersTagsTable:       {tagIDColumn},
 	}
 
 	// Copy relations before removing the sources so overlapping source rows
 	// and existing destination rows are both retained exactly once.
-	for table, idColumn := range performerTables {
-		_, err := dbWrapper.Exec(ctx, `INSERT INTO `+table+` (performer_id, `+idColumn+`)
-SELECT ?, `+idColumn+` FROM `+table+` WHERE performer_id IN `+inBinding+`
+	for table, columns := range performerTables {
+		columnList := strings.Join(columns, ", ")
+		_, err := dbWrapper.Exec(ctx, `INSERT INTO `+table+` (performer_id, `+columnList+`)
+SELECT ?, `+columnList+` FROM `+table+` WHERE performer_id IN `+inBinding+`
 ON CONFLICT DO NOTHING`,
 			args...,
 		)

@@ -107,9 +107,26 @@ func (s *Service) Merge(ctx context.Context, sourceIDs []int, destinationID int,
 		return err
 	}
 
+	// the performers on the destination before the merge keep their credits.
+	// Only a new performer list can bring a performer from a source.
+	newPerformers := scenePartial.PerformerIDs != nil
+	var performersBefore []int
+	if newPerformers {
+		if err := dest.LoadPerformerIDs(ctx, s.Repository); err != nil {
+			return fmt.Errorf("loading destination performers: %w", err)
+		}
+		performersBefore = dest.PerformerIDs.List()
+	}
+
 	updated, err := s.Repository.UpdatePartial(ctx, destinationID, scenePartial)
 	if err != nil {
 		return fmt.Errorf("updating scene: %w", err)
+	}
+
+	if newPerformers {
+		if err := s.mergePerformerCredits(ctx, destinationID, performersBefore, sourceIDs); err != nil {
+			return err
+		}
 	}
 
 	// The destination's hash is known now that it has its files. A
@@ -133,6 +150,43 @@ func (s *Service) Merge(ctx context.Context, sourceIDs []int, destinationID int,
 		}
 	}
 
+	return nil
+}
+
+// mergePerformerCredits gives a performer who joined the destination from a
+// source scene their credit in that source. The destination's own credits
+// win, and of several sources, the first one with a credit for the performer.
+func (s *Service) mergePerformerCredits(ctx context.Context, destinationID int, performersBefore []int, sourceIDs []int) error {
+	credits, err := s.Repository.GetManyPerformerCredits(ctx, append([]int{destinationID}, sourceIDs...))
+	if err != nil {
+		return fmt.Errorf("getting performer credits: %w", err)
+	}
+
+	destCredits := credits[0]
+	changed := false
+	for i, c := range destCredits {
+		if slices.Contains(performersBefore, c.PerformerID) || !c.IsEmpty() {
+			continue
+		}
+		for _, sourceCredits := range credits[1:] {
+			j := slices.IndexFunc(sourceCredits, func(sc models.ScenePerformerCredit) bool {
+				return sc.PerformerID == c.PerformerID
+			})
+			if j >= 0 && !sourceCredits[j].IsEmpty() {
+				destCredits[i] = sourceCredits[j]
+				changed = true
+				break
+			}
+		}
+	}
+
+	if !changed {
+		return nil
+	}
+
+	if err := s.Repository.SetPerformerCredits(ctx, destinationID, destCredits); err != nil {
+		return fmt.Errorf("setting performer credits: %w", err)
+	}
 	return nil
 }
 

@@ -1140,6 +1140,16 @@ func (qb *TagStore) UpdateStashIDs(ctx context.Context, tagID int, stashIDs []mo
 	return tagsStashIDsTableMgr.replaceJoins(ctx, tagID, stashIDs)
 }
 
+// sameOwner is the condition that row o of table tags what the row being
+// updated tags.
+func sameOwner(table string, idColumns []string) string {
+	conditions := make([]string, len(idColumns))
+	for i, c := range idColumns {
+		conditions[i] = "o." + c + " = " + table + "." + c
+	}
+	return strings.Join(conditions, " AND ")
+}
+
 func (qb *TagStore) Merge(ctx context.Context, source []int, destination int) error {
 	if len(source) == 0 {
 		return nil
@@ -1158,26 +1168,28 @@ func (qb *TagStore) Merge(ctx context.Context, source []int, destination int) er
 
 	args = append(args, srcArgs...)
 
-	tagTables := map[string]string{
-		scenesTagsTable:      sceneIDColumn,
-		"scene_markers_tags": "scene_marker_id",
-		galleriesTagsTable:   galleryIDColumn,
-		audiosTagsTable:      audioIDColumn,
-		storiesTagsTable:     storyIDColumn,
-		imagesTagsTable:      imageIDColumn,
-		"performers_tags":    "performer_id",
-		"studios_tags":       "studio_id",
-		groupsTagsTable:      "group_id",
+	// each table, with the columns naming what a row tags
+	tagTables := map[string][]string{
+		scenesTagsTable:           {sceneIDColumn},
+		"scene_markers_tags":      {"scene_marker_id"},
+		galleriesTagsTable:        {galleryIDColumn},
+		audiosTagsTable:           {audioIDColumn},
+		storiesTagsTable:          {storyIDColumn},
+		imagesTagsTable:           {imageIDColumn},
+		"performers_tags":         {"performer_id"},
+		"studios_tags":            {"studio_id"},
+		groupsTagsTable:           {"group_id"},
+		performersScenesTagsTable: {sceneIDColumn, performerIDColumn},
 	}
 
 	args = append(args, destination)
 
 	// for each table, update source tag ids to destination tag id, ignoring duplicates
-	for table, idColumn := range tagTables {
+	for table, idColumns := range tagTables {
 		_, err := dbWrapper.Exec(ctx, `UPDATE OR IGNORE `+table+`
 SET tag_id = ?
 WHERE tag_id IN `+inBinding+`
-AND NOT EXISTS(SELECT 1 FROM `+table+` o WHERE o.`+idColumn+` = `+table+`.`+idColumn+` AND o.tag_id = ?)`,
+AND NOT EXISTS(SELECT 1 FROM `+table+` o WHERE `+sameOwner(table, idColumns)+` AND o.tag_id = ?)`,
 			args...,
 		)
 		if err != nil {
