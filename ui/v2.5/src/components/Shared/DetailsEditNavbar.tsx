@@ -19,6 +19,8 @@ interface IProps {
   onDelete: () => void;
   onAutoTag?: () => void;
   autoTagDisabled?: boolean;
+  /** Shown in the dialog which confirms auto tagging */
+  autoTagOptions?: React.ReactNode;
   onImageChange: (event: React.FormEvent<HTMLInputElement>) => void;
   onBackImageChange?: (event: React.FormEvent<HTMLInputElement>) => void;
   onImageChangeURL?: (url: string) => void;
@@ -40,7 +42,9 @@ export const DetailsEditNavbar: React.FC<IProps> = (props: IProps) => {
 
   const onAutoTagClick = useAutoTagTrigger(
     () => props.onAutoTag?.(),
-    () => setIsAutoTagAlertOpen(true)
+    () => setIsAutoTagAlertOpen(true),
+    // there's something to choose, even if the warning isn't wanted
+    props.autoTagOptions ? false : undefined
   );
   const deleteAlertEscapeProps = useEscapeToCancel({
     onCancel: () => setIsDeleteAlertOpen(false),
@@ -145,7 +149,9 @@ export const DetailsEditNavbar: React.FC<IProps> = (props: IProps) => {
               }
             }}
             onCancel={() => setIsAutoTagAlertOpen(false)}
-          />
+          >
+            {props.autoTagOptions}
+          </AutoTagConfirmDialog>
         </div>
       );
     }

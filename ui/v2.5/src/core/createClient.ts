@@ -67,6 +67,10 @@ const typePolicies: TypePolicies = {
       studio: {
         read: readDanglingNull,
       },
+      // markers only load one of them, which must not remove the others
+      paths: {
+        merge: true,
+      },
     },
   },
   Image: {

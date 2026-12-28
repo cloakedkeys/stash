@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stashapp/stash/internal/api/loaders"
 	"github.com/stashapp/stash/internal/manager"
+	"github.com/stashapp/stash/internal/manager/config"
 	"github.com/stashapp/stash/pkg/file"
 	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
@@ -616,6 +618,7 @@ func (r *mutationResolver) SceneDestroy(ctx context.Context, input models.SceneD
 
 	// perform the post-commit actions
 	fileDeleter.Commit()
+	loaders.InvalidateNotDuplicateOf(ctx)
 
 	// call post hook after performing the other actions
 	r.hookExecutor.ExecutePostHooks(ctx, s.ID, hook.SceneDestroyPost, plugin.SceneDestroyInput{
@@ -678,6 +681,7 @@ func (r *mutationResolver) ScenesDestroy(ctx context.Context, input models.Scene
 
 	// perform the post-commit actions
 	fileDeleter.Commit()
+	loaders.InvalidateNotDuplicateOf(ctx)
 
 	for _, scene := range scenes {
 		// call post hook after performing the other actions
@@ -817,6 +821,7 @@ func (r *mutationResolver) SceneMerge(ctx context.Context, input SceneMergeInput
 		return nil, err
 	}
 
+	loaders.InvalidateNotDuplicateOf(ctx)
 	return ret, nil
 }
 
@@ -829,6 +834,14 @@ func (r *mutationResolver) getSceneMarker(ctx context.Context, id int) (ret *mod
 	}
 
 	return ret, nil
+}
+
+// generateSavedMarker generates the files of a new or moved marker, if the
+// setting for this is on.
+func generateSavedMarker(ctx context.Context, markerID int) {
+	if config.GetInstance().GetGenerateMarkersOnSave() {
+		manager.GetInstance().GenerateSavedMarker(ctx, markerID)
+	}
 }
 
 func (r *mutationResolver) SceneMarkerCreate(ctx context.Context, input SceneMarkerCreateInput) (*models.SceneMarker, error) {
@@ -888,6 +901,7 @@ func (r *mutationResolver) SceneMarkerCreate(ctx context.Context, input SceneMar
 		return nil, err
 	}
 
+	generateSavedMarker(ctx, newMarker.ID)
 	r.hookExecutor.ExecutePostHooks(ctx, newMarker.ID, hook.SceneMarkerCreatePost, input, nil)
 	return r.getSceneMarker(ctx, newMarker.ID)
 }
@@ -954,6 +968,9 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 	fileDeleter := newSceneFileDeleter()
 
 	// Start the transaction and save the scene marker
+	// true if the generated files don't fit anymore
+	filesChanged := false
+
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
 		qb := r.repository.SceneMarker
 		sqb := r.repository.Scene
@@ -1012,6 +1029,7 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 			if err := r.sceneService.MarkMarkerFiles(ctx, existingScene, existingMarker, fileDeleter); err != nil {
 				return err
 			}
+			filesChanged = true
 		}
 
 		if tagIdsIncluded {
@@ -1031,6 +1049,10 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 
 	// perform the post-commit actions
 	fileDeleter.Commit()
+
+	if filesChanged {
+		generateSavedMarker(ctx, markerID)
+	}
 
 	r.hookExecutor.ExecutePostHooks(ctx, markerID, hook.SceneMarkerUpdatePost, input, translator.getFields())
 	return r.getSceneMarker(ctx, markerID)

@@ -67,6 +67,7 @@ import { FavoritePerformerCriterionOption } from "src/models/list-filter/criteri
 import { SidebarBooleanFilter } from "../List/Filters/BooleanFilter";
 import { SidebarOptionFilter } from "../List/Filters/OptionFilter";
 import { GenderCriterionOption } from "src/models/list-filter/criteria/gender";
+import { selectAllResultsOperation } from "../List/selectAllResults";
 
 export const FormatHeight = (height?: number | null) => {
   const intl = useIntl();
@@ -584,6 +585,7 @@ export const FilteredPerformerList = PatchComponent(
     }
 
     function onEdit() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <EditPerformersDialog
           selected={selectedItems}
@@ -605,6 +607,7 @@ export const FilteredPerformerList = PatchComponent(
     }
 
     function onMerge() {
+      if (listSelect.allResults?.blocks()) return;
       showModal(
         <PerformerMergeModal
           performers={selectedItems}
@@ -637,6 +640,7 @@ export const FilteredPerformerList = PatchComponent(
         onClick: () => onSelectAll(),
         isDisplayed: () => totalCount > 0,
       },
+      selectAllResultsOperation(intl, listSelect.allResults),
       {
         text: intl.formatMessage({ id: "actions.select_none" }),
         onClick: () => onSelectNone(),
@@ -655,6 +659,7 @@ export const FilteredPerformerList = PatchComponent(
         text: `${intl.formatMessage({ id: "actions.merge" })}…`,
         requiredRole: GQL.RoleEnum.Modify,
         onClick: onMerge,
+        disabledReason: listSelect.allResults?.blockedReason,
         isDisplayed: () => hasSelection,
       },
       {
@@ -681,6 +686,7 @@ export const FilteredPerformerList = PatchComponent(
         onEdit={onEdit}
         onDelete={onDelete}
         operationsMenuClassName="gallery-list-operations-dropdown"
+        editDisabledReason={listSelect.allResults?.blockedReason}
       />
     );
 

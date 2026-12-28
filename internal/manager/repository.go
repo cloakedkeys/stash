@@ -16,11 +16,13 @@ type SceneService interface {
 	InvalidateChangedGeneratedKey(ctx context.Context, old, updated *models.Scene) error
 	Create(ctx context.Context, input models.CreateSceneInput) (*models.Scene, error)
 	AssignFile(ctx context.Context, sceneID int, fileID models.FileID) error
+	ReleasePrimaryFile(ctx context.Context, fileID models.FileID) ([]*models.Scene, error)
 	ValidateRangeUpdate(ctx context.Context, scene *models.Scene, start, end *float64) (*float64, *float64, error)
 	Merge(ctx context.Context, sourceIDs []int, destinationID int, fileDeleter *scene.FileDeleter, options scene.MergeOptions) error
 	Destroy(ctx context.Context, scene *models.Scene, fileDeleter *scene.FileDeleter, deleteGenerated, deleteFile, destroyFileEntry bool) error
 	DestroyMarker(ctx context.Context, scene *models.Scene, sceneMarker *models.SceneMarker, fileDeleter *scene.FileDeleter) error
 	MarkMarkerFiles(ctx context.Context, scene *models.Scene, sceneMarker *models.SceneMarker, fileDeleter *scene.FileDeleter) error
+	MarkerFilesShared(ctx context.Context, scene *models.Scene, sceneMarker *models.SceneMarker, algo models.HashAlgorithm) (bool, error)
 
 	FindByIDs(ctx context.Context, ids []int, load ...scene.LoadRelationshipOption) ([]*models.Scene, error)
 	sceneFingerprintGetter
@@ -38,6 +40,8 @@ type AudioService interface {
 type ImageService interface {
 	Destroy(ctx context.Context, image *models.Image, fileDeleter *image.FileDeleter, deleteGenerated, deleteFile, destroyFileEntry bool) error
 	DestroyZipImages(ctx context.Context, zipFile models.File, fileDeleter *image.FileDeleter, deleteGenerated bool) ([]*models.Image, error)
+	Merge(ctx context.Context, sourceIDs []int, destinationID int, fileDeleter *image.FileDeleter, galleries models.GalleryGetter, options image.MergeOptions) ([]*models.Image, []int, error)
+	MergeFinished(ctx context.Context, destinationID int, sources []*models.Image, fileDeleter *image.FileDeleter, deleteGenerated bool) error
 }
 
 type GalleryService interface {
