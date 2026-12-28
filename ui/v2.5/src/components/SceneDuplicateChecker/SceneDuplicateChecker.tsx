@@ -47,6 +47,7 @@ import { SceneMergeModal } from "../Scenes/SceneMergeDialog";
 import { objectTitle } from "src/core/files";
 import { FileSize } from "../Shared/FileSize";
 import { useConfigurationContext } from "src/hooks/Config";
+import { useCanModify } from "src/hooks/CurrentUser";
 import { EditFilterDialog } from "../List/EditFilterDialog";
 import { FilterTags } from "../List/FilterTags";
 import { ListFilterModel } from "src/models/list-filter/filter";
@@ -93,6 +94,8 @@ export const SceneDuplicateChecker: React.FC = () => {
   );
 
   const { configuration } = useConfigurationContext();
+  // viewers can look for duplicates, but not delete, edit or merge them
+  const canModify = useCanModify();
   const sceneFilter = useMemo(
     () => sceneFilterFromQuery(history.location.search, configuration),
     [history.location.search, configuration]
@@ -674,7 +677,7 @@ export const SceneDuplicateChecker: React.FC = () => {
             values={{ setCount: scenes.length }}
           />
         </h6>
-        {checkCount > 0 && (
+        {canModify && checkCount > 0 && (
           <ButtonGroup>
             <OverlayTrigger
               overlay={
@@ -1001,70 +1004,72 @@ export const SceneDuplicateChecker: React.FC = () => {
             </Form.Group>
           )}
 
-          <Form.Group>
-            <Row noGutters>
-              <Col xs="12">
-                <Dropdown className="">
-                  <Dropdown.Toggle variant="secondary">
-                    <FormattedMessage id="dupe_check.select_options" />
-                  </Dropdown.Toggle>
-                  <Dropdown.Menu className="bg-secondary text-white">
-                    <Dropdown.Item onClick={() => resetCheckboxSelection()}>
-                      {intl.formatMessage({ id: "dupe_check.select_none" })}
-                    </Dropdown.Item>
+          {canModify && (
+            <Form.Group>
+              <Row noGutters>
+                <Col xs="12">
+                  <Dropdown className="">
+                    <Dropdown.Toggle variant="secondary">
+                      <FormattedMessage id="dupe_check.select_options" />
+                    </Dropdown.Toggle>
+                    <Dropdown.Menu className="bg-secondary text-white">
+                      <Dropdown.Item onClick={() => resetCheckboxSelection()}>
+                        {intl.formatMessage({ id: "dupe_check.select_none" })}
+                      </Dropdown.Item>
 
-                    <Dropdown.Item
-                      onClick={() => onSelectLargestResolutionClick()}
-                    >
-                      {intl.formatMessage({
-                        id: "dupe_check.select_all_but_largest_resolution",
-                      })}
-                    </Dropdown.Item>
-
-                    <Dropdown.Item onClick={() => onSelectLargestClick()}>
-                      {intl.formatMessage({
-                        id: "dupe_check.select_all_but_largest_file",
-                      })}
-                    </Dropdown.Item>
-
-                    {codecOptions.length > 0 && (
-                      <Dropdown.Item onClick={() => onSelectCodecClick()}>
+                      <Dropdown.Item
+                        onClick={() => onSelectLargestResolutionClick()}
+                      >
                         {intl.formatMessage({
-                          id: "dupe_check.select_all_but_preferred_codec",
+                          id: "dupe_check.select_all_but_largest_resolution",
                         })}
                       </Dropdown.Item>
-                    )}
 
-                    <Dropdown.Item onClick={() => onSelectByAge(true)}>
-                      {intl.formatMessage({
-                        id: "dupe_check.select_oldest",
-                      })}
-                    </Dropdown.Item>
+                      <Dropdown.Item onClick={() => onSelectLargestClick()}>
+                        {intl.formatMessage({
+                          id: "dupe_check.select_all_but_largest_file",
+                        })}
+                      </Dropdown.Item>
 
-                    <Dropdown.Item onClick={() => onSelectByAge(false)}>
-                      {intl.formatMessage({
-                        id: "dupe_check.select_youngest",
-                      })}
-                    </Dropdown.Item>
-                  </Dropdown.Menu>
-                </Dropdown>
-              </Col>
-            </Row>
-            <Row noGutters>
-              <Form.Check
-                type="checkbox"
-                id="chkSafeSelect"
-                label={intl.formatMessage({
-                  id: "dupe_check.only_select_matching_codecs",
-                })}
-                checked={chkSafeSelect}
-                onChange={(e) => {
-                  setChkSafeSelect(e.target.checked);
-                  resetCheckboxSelection();
-                }}
-              />
-            </Row>
-          </Form.Group>
+                      {codecOptions.length > 0 && (
+                        <Dropdown.Item onClick={() => onSelectCodecClick()}>
+                          {intl.formatMessage({
+                            id: "dupe_check.select_all_but_preferred_codec",
+                          })}
+                        </Dropdown.Item>
+                      )}
+
+                      <Dropdown.Item onClick={() => onSelectByAge(true)}>
+                        {intl.formatMessage({
+                          id: "dupe_check.select_oldest",
+                        })}
+                      </Dropdown.Item>
+
+                      <Dropdown.Item onClick={() => onSelectByAge(false)}>
+                        {intl.formatMessage({
+                          id: "dupe_check.select_youngest",
+                        })}
+                      </Dropdown.Item>
+                    </Dropdown.Menu>
+                  </Dropdown>
+                </Col>
+              </Row>
+              <Row noGutters>
+                <Form.Check
+                  type="checkbox"
+                  id="chkSafeSelect"
+                  label={intl.formatMessage({
+                    id: "dupe_check.only_select_matching_codecs",
+                  })}
+                  checked={chkSafeSelect}
+                  onChange={(e) => {
+                    setChkSafeSelect(e.target.checked);
+                    resetCheckboxSelection();
+                  }}
+                />
+              </Row>
+            </Form.Group>
+          )}
         </Form>
 
         {!matchStashID && maybeRenderMissingPhashWarning()}
@@ -1094,7 +1099,9 @@ export const SceneDuplicateChecker: React.FC = () => {
               <th>{intl.formatMessage({ id: "resolution" })}</th>
               <th>{intl.formatMessage({ id: "bitrate" })}</th>
               <th>{intl.formatMessage({ id: "media_info.video_codec" })}</th>
-              <th>{intl.formatMessage({ id: "actions.delete" })}</th>
+              <th>
+                {canModify && intl.formatMessage({ id: "actions.delete" })}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -1112,6 +1119,7 @@ export const SceneDuplicateChecker: React.FC = () => {
                       className={i === 0 ? "duplicate-group" : ""}
                       key={scene.id}
                       onClick={(e) => {
+                        if (!canModify) return;
                         // Controls (including their icons and labels) keep their
                         // own actions; the rest of the row toggles selection.
                         if (
@@ -1132,12 +1140,14 @@ export const SceneDuplicateChecker: React.FC = () => {
                       }}
                     >
                       <td>
-                        <Form.Check
-                          checked={!!checkedScenes[scene.id]}
-                          onChange={(e) =>
-                            handleCheck(e.currentTarget.checked, scene.id)
-                          }
-                        />
+                        {canModify && (
+                          <Form.Check
+                            checked={!!checkedScenes[scene.id]}
+                            onChange={(e) =>
+                              handleCheck(e.currentTarget.checked, scene.id)
+                            }
+                          />
+                        )}
                       </td>
                       <td>
                         <HoverPopover
@@ -1217,30 +1227,34 @@ export const SceneDuplicateChecker: React.FC = () => {
                       </td>
                       <td>{file?.video_codec ?? ""}</td>
                       <td>
-                        <Button
-                          className="edit-button"
-                          variant="danger"
-                          data-action="delete"
-                          onClick={() => handleDeleteScene(scene)}
-                        >
-                          <FormattedMessage id="actions.delete" />
-                        </Button>
-                        <Button
-                          className="edit-button"
-                          data-action="merge"
-                          onClick={() => onMergeClicked(group, scene)}
-                        >
-                          <FormattedMessage id="actions.merge_metadata_into_this" />
-                        </Button>
-                        {i === 0 && (
-                          <NotDuplicatesButton
-                            group={group}
-                            isTicked={(id) => !!checkedScenes[id]}
-                            onChanged={() => {
-                              resetCheckboxSelection();
-                              refetch();
-                            }}
-                          />
+                        {canModify && (
+                          <>
+                            <Button
+                              className="edit-button"
+                              variant="danger"
+                              data-action="delete"
+                              onClick={() => handleDeleteScene(scene)}
+                            >
+                              <FormattedMessage id="actions.delete" />
+                            </Button>
+                            <Button
+                              className="edit-button"
+                              data-action="merge"
+                              onClick={() => onMergeClicked(group, scene)}
+                            >
+                              <FormattedMessage id="actions.merge_metadata_into_this" />
+                            </Button>
+                            {i === 0 && (
+                              <NotDuplicatesButton
+                                group={group}
+                                isTicked={(id) => !!checkedScenes[id]}
+                                onChanged={() => {
+                                  resetCheckboxSelection();
+                                  refetch();
+                                }}
+                              />
+                            )}
+                          </>
                         )}
                       </td>
                     </tr>

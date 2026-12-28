@@ -391,9 +391,9 @@ func (r *mutationResolver) saveUpdatedStoryText(ctx context.Context, id int, upd
 }
 
 func (r *mutationResolver) StoriesDestroy(ctx context.Context, input StoriesDestroyInput) (bool, error) {
-	ids, err := stringslice.StringSliceToIntSlice(input.Ids)
+	ids, err := handleDestroyIDList(input.Ids)
 	if err != nil {
-		return false, fmt.Errorf("converting ids: %w", err)
+		return false, err
 	}
 
 	// files are only deleted from disk once the database changes are saved
