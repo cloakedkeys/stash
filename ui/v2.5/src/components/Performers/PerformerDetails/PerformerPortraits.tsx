@@ -4,11 +4,21 @@ import { FormattedMessage, useIntl } from "react-intl";
 import * as GQL from "src/core/generated-graphql";
 import {
   usePerformerImageAdd,
+  usePerformerImageKinds,
   usePerformerImageRemove,
+  usePerformerImageSetKind,
   usePerformerImageSetPrimary,
   usePerformerImagesReorder,
 } from "src/core/StashService";
 import { ImageInput } from "src/components/Shared/ImageInput";
+import {
+  ImageKindInput,
+  ImageKindSuggestions,
+} from "src/components/Shared/ImageKindInput";
+import {
+  imageKindSuggestions,
+  performerImageKinds,
+} from "src/components/Shared/imageKind";
 import { ModalComponent } from "src/components/Shared/Modal";
 import { useCanModify } from "src/hooks/CurrentUser";
 import { LightboxLink } from "src/hooks/Lightbox/LightboxLink";
@@ -27,6 +37,9 @@ export const PerformerPortraits: React.FC<{
   const [removeImage] = usePerformerImageRemove();
   const [setPrimary] = usePerformerImageSetPrimary();
   const [reorder] = usePerformerImagesReorder();
+  const [setKind] = usePerformerImageSetKind();
+  const { data: kindsData } = usePerformerImageKinds(!canModify);
+  const kindListId = `performer-image-kinds-${performer.id}`;
   const [busy, setBusy] = useState(false);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const running = useRef(false);
@@ -89,6 +102,15 @@ export const PerformerPortraits: React.FC<{
       aria-busy={busy}
     >
       {canModify && (
+        <ImageKindSuggestions
+          id={kindListId}
+          kinds={imageKindSuggestions(
+            performerImageKinds,
+            kindsData?.performerImageKinds
+          )}
+        />
+      )}
+      {canModify && (
         <fieldset disabled={busy}>
           <ImageInput
             isEditing
@@ -129,8 +151,31 @@ export const PerformerPortraits: React.FC<{
                     style={{ objectFit: "contain", maxWidth: "100%" }}
                   />
                 </LightboxLink>
+                {!canModify && image.kind && (
+                  <div className="small text-muted">{image.kind}</div>
+                )}
                 {canModify && (
                   <div className="d-flex flex-column">
+                    <ImageKindInput
+                      kind={image.kind}
+                      listId={kindListId}
+                      disabled={busy}
+                      label={intl.formatMessage(
+                        { id: "performer_portraits.kind" },
+                        { number: index + 1 }
+                      )}
+                      onSave={(kind) =>
+                        void run(() =>
+                          setKind({
+                            variables: {
+                              id: performer.id,
+                              checksum: image.checksum,
+                              kind,
+                            },
+                          })
+                        )
+                      }
+                    />
                     <Button
                       size="sm"
                       disabled={busy}

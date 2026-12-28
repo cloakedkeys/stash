@@ -54,6 +54,13 @@ mutation PerformerImageAdd($id: ID!, $image: String!) {
   }
 }
 
+mutation PerformerImageSetKind($id: ID!, $checksum: String!, $kind: String) {
+  performerImageSetKind(id: $id, checksum: $checksum, kind: $kind) {
+    id
+    image_path
+  }
+}
+
 mutation PerformerImageRemove($id: ID!, $checksum: String!) {
   performerImageRemove(id: $id, checksum: $checksum) {
     id

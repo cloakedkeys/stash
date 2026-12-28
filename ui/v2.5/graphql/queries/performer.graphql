@@ -29,8 +29,13 @@ query FindPerformer($id: ID!) {
     alternate_images {
       checksum
       path
+      kind
     }
   }
+}
+
+query PerformerImageKinds {
+  performerImageKinds
 }
 
 query FindPerformersForSelect(

@@ -2900,6 +2900,20 @@ export const usePerformerImageAdd = () =>
     awaitRefetchQueries: true,
   });
 
+export const usePerformerImageKinds = (skip?: boolean) =>
+  GQL.usePerformerImageKindsQuery({ skip });
+
+export const usePerformerImageSetKind = () =>
+  GQL.usePerformerImageSetKindMutation({
+    update: (cache, result) =>
+      performerImagesUpdated(cache, result.data?.performerImageSetKind),
+    refetchQueries: [
+      GQL.FindPerformerDocument,
+      GQL.PerformerImageKindsDocument,
+    ],
+    awaitRefetchQueries: true,
+  });
+
 export const usePerformerImageRemove = () =>
   GQL.usePerformerImageRemoveMutation({
     update: (cache, result) =>

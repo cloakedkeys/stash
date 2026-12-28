@@ -245,4 +245,6 @@ input PerformerMergeInput {
 type PerformerAlternateImage {
   checksum: String!
   path: String!
+  "What the picture is, such as face. Lower case. Null if it has no kind."
+  kind: String
 }

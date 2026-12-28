@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/stashapp/stash/pkg/hash/md5"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/plugin/hook"
 	"github.com/stashapp/stash/pkg/utils"
@@ -38,7 +39,11 @@ func (r *mutationResolver) updatePerformerImages(ctx context.Context, id string,
 	return r.getPerformer(ctx, performerID)
 }
 
-func (r *mutationResolver) PerformerImageAdd(ctx context.Context, id string, image string) (*models.Performer, error) {
+func (r *mutationResolver) PerformerImageAdd(ctx context.Context, id string, image string, kind *string) (*models.Performer, error) {
+	// refuse a kind that can't be stored before reading the image
+	if _, err := models.NormalizeImageKind(kind); err != nil {
+		return nil, err
+	}
 	data, err := utils.ProcessImageInput(ctx, image)
 	if err != nil {
 		return nil, fmt.Errorf("processing image: %w", err)
@@ -47,8 +52,17 @@ func (r *mutationResolver) PerformerImageAdd(ctx context.Context, id string, ima
 		return nil, fmt.Errorf("image must not be empty")
 	}
 	return r.updatePerformerImages(ctx, id, models.PerformerUpdateInput{ID: id, Image: &image}, []string{"alternate_images"}, func(ctx context.Context, id int) error {
-		_, err := r.repository.Performer.AddAlternateImage(ctx, id, data)
-		return err
+		added, err := r.repository.Performer.AddAlternateImage(ctx, id, data)
+		if err != nil || !added || kind == nil {
+			return err
+		}
+		return r.repository.Performer.SetAlternateImageKind(ctx, id, md5.FromBytes(data), kind)
+	})
+}
+
+func (r *mutationResolver) PerformerImageSetKind(ctx context.Context, id string, checksum string, kind *string) (*models.Performer, error) {
+	return r.updatePerformerImages(ctx, id, map[string]interface{}{"id": id, "checksum": checksum, "kind": kind}, []string{"alternate_images"}, func(ctx context.Context, id int) error {
+		return r.repository.Performer.SetAlternateImageKind(ctx, id, checksum, kind)
 	})
 }
 

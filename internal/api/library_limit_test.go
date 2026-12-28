@@ -79,6 +79,7 @@ func TestLibraryLimitRefusesWhatItDoesNotKnow(t *testing.T) {
 		{"Mutation", "performerImageRemove"},
 		{"Mutation", "performerImageSetPrimary"},
 		{"Mutation", "performerImagesReorder"},
+		{"Mutation", "performerImageSetKind"},
 		{"Mutation", "sceneUpload"},
 		{"Mutation", "somethingAddedLater"},
 		{"Subscription", "jobsSubscribe"},
