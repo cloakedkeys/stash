@@ -131,6 +131,7 @@ func (db *Anonymiser) deleteBlobs() error {
 func (db *Anonymiser) deleteStashIDs() error {
 	return utils.Do([]func() error{
 		func() error { return db.truncateTable("scene_stash_ids") },
+		func() error { return db.truncateTable("scene_stash_box_rejections") },
 		func() error { return db.truncateTable("studio_stash_ids") },
 		func() error { return db.truncateTable("performer_stash_ids") },
 		func() error { return db.truncateTable("tag_stash_ids") },
