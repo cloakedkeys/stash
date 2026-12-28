@@ -11,7 +11,8 @@ export const ChunkedRunSummary: React.FC<{
   /** the items, in lower case: "scenes" */
   pluralEntity: string;
 }> = ({ result, pluralEntity }) => {
-  const { total, applied, missing, failed, stopped, error } = result;
+  const { total, applied, missing, failed, stopped, error, unanswered } =
+    result;
   return (
     <div className="chunked-run-result">
       <p>
@@ -30,7 +31,12 @@ export const ChunkedRunSummary: React.FC<{
       )}
       {stopped && (
         <p>
-          {error ? (
+          {unanswered ? (
+            <FormattedMessage
+              id="list.chunks.stopped_unreachable"
+              values={{ error, count: unanswered }}
+            />
+          ) : error ? (
             <FormattedMessage
               id="list.chunks.stopped_error"
               values={{ error }}
@@ -131,6 +137,10 @@ export const ChunkedRunDialog: React.FC<IChunkedRunDialog> = ({
 
   const total = ids.length;
 
+  function close() {
+    if (result) onClose(result.applied > 0);
+  }
+
   function renderProgress() {
     return (
       <>
@@ -167,11 +177,12 @@ export const ChunkedRunDialog: React.FC<IChunkedRunDialog> = ({
           </Button>
         )
       }
-      // closes once the run has ended
+      // closes once the run has ended, also by Esc
       accept={{
         text: intl.formatMessage({ id: "actions.close" }),
-        onClick: () => result && onClose(result.applied > 0),
+        onClick: close,
       }}
+      onHide={result ? close : undefined}
       disabled={!result}
     >
       {result ? (

@@ -10,6 +10,7 @@
       "progress_label": "Progress",
       "stopped": "Stopped. The rest were not changed.",
       "stopped_error": "Stopped after an error, the rest were not changed: {error}",
+      "stopped_unreachable": "Stopped, as the server didn't answer. The last {count, plural, one {item} other {# items}} sent may have been changed; the rest were not: {error}",
       "stopping": "Stopping after this part..."
     },
     "many_results": "Actions on so many items take a while.",

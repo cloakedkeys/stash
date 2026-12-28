@@ -24,6 +24,11 @@ export interface IChunkResult {
   stopped: boolean;
   /** the error that ended the run, if one did */
   error?: string;
+  /**
+   * The server didn't answer for this many items, the last ones sent. They
+   * may have been changed or not.
+   */
+  unanswered?: number;
 }
 
 export function errorMessage(e: unknown) {
@@ -96,6 +101,7 @@ export async function runInChunks(
       if (!wasRefused(e)) {
         result.stopped = true;
         result.error = errorMessage(e);
+        result.unanswered = part.length;
         break;
       }
 

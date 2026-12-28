@@ -57,4 +57,18 @@ describe("the end of a run in parts", () => {
     expect(html).toContain("Stopped after an error");
     expect(html).toContain("Failed to fetch");
   });
+
+  it("doesn't say a part the server didn't answer for was left unchanged", () => {
+    const html = summary({
+      total: 12345,
+      applied: 3000,
+      missing: [],
+      failed: [],
+      stopped: true,
+      error: "Failed to fetch",
+      unanswered: 500,
+    });
+    expect(html).toContain("The last 500 items sent may have been changed");
+    expect(html).toContain("Failed to fetch");
+  });
 });

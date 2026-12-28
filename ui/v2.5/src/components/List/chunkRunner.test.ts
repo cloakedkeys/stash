@@ -117,6 +117,8 @@ describe("applying in parts", () => {
     expect(result.applied).toBe(0);
     expect(result.stopped).toBe(true);
     expect(result.error).toBe("Failed to fetch");
+    // the part sent may have been saved or not
+    expect(result.unanswered).toBe(500);
   });
 
   it("stops when every item fails, as the error isn't about them", async () => {

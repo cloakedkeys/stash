@@ -783,11 +783,16 @@ export const mutateBulkSceneUpdateIDs = (input: GQL.BulkSceneUpdateInput) =>
 export function evictUpdatedScenes(ids: string[]) {
   // as the update functions of the mutations get it
   const cache = client.cache as ApolloCache<Record<string, StoreObject>>;
-  for (const id of ids) {
-    cache.evict({ id: cache.identify({ __typename: "Scene", id }) });
-  }
-  evictTypeFields(cache, sceneMutationImpactedTypeFields);
-  evictQueries(cache, sceneMutationImpactedQueries);
+  // the shown queries hear of it once, at the end, not once per scene
+  cache.batch({
+    update() {
+      for (const id of ids) {
+        cache.evict({ id: cache.identify({ __typename: "Scene", id }) });
+      }
+      evictTypeFields(cache, sceneMutationImpactedTypeFields);
+      evictQueries(cache, sceneMutationImpactedQueries);
+    },
+  });
 }
 
 export const useScenesUpdate = (input: GQL.SceneUpdateInput[]) =>

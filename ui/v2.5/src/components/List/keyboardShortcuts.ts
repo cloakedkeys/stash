@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import Mousetrap from "mousetrap";
+import { useCanModify } from "src/hooks/CurrentUser";
 
 interface ListActions {
   hasSelection: boolean;
@@ -49,7 +50,11 @@ export function usePageListShortcuts(actions: {
 export function useListOperationShortcuts(actions: ListActions) {
   const page = useContext(PageListShortcutsContext);
   const selection = page?.selection;
-  const { hasSelection, onEdit, onDelete } = actions;
+  // as the toolbar buttons: only for users who may change the library
+  const canModify = useCanModify();
+  const { hasSelection } = actions;
+  const onEdit = canModify ? actions.onEdit : undefined;
+  const onDelete = canModify ? actions.onDelete : undefined;
 
   useEffect(() => {
     if (selection) {
