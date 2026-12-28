@@ -1300,19 +1300,29 @@ input[type="range"].double-range-slider-max {
     padding: 0;
 
     li {
-      border-radius: 0.25rem;
-      cursor: pointer;
       margin-bottom: 0.5rem;
-      padding: 0.5rem;
-      transition: background-color 0.2s;
+    }
+  }
 
-      &:hover {
-        background-color: rgba(138, 155, 168, 0.1);
-      }
+  &-item {
+    background-color: transparent;
+    border: none;
+    border-radius: 0.25rem;
+    color: inherit;
+    cursor: pointer;
+    display: block;
+    padding: 0.5rem;
+    text-align: left;
+    transition: background-color 0.2s;
+    width: 100%;
 
-      &.selected {
-        background-color: #e7f3ff;
-      }
+    &:hover,
+    &:focus-visible {
+      background-color: rgba(138, 155, 168, 0.1);
+    }
+
+    &.selected {
+      background-color: #e7f3ff;
     }
   }
 
