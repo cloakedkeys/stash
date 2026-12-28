@@ -206,6 +206,7 @@ func visibleGroups(l *models.LibraryLimit) string {
 	return union(
 		fmt.Sprintf(`SELECT "group_id" FROM "groups_scenes" WHERE "scene_id" IN (%s)`, visibleScenes(l)),
 		fmt.Sprintf(`SELECT "group_id" FROM "groups_audios" WHERE "audio_id" IN (%s)`, visibleAudios(l)),
+		fmt.Sprintf(`SELECT "group_id" FROM "groups_galleries" WHERE "gallery_id" IN (%s)`, visibleGalleries(l)),
 	)
 }
 

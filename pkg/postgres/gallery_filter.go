@@ -101,6 +101,7 @@ func (qb *galleryFilterHandler) criterionHandler() criterionHandler {
 		qb.performerCountCriterionHandler(filter.PerformerCount),
 		qb.scenesCriterionHandler(filter.Scenes),
 		qb.audiosCriterionHandler(filter.Audios),
+		qb.groupsCriterionHandler(filter.Groups),
 		qb.hasChaptersCriterionHandler(filter.HasChapters),
 		studioCriterionHandler(galleryTable, filter.Studios),
 		qb.performerTagsCriterionHandler(filter.PerformerTags),
@@ -438,6 +439,23 @@ func (qb *galleryFilterHandler) scenesCriterionHandler(scenes *models.MultiCrite
 	}
 	h := qb.getMultiCriterionHandlerBuilder(sceneTable, galleriesScenesTable, "scene_id", addJoinsFunc)
 	return h.handler(scenes)
+}
+
+func (qb *galleryFilterHandler) groupsCriterionHandler(groups *models.HierarchicalMultiCriterionInput) criterionHandlerFunc {
+	h := joinedHierarchicalMultiCriterionHandlerBuilder{
+		primaryTable: galleryTable,
+		foreignTable: groupTable,
+		foreignFK:    "group_id",
+
+		relationsTable: groupRelationsTable,
+		parentFK:       "containing_id",
+		childFK:        "sub_id",
+		joinAs:         "gallery_group",
+		joinTable:      groupsGalleriesTable,
+		primaryFK:      galleryIDColumn,
+	}
+
+	return h.handler(groups)
 }
 
 func (qb *galleryFilterHandler) audiosCriterionHandler(audios *models.MultiCriterionInput) criterionHandlerFunc {

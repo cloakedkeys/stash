@@ -19,6 +19,8 @@ import (
 
 const (
 	galleryTable = "galleries"
+	// galleries in groups
+	groupsGalleriesTable = "groups_galleries"
 
 	galleriesFilesTable      = "galleries_files"
 	performersGalleriesTable = "performers_galleries"
@@ -158,6 +160,7 @@ type galleryRepositoryType struct {
 	tags       joinRepository
 	scenes     joinRepository
 	audios     joinRepository
+	groups     repository
 	files      filesRepository
 }
 
@@ -217,6 +220,10 @@ var (
 				idColumn:  galleryIDColumn,
 			},
 			fkColumn: audioIDColumn,
+		},
+		groups: repository{
+			tableName: groupsGalleriesTable,
+			idColumn:  galleryIDColumn,
 		},
 		files: filesRepository{
 			repository: repository{
@@ -330,6 +337,11 @@ func (qb *GalleryStore) Create(ctx context.Context, newObject *models.CreateGall
 			return err
 		}
 	}
+	if newObject.Groups.Loaded() {
+		if err := galleriesGroupsTableMgr.insertJoins(ctx, id, newObject.Groups.List()); err != nil {
+			return err
+		}
+	}
 
 	const partial = false
 	if err := qb.setCustomFields(ctx, id, newObject.CustomFields, partial); err != nil {
@@ -380,6 +392,11 @@ func (qb *GalleryStore) Update(ctx context.Context, updatedObject *models.Update
 	}
 	if updatedObject.AudioIDs.Loaded() {
 		if err := galleriesAudiosTableMgr.replaceJoins(ctx, updatedObject.ID, updatedObject.AudioIDs.List()); err != nil {
+			return err
+		}
+	}
+	if updatedObject.Groups.Loaded() {
+		if err := galleriesGroupsTableMgr.replaceJoins(ctx, updatedObject.ID, updatedObject.Groups.List()); err != nil {
 			return err
 		}
 	}
@@ -443,6 +460,11 @@ func (qb *GalleryStore) UpdatePartial(ctx context.Context, id int, partial model
 	}
 	if partial.AudioIDs != nil {
 		if err := galleriesAudiosTableMgr.modifyJoins(ctx, id, partial.AudioIDs.IDs, partial.AudioIDs.Mode); err != nil {
+			return nil, err
+		}
+	}
+	if partial.GroupIDs != nil {
+		if err := galleriesGroupsTableMgr.modifyJoins(ctx, id, partial.GroupIDs.Groups, partial.GroupIDs.Mode); err != nil {
 			return nil, err
 		}
 	}
@@ -881,6 +903,19 @@ func (qb *GalleryStore) FindBySceneID(ctx context.Context, sceneID int) ([]*mode
 	return ret, nil
 }
 
+func (qb *GalleryStore) FindByGroupID(ctx context.Context, groupID int) ([]*models.Gallery, error) {
+	sq := dialect.From(galleriesGroupsJoinTable).Select(galleriesGroupsJoinTable.Col(galleryIDColumn)).Where(
+		galleriesGroupsJoinTable.Col(groupIDColumn).Eq(groupID),
+	)
+
+	ret, err := qb.findBySubquery(ctx, sq)
+	if err != nil {
+		return nil, fmt.Errorf("getting galleries for group %d: %w", groupID, err)
+	}
+
+	return ret, nil
+}
+
 func (qb *GalleryStore) FindByAudioID(ctx context.Context, audioID int) ([]*models.Gallery, error) {
 	sq := dialect.From(audiosGalleriesJoinTable).Select(audiosGalleriesJoinTable.Col(galleryIDColumn)).Where(
 		audiosGalleriesJoinTable.Col(audioIDColumn).Eq(audioID),
@@ -1041,6 +1076,7 @@ var gallerySortOptions = sortOptions{
 	"date",
 	"file_count",
 	"file_mod_time",
+	"group_gallery_number",
 	"id",
 	"images_count",
 	"o_counter",
@@ -1113,6 +1149,9 @@ func (qb *GalleryStore) gallerySortKey(ctx context.Context, query *queryBuilder,
 	switch sort {
 	case "file_count":
 		return getCountSort(galleryTable, galleriesFilesTable, galleryIDColumn, direction)
+	case "group_gallery_number":
+		query.joinSort(groupsGalleriesTable, "gallery_group", "galleries.id = gallery_group.gallery_id")
+		return getSort("gallery_index", direction, "gallery_group")
 	case "images_count":
 		return getCountSort(galleryTable, galleriesImagesTable, galleryIDColumn, direction)
 	case "tag_count":
@@ -1219,6 +1258,24 @@ func (qb *GalleryStore) GetSceneIDs(ctx context.Context, id int) ([]int, error) 
 
 func (qb *GalleryStore) AddSceneIDs(ctx context.Context, galleryID int, sceneIDs []int) error {
 	return galleriesScenesTableMgr.insertJoins(ctx, galleryID, sceneIDs)
+}
+
+func (qb *GalleryStore) GetGroups(ctx context.Context, id int) (ret []models.GroupsGalleries, err error) {
+	ret = []models.GroupsGalleries{}
+
+	if err := galleryRepository.groups.getAll(ctx, id, func(rows *sqlx.Rows) error {
+		var ms groupsGalleriesRow
+		if err := rows.StructScan(&ms); err != nil {
+			return err
+		}
+
+		ret = append(ret, ms.resolve(id))
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	return ret, nil
 }
 
 func (qb *GalleryStore) GetAudioIDs(ctx context.Context, id int) ([]int, error) {

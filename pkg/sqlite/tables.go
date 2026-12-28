@@ -38,6 +38,7 @@ var (
 	audiosTagsJoinTable       = goqu.T(audiosTagsTable)
 	audiosPerformersJoinTable = goqu.T(performersAudiosTable)
 	audiosGroupsJoinTable     = goqu.T(groupsAudiosTable)
+	galleriesGroupsJoinTable  = goqu.T(groupsGalleriesTable)
 	audiosGalleriesJoinTable  = goqu.T(audiosGalleriesTable)
 	audiosURLsJoinTable       = goqu.T(audiosURLsTable)
 	audiosCustomFieldsTable   = goqu.T("audio_custom_fields")
@@ -314,6 +315,13 @@ var (
 	}
 
 	galleriesAudiosTableMgr = audiosGalleriesTableMgr.invert()
+
+	galleriesGroupsTableMgr = &galleriesGroupsTable{
+		table: table{
+			table:    galleriesGroupsJoinTable,
+			idColumn: galleriesGroupsJoinTable.Col(galleryIDColumn),
+		},
+	}
 
 	audiosURLsTableMgr = &orderedValueTable[string]{
 		table: table{

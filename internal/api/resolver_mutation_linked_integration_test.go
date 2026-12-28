@@ -132,6 +132,12 @@ func TestEditLinkedObjectErrorsOnDatabase(t *testing.T) {
 		{f(`audioCreate(input:{title:"x",groups:[{group_id:"%d"},{group_id:"%d"}]}) { id }`, g1.ID, g1.ID), f("creating new audio: group with id %d is listed more than once", g1.ID)},
 		{f(`bulkAudioUpdate(input:{ids:["%d"],group_ids:{ids:["%d","%d"],mode:SET}}) { id }`, au.ID, g1.ID, g1.ID), f("group with id %d is listed more than once", g1.ID)},
 		{f(`bulkAudioUpdate(input:{ids:["%d"],group_ids:{ids:["%d","%d"],mode:ADD}}) { id }`, au.ID, g2.ID, g2.ID), f("group with id %d is listed more than once", g2.ID)},
+		// a gallery's groups
+		{f(`galleryUpdate(input:{id:"%d",groups:[{group_id:"999"}]}) { id }`, gal.ID), "group with id 999 not found"},
+		{f(`galleryUpdate(input:{id:"%d",groups:[{group_id:"%d"},{group_id:"%d"}]}) { id }`, gal.ID, g1.ID, g1.ID), f("group with id %d is listed more than once", g1.ID)},
+		{f(`galleryCreate(input:{title:"x",groups:[{group_id:"%d"},{group_id:"%d"}]}) { id }`, g1.ID, g1.ID), f("group with id %d is listed more than once", g1.ID)},
+		{f(`bulkGalleryUpdate(input:{ids:["%d"],group_ids:{ids:["999"],mode:ADD}}) { id }`, gal.ID), "group with id 999 not found"},
+		{f(`bulkGalleryUpdate(input:{ids:["%d"],group_ids:{ids:["%d","%d"],mode:SET}}) { id }`, gal.ID, g1.ID, g1.ID), f("group with id %d is listed more than once", g1.ID)},
 
 		// a group's containing and sub-groups
 		{`groupCreate(input:{name:"x",containing_groups:[{group_id:"999"}]}) { id }`, "group with id 999 not found"},
@@ -208,6 +214,12 @@ func TestEditLinkedObjectErrorsOnDatabase(t *testing.T) {
 		f(`bulkSceneUpdate(input:{ids:["%d"],group_ids:{ids:["%d","%d"],mode:REMOVE}}) { id }`, sc.ID, g2.ID, g2.ID),
 		f(`audioUpdate(input:{id:"%d",groups:[{group_id:"%d"}]}) { id }`, au.ID, g1.ID),
 		f(`bulkAudioUpdate(input:{ids:["%d"],group_ids:{ids:["%d","%d"],mode:ADD}}) { id }`, au.ID, g1.ID, g1.ID),
+		f(`galleryUpdate(input:{id:"%d",groups:[{group_id:"%d",gallery_index:3}]}) { id }`, gal.ID, g1.ID),
+		f(`bulkGalleryUpdate(input:{ids:["%d"],group_ids:{ids:["%d","%d"],mode:ADD}}) { id }`, gal.ID, g1.ID, g1.ID),
+		f(`bulkGalleryUpdate(input:{ids:["%d"],group_ids:{ids:["%d"],mode:ADD}}) { id }`, gal.ID, g2.ID),
+		f(`bulkGalleryUpdate(input:{ids:["%d"],group_ids:{ids:["%d","%d"],mode:REMOVE}}) { id }`, gal.ID, g2.ID, g2.ID),
+		// an edit that doesn't send groups keeps them
+		f(`galleryUpdate(input:{id:"%d",details:"kept"}) { id }`, gal.ID),
 		// setting a group's links to the ones it has, and removing one twice
 		f(`bulkGroupUpdate(input:{ids:["%d"],containing_groups:{groups:[{group_id:"%d"}],mode:SET}}) { id }`, g3.ID, g1.ID),
 		f(`bulkGroupUpdate(input:{ids:["%d"],containing_groups:{groups:[{group_id:"%d"},{group_id:"%d"}],mode:REMOVE}}) { id }`, g3.ID, g2.ID, g2.ID),
@@ -250,6 +262,10 @@ func TestEditLinkedObjectErrorsOnDatabase(t *testing.T) {
 		audioGroups, err := db.Audio().GetGroups(ctx, au.ID)
 		require.NoError(t, err)
 		require.Equal(t, []models.GroupsAudios{{GroupID: g1.ID}}, audioGroups)
+		three := 3
+		galleryGroups, err := db.Gallery().GetGroups(ctx, gal.ID)
+		require.NoError(t, err)
+		require.Equal(t, []models.GroupsGalleries{{GroupID: g1.ID, GalleryIndex: &three}}, galleryGroups)
 		containing, err := db.Group().GetContainingGroupDescriptions(ctx, g3.ID)
 		require.NoError(t, err)
 		require.Equal(t, []models.GroupIDDescription{{GroupID: g1.ID}}, containing)

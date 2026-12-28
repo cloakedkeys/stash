@@ -352,6 +352,29 @@ func (_m *GalleryReaderWriter) FindByFolderID(ctx context.Context, folderID mode
 	return r0, r1
 }
 
+// FindByGroupID provides a mock function with given fields: ctx, groupID
+func (_m *GalleryReaderWriter) FindByGroupID(ctx context.Context, groupID int) ([]*models.Gallery, error) {
+	ret := _m.Called(ctx, groupID)
+
+	var r0 []*models.Gallery
+	if rf, ok := ret.Get(0).(func(context.Context, int) []*models.Gallery); ok {
+		r0 = rf(ctx, groupID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.Gallery)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = rf(ctx, groupID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // FindByImageID provides a mock function with given fields: ctx, imageID
 func (_m *GalleryReaderWriter) FindByImageID(ctx context.Context, imageID int) ([]*models.Gallery, error) {
 	ret := _m.Called(ctx, imageID)
@@ -552,6 +575,29 @@ func (_m *GalleryReaderWriter) GetFiles(ctx context.Context, relatedID int) ([]m
 	var r1 error
 	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
 		r1 = rf(ctx, relatedID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// GetGroups provides a mock function with given fields: ctx, id
+func (_m *GalleryReaderWriter) GetGroups(ctx context.Context, id int) ([]models.GroupsGalleries, error) {
+	ret := _m.Called(ctx, id)
+
+	var r0 []models.GroupsGalleries
+	if rf, ok := ret.Get(0).(func(context.Context, int) []models.GroupsGalleries); ok {
+		r0 = rf(ctx, id)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.GroupsGalleries)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = rf(ctx, id)
 	} else {
 		r1 = ret.Error(1)
 	}

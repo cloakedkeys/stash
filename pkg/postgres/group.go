@@ -645,6 +645,7 @@ var groupSortOptions = sortOptions{
 	"favorite",
 	"scenes_count",
 	"audios_count",
+	"galleries_count",
 	"o_counter",
 	"performer_count",
 	"sub_group_description",
@@ -709,6 +710,8 @@ func (qb *GroupStore) groupSortKey(ctx context.Context, query *queryBuilder, sor
 		return getCountSort(groupTable, groupsScenesTable, groupIDColumn, direction)
 	case "audios_count": // generic getSort won't work for this
 		return getCountSort(groupTable, groupsAudiosTable, groupIDColumn, direction)
+	case "galleries_count":
+		return getCountSort(groupTable, groupsGalleriesTable, groupIDColumn, direction)
 	case "o_counter":
 		return qb.sortByOCounter(ctx, direction)
 	case "favorite":

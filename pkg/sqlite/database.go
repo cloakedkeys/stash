@@ -45,7 +45,7 @@ const (
 	stampBusyTimeout = time.Second
 )
 
-var appSchemaVersion uint = 115
+var appSchemaVersion uint = 119
 
 //go:embed migrations/*.sql
 var migrationsBox embed.FS

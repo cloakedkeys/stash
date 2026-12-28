@@ -529,6 +529,8 @@ input GroupFilterType {
   sub_group_count: IntCriterionInput
   "Filter by number of scenes the group has"
   scene_count: IntCriterionInput
+  "Filter by number of galleries the group has"
+  gallery_count: IntCriterionInput
 
   "Filter by related scenes that meet this criteria"
   scenes_filter: SceneFilterType
@@ -651,6 +653,8 @@ input GalleryFilterType {
   audios: MultiCriterionInput
   "Filter to only include galleries with this studio"
   studios: HierarchicalMultiCriterionInput
+  "Filter to only include galleries in these groups"
+  groups: HierarchicalMultiCriterionInput
   "Filter to only include galleries with these tags"
   tags: HierarchicalMultiCriterionInput
   "Filter by tag count"
