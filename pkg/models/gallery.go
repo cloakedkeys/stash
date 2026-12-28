@@ -36,6 +36,8 @@ type GalleryFilterType struct {
 	Audios *MultiCriterionInput `json:"audios"`
 	// Filter to only include galleries with this studio
 	Studios *HierarchicalMultiCriterionInput `json:"studios"`
+	// Filter to only include galleries in these groups
+	Groups *HierarchicalMultiCriterionInput `json:"groups"`
 	// Filter to only include galleries with these tags
 	Tags *HierarchicalMultiCriterionInput `json:"tags"`
 	// Filter by tag count
@@ -81,6 +83,11 @@ type GalleryFilterType struct {
 	CustomFields []CustomFieldCriterionInput `json:"custom_fields"`
 }
 
+type GalleryGroupInput struct {
+	GroupID      string `json:"group_id"`
+	GalleryIndex *int   `json:"gallery_index"`
+}
+
 type GalleryUpdateInput struct {
 	Favorite         *bool    `json:"favorite"`
 	ClientMutationID *string  `json:"clientMutationId"`
@@ -99,6 +106,8 @@ type GalleryUpdateInput struct {
 	TagIds           []string `json:"tag_ids"`
 	PerformerIds     []string `json:"performer_ids"`
 	PrimaryFileID    *string  `json:"primary_file_id"`
+
+	Groups []GalleryGroupInput `json:"groups"`
 
 	CustomFields *CustomFieldsInput `json:"custom_fields"`
 

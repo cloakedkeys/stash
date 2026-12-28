@@ -92,6 +92,52 @@ func (s GroupsAudios) Equal(o GroupsAudios) bool {
 		(o.AudioIndex != nil && s.AudioIndex != nil && *o.AudioIndex == *s.AudioIndex))
 }
 
+// Gallery
+type GroupsGalleries struct {
+	GroupID      int  `json:"group_id"`
+	GalleryIndex *int `json:"gallery_index"`
+}
+
+func (s GroupsGalleries) GalleryGroupInput() GalleryGroupInput {
+	return GalleryGroupInput{
+		GroupID:      strconv.Itoa(s.GroupID),
+		GalleryIndex: s.GalleryIndex,
+	}
+}
+
+func (s GroupsGalleries) Equal(o GroupsGalleries) bool {
+	return o.GroupID == s.GroupID && ((o.GalleryIndex == nil && s.GalleryIndex == nil) ||
+		(o.GalleryIndex != nil && s.GalleryIndex != nil && *o.GalleryIndex == *s.GalleryIndex))
+}
+
+type UpdateGroupIDsGallery struct {
+	Groups []GroupsGalleries      `json:"groups"`
+	Mode   RelationshipUpdateMode `json:"mode"`
+}
+
+func (u *UpdateGroupIDsGallery) GroupInputs() []GalleryGroupInput {
+	if u == nil {
+		return nil
+	}
+
+	ret := make([]GalleryGroupInput, 0, len(u.Groups))
+	for _, id := range u.Groups {
+		ret = append(ret, id.GalleryGroupInput())
+	}
+
+	return ret
+}
+
+func (u *UpdateGroupIDsGallery) AddUnique(v GroupsGalleries) {
+	for _, vv := range u.Groups {
+		if vv.GroupID == v.GroupID {
+			return
+		}
+	}
+
+	u.Groups = append(u.Groups, v)
+}
+
 type UpdateGroupIDsAudio struct {
 	Groups []GroupsAudios         `json:"groups"`
 	Mode   RelationshipUpdateMode `json:"mode"`

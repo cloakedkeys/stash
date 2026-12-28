@@ -32,10 +32,12 @@ type Group {
   back_image_path: String # Resolver
   scene_count(depth: Int): Int! # Resolver
   audio_count(depth: Int): Int! # Resolver
+  gallery_count(depth: Int): Int! # Resolver
   performer_count(depth: Int): Int! # Resolver
   sub_group_count(depth: Int): Int! # Resolver
   scenes: [Scene!]!
   audios: [Audio!]!
+  galleries: [Gallery!]!
   o_counter: Int # Resolver
   custom_fields: Map!
 }

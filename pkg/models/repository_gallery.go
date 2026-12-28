@@ -21,6 +21,7 @@ type GalleryFinder interface {
 	FindByFolderID(ctx context.Context, folderID FolderID) ([]*Gallery, error)
 	FindBySceneID(ctx context.Context, sceneID int) ([]*Gallery, error)
 	FindByAudioID(ctx context.Context, audioID int) ([]*Gallery, error)
+	FindByGroupID(ctx context.Context, groupID int) ([]*Gallery, error)
 	FindByImageID(ctx context.Context, imageID int) ([]*Gallery, error)
 	FindUserGalleryByTitle(ctx context.Context, title string) ([]*Gallery, error)
 }
@@ -75,6 +76,7 @@ type GalleryReader interface {
 	AudioIDLoader
 	PerformerIDLoader
 	TagIDLoader
+	GalleryGroupLoader
 	FileLoader
 	CustomFieldsReader
 

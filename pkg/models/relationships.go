@@ -44,6 +44,10 @@ type AudioGroupLoader interface {
 	GetGroups(ctx context.Context, id int) ([]GroupsAudios, error)
 }
 
+type GalleryGroupLoader interface {
+	GetGroups(ctx context.Context, id int) ([]GroupsGalleries, error)
+}
+
 type SceneGroupLoader interface {
 	GetGroups(ctx context.Context, id int) ([]GroupsScenes, error)
 }
@@ -287,6 +291,77 @@ func (r *RelatedGroupsAudio) load(fn func() ([]GroupsAudios, error)) error {
 
 	if ids == nil {
 		ids = []GroupsAudios{}
+	}
+
+	r.list = ids
+
+	return nil
+}
+
+// Gallery
+// RelatedGroupsGallery represents a list of related Groups.
+type RelatedGroupsGallery struct {
+	list []GroupsGalleries
+}
+
+// NewRelatedGroups returns a loaded RelateGroups object with the provided groups.
+// Loaded will return true when called on the returned object if the provided slice is not nil.
+func NewRelatedGroupsGallery(list []GroupsGalleries) RelatedGroupsGallery {
+	return RelatedGroupsGallery{
+		list: list,
+	}
+}
+
+// Loaded returns true if the relationship has been loaded.
+func (r RelatedGroupsGallery) Loaded() bool {
+	return r.list != nil
+}
+
+func (r RelatedGroupsGallery) mustLoaded() {
+	if !r.Loaded() {
+		panic("list has not been loaded")
+	}
+}
+
+// List returns the related Groups. Panics if the relationship has not been loaded.
+func (r RelatedGroupsGallery) List() []GroupsGalleries {
+	r.mustLoaded()
+
+	return r.list
+}
+
+// Add adds the provided ids to the list. Panics if the relationship has not been loaded.
+func (r *RelatedGroupsGallery) Add(groups ...GroupsGalleries) {
+	r.mustLoaded()
+
+	r.list = append(r.list, groups...)
+}
+
+// ForID returns the GroupsGalleries object for the given group ID. Returns nil if not found.
+func (r *RelatedGroupsGallery) ForID(id int) *GroupsGalleries {
+	r.mustLoaded()
+
+	for _, v := range r.list {
+		if v.GroupID == id {
+			return &v
+		}
+	}
+
+	return nil
+}
+
+func (r *RelatedGroupsGallery) load(fn func() ([]GroupsGalleries, error)) error {
+	if r.Loaded() {
+		return nil
+	}
+
+	ids, err := fn()
+	if err != nil {
+		return err
+	}
+
+	if ids == nil {
+		ids = []GroupsGalleries{}
 	}
 
 	r.list = ids

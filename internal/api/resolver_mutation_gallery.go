@@ -85,6 +85,18 @@ func (r *mutationResolver) GalleryCreate(ctx context.Context, input GalleryCreat
 	if err != nil {
 		return nil, fmt.Errorf("converting scene ids: %w", err)
 	}
+	if len(input.Groups) > 0 {
+		groups := make([]models.GalleryGroupInput, 0, len(input.Groups))
+		for _, g := range input.Groups {
+			if g != nil {
+				groups = append(groups, *g)
+			}
+		}
+		newGallery.Groups, err = translator.relatedGroupsGallery(groups)
+		if err != nil {
+			return nil, fmt.Errorf("converting groups: %w", err)
+		}
+	}
 
 	if input.Urls != nil {
 		newGallery.URLs = models.NewRelatedStrings(stringslice.TrimSpace(input.Urls))
@@ -269,6 +281,10 @@ func (r *mutationResolver) galleryUpdate(ctx context.Context, input models.Galle
 	if err != nil {
 		return nil, fmt.Errorf("converting scene ids: %w", err)
 	}
+	updatedGallery.GroupIDs, err = translator.updateGroupIDsGallery(input.Groups, "groups")
+	if err != nil {
+		return nil, fmt.Errorf("converting groups: %w", err)
+	}
 
 	if input.CustomFields != nil {
 		updatedGallery.CustomFields, err = handleUpdateCustomFields(*input.CustomFields)
@@ -338,6 +354,10 @@ func (r *mutationResolver) BulkGalleryUpdate(ctx context.Context, input BulkGall
 	updatedGallery.SceneIDs, err = translator.updateIdsBulk(input.SceneIds, "scene_ids")
 	if err != nil {
 		return nil, fmt.Errorf("converting scene ids: %w", err)
+	}
+	updatedGallery.GroupIDs, err = translator.updateGroupIDsBulkGallery(input.GroupIds, "group_ids")
+	if err != nil {
+		return nil, fmt.Errorf("converting group ids: %w", err)
 	}
 
 	if input.CustomFields != nil {

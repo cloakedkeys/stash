@@ -990,6 +990,139 @@ func (t *audiosGroupsTable) modifyJoins(ctx context.Context, id int, v []models.
 	return nil
 }
 
+type galleriesGroupsTable struct {
+	table
+}
+
+type groupsGalleriesRow struct {
+	GalleryID    null.Int `db:"gallery_id"`
+	GroupID      null.Int `db:"group_id"`
+	GalleryIndex null.Int `db:"gallery_index"`
+}
+
+func (r groupsGalleriesRow) resolve(galleryID int) models.GroupsGalleries {
+	return models.GroupsGalleries{
+		GroupID:      int(r.GroupID.Int64),
+		GalleryIndex: nullIntPtr(r.GalleryIndex),
+	}
+}
+
+func (t *galleriesGroupsTable) get(ctx context.Context, id int) ([]models.GroupsGalleries, error) {
+	if idOutOfRange(id) {
+		return nil, nil
+	}
+
+	q := dialect.Select("group_id", "gallery_index").From(t.table.table).Prepared(true).Where(t.idColumn.Eq(id))
+
+	const single = false
+	var ret []models.GroupsGalleries
+	if err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
+		var v groupsGalleriesRow
+		if err := rows.StructScan(&v); err != nil {
+			return err
+		}
+
+		ret = append(ret, v.resolve(id))
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("getting gallery groups from %s: %w", t.table.table.GetTable(), err)
+	}
+
+	return ret, nil
+}
+
+func (t *galleriesGroupsTable) insertJoin(ctx context.Context, id int, v models.GroupsGalleries) (sql.Result, error) {
+	q := dialect.Insert(t.table.table).Cols(t.idColumn.GetCol(), "group_id", "gallery_index").Vals(
+		goqu.Vals{id, v.GroupID, intFromPtr(v.GalleryIndex)},
+	)
+	ret, err := exec(ctx, q)
+	if err != nil {
+		if isForeignKeyError(err) {
+			return nil, foreignKeyNotFoundError("group_id", v.GroupID)
+		}
+		// a group the list gave twice is already there
+		if isPrimaryKeyError(err, "groups_galleries") {
+			return nil, fmt.Errorf("group with id %d is listed more than once", v.GroupID)
+		}
+		return nil, fmt.Errorf("inserting into %s: %w", t.table.table.GetTable(), err)
+	}
+
+	return ret, nil
+}
+
+func (t *galleriesGroupsTable) insertJoins(ctx context.Context, id int, v []models.GroupsGalleries) error {
+	for _, fk := range v {
+		if _, err := t.insertJoin(ctx, id, fk); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (t *galleriesGroupsTable) replaceJoins(ctx context.Context, id int, v []models.GroupsGalleries) error {
+	if err := t.destroy(ctx, []int{id}); err != nil {
+		return err
+	}
+
+	return t.insertJoins(ctx, id, v)
+}
+
+func (t *galleriesGroupsTable) addJoins(ctx context.Context, id int, v []models.GroupsGalleries) error {
+	// get existing foreign keys
+	fks, err := t.get(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	// only add values that are not already present
+	var filtered []models.GroupsGalleries
+	for _, vv := range v {
+		found := false
+
+		for _, e := range fks {
+			if vv.GroupID == e.GroupID {
+				found = true
+				break
+			}
+		}
+
+		if !found {
+			filtered = append(filtered, vv)
+		}
+	}
+	return t.insertJoins(ctx, id, filtered)
+}
+
+func (t *galleriesGroupsTable) destroyJoins(ctx context.Context, id int, v []models.GroupsGalleries) error {
+	for _, vv := range v {
+		q := dialect.Delete(t.table.table).Where(
+			t.idColumn.Eq(id),
+			t.table.table.Col("group_id").Eq(vv.GroupID),
+		)
+
+		if _, err := exec(ctx, q); err != nil {
+			return fmt.Errorf("destroying %s: %w", t.table.table.GetTable(), err)
+		}
+	}
+
+	return nil
+}
+
+func (t *galleriesGroupsTable) modifyJoins(ctx context.Context, id int, v []models.GroupsGalleries, mode models.RelationshipUpdateMode) error {
+	switch mode {
+	case models.RelationshipUpdateModeSet:
+		return t.replaceJoins(ctx, id, v)
+	case models.RelationshipUpdateModeAdd:
+		return t.addJoins(ctx, id, v)
+	case models.RelationshipUpdateModeRemove:
+		return t.destroyJoins(ctx, id, v)
+	}
+
+	return nil
+}
+
 type imageGalleriesTable struct {
 	joinTable
 }

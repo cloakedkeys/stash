@@ -118,6 +118,37 @@ func (r *galleryResolver) Audios(ctx context.Context, obj *models.Gallery) (ret 
 	return withoutNil(ret), firstError(errs)
 }
 
+func (r *galleryResolver) Groups(ctx context.Context, obj *models.Gallery) (ret []*GalleryGroup, err error) {
+	if !obj.Groups.Loaded() {
+		if err := r.withReadTxn(ctx, func(ctx context.Context) error {
+			return obj.LoadGroups(ctx, r.repository.Gallery)
+		}); err != nil {
+			return nil, err
+		}
+	}
+
+	loader := loaders.From(ctx).GroupByID
+
+	ret = []*GalleryGroup{}
+	for _, gg := range obj.Groups.List() {
+		group, err := loader.Load(gg.GroupID)
+		if err != nil {
+			return nil, err
+		}
+		// one the library limit hides
+		if group == nil {
+			continue
+		}
+
+		ret = append(ret, &GalleryGroup{
+			Group:        group,
+			GalleryIndex: gg.GalleryIndex,
+		})
+	}
+
+	return ret, nil
+}
+
 func (r *galleryResolver) Studio(ctx context.Context, obj *models.Gallery) (ret *models.Studio, err error) {
 	if obj.StudioID == nil {
 		return nil, nil

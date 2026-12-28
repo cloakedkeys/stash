@@ -39,6 +39,8 @@ type Gallery struct {
 	AudioIDs     RelatedIDs     `json:"audio_ids"`
 	TagIDs       RelatedIDs     `json:"tag_ids"`
 	PerformerIDs RelatedIDs     `json:"performer_ids"`
+
+	Groups RelatedGroupsGallery `json:"groups"`
 }
 
 func NewGallery() Gallery {
@@ -89,6 +91,7 @@ type GalleryPartial struct {
 	AudioIDs      *UpdateIDs
 	TagIDs        *UpdateIDs
 	PerformerIDs  *UpdateIDs
+	GroupIDs      *UpdateGroupIDsGallery
 	PrimaryFileID *FileID
 
 	CustomFields CustomFieldsInput
@@ -149,6 +152,12 @@ func (g *Gallery) LoadAudioIDs(ctx context.Context, l AudioIDLoader) error {
 	})
 }
 
+func (g *Gallery) LoadGroups(ctx context.Context, l GalleryGroupLoader) error {
+	return g.Groups.load(func() ([]GroupsGalleries, error) {
+		return l.GetGroups(ctx, g.ID)
+	})
+}
+
 func (g *Gallery) LoadPerformerIDs(ctx context.Context, l PerformerIDLoader) error {
 	return g.PerformerIDs.load(func() ([]int, error) {
 		return l.GetPerformerIDs(ctx, g.ID)
@@ -184,6 +193,7 @@ func (s GalleryPartial) UpdateInput(id int) GalleryUpdateInput {
 		StudioID:     s.StudioID.StringPtr(),
 		TagIds:       s.TagIDs.IDStrings(),
 		PerformerIds: s.PerformerIDs.IDStrings(),
+		Groups:       s.GroupIDs.GroupInputs(),
 	}
 
 	return ret

@@ -4,6 +4,11 @@ type GalleryPathsType {
 }
 
 "Gallery type"
+type GalleryGroup {
+  group: Group!
+  gallery_index: Int
+}
+
 type Gallery {
   "The current user's favourite"
   favorite: Boolean!
@@ -28,6 +33,7 @@ type Gallery {
   chapters: [GalleryChapter!]!
   scenes: [Scene!]!
   audios: [Audio!]!
+  groups: [GalleryGroup!]!
   studio: Studio
   image_count: Int!
   tags: [Tag!]!
@@ -38,6 +44,11 @@ type Gallery {
   paths: GalleryPathsType! # Resolver
   custom_fields: Map!
   image(index: Int!): Image!
+}
+
+input GalleryGroupInput {
+  group_id: ID!
+  gallery_index: Int
 }
 
 input GalleryCreateInput {
@@ -54,6 +65,7 @@ input GalleryCreateInput {
   organized: Boolean @hasRole(role: ADMIN)
   scene_ids: [ID!]
   audio_ids: [ID!]
+  groups: [GalleryGroupInput!]
   studio_id: ID
   tag_ids: [ID!]
   performer_ids: [ID!]
@@ -77,6 +89,7 @@ input GalleryUpdateInput {
   organized: Boolean @hasRole(role: ADMIN)
   scene_ids: [ID!]
   audio_ids: [ID!]
+  groups: [GalleryGroupInput!]
   studio_id: ID
   tag_ids: [ID!]
   performer_ids: [ID!]
@@ -101,6 +114,7 @@ input BulkGalleryUpdateInput {
   organized: Boolean @hasRole(role: ADMIN)
   scene_ids: BulkUpdateIds
   audio_ids: BulkUpdateIds
+  group_ids: BulkUpdateIds
   studio_id: ID
   tag_ids: BulkUpdateIds
   performer_ids: BulkUpdateIds

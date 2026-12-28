@@ -428,6 +428,70 @@ func (t changesetTranslator) relatedGroupsAudio(value []models.AudioGroupInput) 
 	return models.NewRelatedGroupsAudio(groupsAudios), nil
 }
 
+func groupsGalleryFromGroupInput(input []models.GalleryGroupInput) ([]models.GroupsGalleries, error) {
+	ret := make([]models.GroupsGalleries, len(input))
+
+	for i, v := range input {
+		mID, err := strconv.Atoi(v.GroupID)
+		if err != nil {
+			return nil, fmt.Errorf("invalid group ID: %s", v.GroupID)
+		}
+
+		ret[i] = models.GroupsGalleries{
+			GroupID:      mID,
+			GalleryIndex: v.GalleryIndex,
+		}
+	}
+
+	return ret, nil
+}
+
+func (t changesetTranslator) relatedGroupsGallery(value []models.GalleryGroupInput) (models.RelatedGroupsGallery, error) {
+	groupsGalleries, err := groupsGalleryFromGroupInput(value)
+	if err != nil {
+		return models.RelatedGroupsGallery{}, err
+	}
+
+	return models.NewRelatedGroupsGallery(groupsGalleries), nil
+}
+
+func (t changesetTranslator) updateGroupIDsGallery(value []models.GalleryGroupInput, field string) (*models.UpdateGroupIDsGallery, error) {
+	if !t.hasField(field) {
+		return nil, nil
+	}
+
+	groupsGalleries, err := groupsGalleryFromGroupInput(value)
+	if err != nil {
+		return nil, err
+	}
+
+	return &models.UpdateGroupIDsGallery{
+		Groups: groupsGalleries,
+		Mode:   models.RelationshipUpdateModeSet,
+	}, nil
+}
+
+func (t changesetTranslator) updateGroupIDsBulkGallery(value *BulkUpdateIds, field string) (*models.UpdateGroupIDsGallery, error) {
+	if !t.hasField(field) || value == nil {
+		return nil, nil
+	}
+
+	ids, err := stringslice.StringSliceToIntSlice(value.Ids)
+	if err != nil {
+		return nil, fmt.Errorf("converting ids [%v]: %w", value.Ids, err)
+	}
+
+	groups := make([]models.GroupsGalleries, len(ids))
+	for i, id := range ids {
+		groups[i] = models.GroupsGalleries{GroupID: id}
+	}
+
+	return &models.UpdateGroupIDsGallery{
+		Groups: groups,
+		Mode:   value.Mode,
+	}, nil
+}
+
 func (t changesetTranslator) updateGroupIDsFromMovies(value []models.SceneMovieInput, field string) (*models.UpdateGroupIDs, error) {
 	if !t.hasField(field) {
 		return nil, nil
