@@ -39,6 +39,7 @@ interface IProps {
 const CLASSNAME = "StashBoxIDSearchModal";
 const CLASSNAME_LIST = `${CLASSNAME}-list`;
 const CLASSNAME_LIST_CONTAINER = `${CLASSNAME_LIST}-container`;
+const CLASSNAME_ITEM = `${CLASSNAME}-item`;
 
 interface IHasRemoteSiteID {
   remote_site_id?: string | null;
@@ -416,8 +417,14 @@ export const StashBoxIDSearchModal: React.FC<IProps> = ({
         </div>
         <ul className={CLASSNAME_LIST} style={{ listStyleType: "none" }}>
           {results.map((item, i) => (
-            <li key={i} onClick={() => handleItemClick(item)}>
-              {renderResultItem(item)}
+            <li key={item.remote_site_id ?? i}>
+              <button
+                type="button"
+                className={CLASSNAME_ITEM}
+                onClick={() => handleItemClick(item)}
+              >
+                {renderResultItem(item)}
+              </button>
             </li>
           ))}
         </ul>
