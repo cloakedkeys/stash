@@ -458,6 +458,9 @@ func (qb *SceneStore) UpdatePartial(ctx context.Context, id int, partial models.
 		if err := scenesStashIDsTableMgr.modifyJoins(ctx, id, partial.StashIDs.StashIDs, partial.StashIDs.Mode); err != nil {
 			return nil, err
 		}
+		if err := qb.removeAppliedRejections(ctx, id); err != nil {
+			return nil, err
+		}
 	}
 	if partial.GroupIDs != nil {
 		if err := scenesGroupsTableMgr.modifyJoins(ctx, id, partial.GroupIDs.Groups, partial.GroupIDs.Mode); err != nil {
@@ -522,6 +525,9 @@ func (qb *SceneStore) Update(ctx context.Context, updatedObject *models.Scene) e
 
 	if updatedObject.StashIDs.Loaded() {
 		if err := scenesStashIDsTableMgr.replaceJoins(ctx, updatedObject.ID, updatedObject.StashIDs.List()); err != nil {
+			return err
+		}
+		if err := qb.removeAppliedRejections(ctx, updatedObject.ID); err != nil {
 			return err
 		}
 	}

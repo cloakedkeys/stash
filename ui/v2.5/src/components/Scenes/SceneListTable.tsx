@@ -135,7 +135,7 @@ export const SceneListTable: React.FC<ISceneListTableProps> = (
       {scene.groups.map((sceneGroup) => (
         <li key={sceneGroup.group.id}>
           <Link to={NavUtils.makeGroupScenesUrl(sceneGroup.group)}>
-            <span className="ellips-data">{sceneGroup.group.name}</span>
+            <span>{sceneGroup.group.name}</span>
           </Link>
         </li>
       ))}

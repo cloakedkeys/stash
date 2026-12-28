@@ -624,6 +624,18 @@ export const queryFindTagsForSelect = (filter: ListFilterModel) =>
     },
   });
 
+// finds the tags with this name or alias
+export const queryFindTagsByName = (name: string) => {
+  const equals = { value: name, modifier: GQL.CriterionModifier.Equals };
+  return client.query<GQL.FindTagsForSelectQuery>({
+    query: GQL.FindTagsForSelectDocument,
+    variables: {
+      filter: { per_page: -1 },
+      tag_filter: { name: equals, OR: { aliases: equals } },
+    },
+  });
+};
+
 export const useFindSavedFilter = (id: string) =>
   GQL.useFindSavedFilterQuery({
     variables: { id },
@@ -1862,6 +1874,32 @@ export const useImagesDestroy = (input: GQL.ImagesDestroyInput) =>
         const obj = { __typename: "Image", id };
         deleteObject(cache, obj, GQL.FindImageDocument);
       }
+
+      evictTypeFields(cache, imageMutationImpactedTypeFields);
+      evictQueries(cache, [
+        ...imageMutationImpactedQueries,
+        GQL.StatsDocument, // images size, images count
+      ]);
+    },
+  });
+
+export const mutateImagesMerge = (input: GQL.ImagesMergeInput) =>
+  client.mutate<GQL.ImagesMergeMutation>({
+    mutation: GQL.ImagesMergeDocument,
+    variables: { input },
+    update(cache, result) {
+      if (!result.data?.imagesMerge) return;
+
+      const source = Array.isArray(input.source)
+        ? input.source
+        : [input.source];
+      for (const id of source) {
+        const obj = { __typename: "Image", id };
+        deleteObject(cache, obj, GQL.FindImageDocument);
+      }
+      cache.evict({
+        id: cache.identify({ __typename: "Image", id: input.destination }),
+      });
 
       evictTypeFields(cache, imageMutationImpactedTypeFields);
       evictQueries(cache, [
