@@ -95,7 +95,7 @@ export function usePlayedFile(scene: GQL.SceneDataFragment | undefined) {
   const playedFileID = isValid ? chosen!.fileID : primaryID;
   const isOther = playedFileID !== primaryID;
 
-  const { data } = GQL.useSceneFileStreamsQuery({
+  const { data, error } = GQL.useSceneFileStreamsQuery({
     skip: !isOther,
     variables: { id: scene?.id ?? "", file_id: playedFileID ?? "" },
   });
@@ -112,7 +112,8 @@ export function usePlayedFile(scene: GQL.SceneDataFragment | undefined) {
   shown.current = nextShownFile(shown.current, {
     scene,
     playerScene,
-    ready: !isOther || !!data,
+    // if the streams can't be loaded, the main file plays, as before
+    ready: !isOther || !!data || !!error,
     choice: isValid ? chosen : undefined,
   });
 

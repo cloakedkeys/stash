@@ -12,6 +12,8 @@ const hooks = vi.hoisted(() => ({
   loaded: new Set<string>(),
   // like Apollo, the same result object on each render
   results: new Map<string, unknown>(),
+  // the streams of each file that failed to load
+  failed: new Set<string>(),
 }));
 
 vi.mock("react", async (importOriginal) => {
@@ -49,6 +51,10 @@ vi.mock("src/core/generated-graphql", async (importOriginal) => ({
     skip: boolean;
     variables: { file_id: string };
   }) => ({
+    error:
+      !skip && hooks.failed.has(variables.file_id)
+        ? new Error("no streams")
+        : undefined,
     data: (() => {
       const id = variables.file_id;
       if (skip || !hooks.loaded.has(id)) return undefined;
@@ -84,6 +90,7 @@ describe("playing another file", () => {
     hooks.slots = [];
     hooks.loaded = new Set();
     hooks.results = new Map();
+    hooks.failed = new Set();
     hooks.position = 0;
   });
 
@@ -123,6 +130,20 @@ describe("playing another file", () => {
     const loaded = render(scene);
     expect(streamOf(loaded.playerScene)).toBe("c");
     expect(loaded.startTime).toBe(20);
+  });
+
+  it("plays the main file if the streams of the chosen one fail", () => {
+    const scene = makeScene();
+    hooks.loaded.add("b");
+    render(scene).playFile("b");
+    expect(streamOf(render(scene).playerScene)).toBe("b");
+
+    hooks.failed.add("c");
+    hooks.position = 40;
+    render(scene).playFile("c");
+    const ret = render(scene);
+    expect(ret.playerScene).toBe(scene);
+    expect(ret.startTime).toBe(40);
   });
 
   it("forgets the start time when the scene is loaded again", () => {
