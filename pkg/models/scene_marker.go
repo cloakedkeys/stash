@@ -7,8 +7,10 @@ type SceneMarkerFilterType struct {
 	Tags *HierarchicalMultiCriterionInput `json:"tags"`
 	// Filter to only include scene markers attached to a scene with these tags
 	SceneTags *HierarchicalMultiCriterionInput `json:"scene_tags"`
-	// Filter to only include scene markers with these performers
+	// Filter to only include scene markers whose scene has these performers
 	Performers *MultiCriterionInput `json:"performers"`
+	// Filter to only include scene markers that have these performers of their own
+	MarkerPerformers *MultiCriterionInput `json:"marker_performers"`
 	// Filter to only include scene markers from these scenes
 	Scenes *MultiCriterionInput `json:"scenes"`
 	// Filter by duration (in seconds)

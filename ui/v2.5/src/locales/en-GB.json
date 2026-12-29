@@ -1851,6 +1851,8 @@
   },
   "performer_tags": "Performer Tags",
   "performers": "Performers",
+  "performers_marker": "Performers (marker)",
+  "performers_scene": "Performers (scene)",
   "photographer": "Photographer",
   "piercings": "Piercings",
   "play_count": "Play Count",

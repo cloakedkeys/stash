@@ -7,9 +7,12 @@ import { MarkerWallPanel } from "src/components/Wall/WallPanel";
 import { PrimaryTags } from "./PrimaryTags";
 import { useCanModify } from "src/hooks/CurrentUser";
 import { SceneMarkerForm } from "./SceneMarkerForm";
+import { Performer } from "src/components/Performers/PerformerSelect";
 
 interface ISceneMarkersPanelProps {
   sceneId: string;
+  // the scene's performers, listed first when picking a marker's performers
+  scenePerformers?: Performer[];
   isVisible: boolean;
   onClickMarker: (marker: GQL.SceneMarkerDataFragment) => void;
   onLoopMarker: (marker: GQL.SceneMarkerDataFragment) => void;
@@ -17,6 +20,7 @@ interface ISceneMarkersPanelProps {
 
 export const SceneMarkersPanel: React.FC<ISceneMarkersPanelProps> = ({
   sceneId,
+  scenePerformers,
   isVisible,
   onClickMarker,
   onLoopMarker,
@@ -58,6 +62,7 @@ export const SceneMarkersPanel: React.FC<ISceneMarkersPanelProps> = ({
       <SceneMarkerForm
         sceneID={sceneId}
         marker={editingMarker}
+        scenePerformers={scenePerformers}
         onClose={closeEditor}
       />
     );

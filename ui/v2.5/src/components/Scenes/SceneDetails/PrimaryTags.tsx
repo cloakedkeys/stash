@@ -5,6 +5,7 @@ import { Button, Badge, Card } from "react-bootstrap";
 import TextUtils from "src/utils/text";
 import { markerTitle } from "src/core/markers";
 import { useConfigurationContext } from "src/hooks/Config";
+import { PerformerLink } from "src/components/Shared/TagLink";
 
 interface IPrimaryTags {
   sceneMarkers: GQL.SceneMarkerDataFragment[];
@@ -42,6 +43,13 @@ export const PrimaryTags: React.FC<IPrimaryTags> = ({
           {tag.name}
         </Badge>
       ));
+      const performers = marker.performers.map((performer) => (
+        <PerformerLink
+          key={performer.id}
+          performer={performer}
+          linkType="marker_performer"
+        />
+      ));
 
       return (
         <div key={marker.id}>
@@ -78,6 +86,11 @@ export const PrimaryTags: React.FC<IPrimaryTags> = ({
             )}
           </div>
           <div className="card-section centered">{tags}</div>
+          {performers.length > 0 && (
+            <div className="card-section centered marker-performers">
+              {performers}
+            </div>
+          )}
         </div>
       );
     });

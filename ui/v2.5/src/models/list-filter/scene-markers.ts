@@ -1,4 +1,7 @@
-import { PerformersCriterionOption } from "./criteria/performers";
+import {
+  MarkerPerformersCriterionOption,
+  ScenePerformersCriterionOption,
+} from "./criteria/performers";
 import { MarkersScenesCriterionOption } from "./criteria/scenes";
 import { SceneTagsCriterionOption, TagsCriterionOption } from "./criteria/tags";
 import { ListFilterOptions } from "./filter-options";
@@ -71,7 +74,8 @@ const criterionOptions = [
   TagsCriterionOption,
   MarkersScenesCriterionOption,
   SceneTagsCriterionOption,
-  PerformersCriterionOption,
+  ScenePerformersCriterionOption,
+  MarkerPerformersCriterionOption,
   createNullDurationCriterionOption("duration"),
   createMandatoryTimestampCriterionOption("created_at"),
   createMandatoryTimestampCriterionOption("updated_at"),

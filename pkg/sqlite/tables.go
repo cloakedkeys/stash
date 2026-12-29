@@ -32,7 +32,8 @@ var (
 	scenesLockedFieldsJoinTable = goqu.T(scenesLockedFieldsTable)
 	scenesCustomFieldsTable     = goqu.T("scene_custom_fields")
 
-	sceneMarkersTagsJoinTable = goqu.T(sceneMarkersTagsTable)
+	sceneMarkersTagsJoinTable       = goqu.T(sceneMarkersTagsTable)
+	sceneMarkersPerformersJoinTable = goqu.T(sceneMarkersPerformersTable)
 
 	audiosFilesJoinTable      = goqu.T(audiosFilesTable)
 	audiosTagsJoinTable       = goqu.T(audiosTagsTable)
@@ -191,6 +192,14 @@ var (
 		fkColumn:     sceneMarkersTagsJoinTable.Col(tagIDColumn),
 		foreignTable: tagTableMgr,
 		orderBy:      tagTableSort,
+	}
+
+	sceneMarkersPerformersTableMgr = &joinTable{
+		table: table{
+			table:    sceneMarkersPerformersJoinTable,
+			idColumn: sceneMarkersPerformersJoinTable.Col(sceneMarkerIDColumn),
+		},
+		fkColumn: sceneMarkersPerformersJoinTable.Col(performerIDColumn),
 	}
 
 	scenesFilesTableMgr = &sceneFilesTable{relatedFilesTable{

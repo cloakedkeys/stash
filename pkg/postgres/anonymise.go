@@ -134,6 +134,8 @@ func (db *Anonymiser) fetchAll(ctx context.Context) error {
 		goqu.I(savedFilterTable),
 		goqu.I(sceneMarkerTable),
 		goqu.I("scene_markers_tags"),
+		goqu.I(sceneMarkersPerformersTable),
+		goqu.I("scene_markers_user_data"),
 		goqu.I(scenesURLsTable),
 		goqu.I(sceneTable),
 		goqu.I(scenesFilesTable),

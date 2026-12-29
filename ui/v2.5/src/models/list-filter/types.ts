@@ -145,6 +145,7 @@ export type CriterionType =
   | "studio_tags"
   | "tag_count"
   | "performers"
+  | "marker_performers"
   | "studios"
   | "scenes"
   | "groups"

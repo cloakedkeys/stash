@@ -34,6 +34,7 @@ const markers = [
     end_seconds: null,
     primary_tag: { id: "1", name: "Kiss" },
     tags: [{ id: "2", name: "Hug" }],
+    performers: [{ id: "5", name: "Someone" }],
   },
   {
     id: "11",
@@ -42,6 +43,7 @@ const markers = [
     end_seconds: 42.25,
     primary_tag: { id: "2", name: "Hug" },
     tags: [],
+    performers: [],
   },
 ];
 
@@ -173,6 +175,7 @@ describe("split page marker copy", () => {
         end_seconds: null,
         primary_tag_id: "1",
         tag_ids: ["2"],
+        performer_ids: ["5"],
       },
       {
         scene_id: "9",
@@ -181,6 +184,7 @@ describe("split page marker copy", () => {
         end_seconds: 42.25,
         primary_tag_id: "2",
         tag_ids: [],
+        performer_ids: [],
       },
     ]);
     expect(page.push).toHaveBeenCalledWith("/scenes/9");

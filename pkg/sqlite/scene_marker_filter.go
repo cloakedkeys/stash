@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/stashapp/stash/pkg/librarylimit"
 	"github.com/stashapp/stash/pkg/models"
 )
 
@@ -40,6 +41,7 @@ func (qb *sceneMarkerFilterHandler) criterionHandler() criterionHandler {
 		qb.tagsCriterionHandler(sceneMarkerFilter.Tags),
 		qb.sceneTagsCriterionHandler(sceneMarkerFilter.SceneTags),
 		qb.performersCriterionHandler(sceneMarkerFilter.Performers),
+		qb.markerPerformersCriterionHandler(sceneMarkerFilter.MarkerPerformers),
 		qb.scenesCriterionHandler(sceneMarkerFilter.Scenes),
 		floatCriterionHandler(sceneMarkerFilter.Duration, "COALESCE(scene_markers.end_seconds - scene_markers.seconds, NULL)", nil),
 		&timestampCriterionHandler{sceneMarkerFilter.CreatedAt, "scene_markers.created_at", nil},
@@ -189,6 +191,43 @@ func (qb *sceneMarkerFilterHandler) performersCriterionHandler(performers *model
 		// Make sure scenes is included, otherwise excludes filter fails
 		qb.joinScenes(f)
 		handler(ctx, f)
+	}
+}
+
+// markerPerformersCriterionHandler filters on the marker's own performers,
+// where the performers criterion filters on the performers of its scene.
+func (qb *sceneMarkerFilterHandler) markerPerformersCriterionHandler(performers *models.MultiCriterionInput) criterionHandlerFunc {
+	return func(ctx context.Context, f *filterBuilder) {
+		if performers == nil {
+			return
+		}
+
+		var extraWhere func(tableAlias string) string
+		if models.LibraryLimitFromContext(ctx) != nil {
+			extraWhere = func(tableAlias string) string {
+				where, _ := librarylimit.ColumnWhere(ctx, tableAlias+"."+performerIDColumn, librarylimit.Performers)
+				return where
+			}
+		}
+
+		h := joinedMultiCriterionHandlerBuilder{
+			primaryTable: sceneMarkerTable,
+			joinTable:    sceneMarkersPerformersTable,
+			joinAs:       "marker_performers_join",
+			primaryFK:    sceneMarkerIDColumn,
+			foreignFK:    performerIDColumn,
+			extraWhere:   extraWhere,
+
+			addJoinTable: func(f *filterBuilder, joinType joinType) {
+				on := "marker_performers_join.scene_marker_id = scene_markers.id"
+				if extraWhere != nil {
+					on += " AND " + extraWhere("marker_performers_join")
+				}
+				f.addJoin(joinType, sceneMarkersPerformersTable, "marker_performers_join", on)
+			},
+		}
+
+		h.handler(performers)(ctx, f)
 	}
 }
 

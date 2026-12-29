@@ -15,6 +15,7 @@ import { Link } from "react-router-dom";
 import { objectTitle } from "src/core/files";
 import { PatchComponent } from "src/patch";
 import { PerformerPopoverButton } from "../Shared/PerformerPopoverButton";
+import { PerformerLink } from "../Shared/TagLink";
 import { ScenePreview } from "./SceneCard";
 import { TruncatedText } from "../Shared/TruncatedText";
 import { SceneQueue } from "src/models/sceneQueue";
@@ -113,6 +114,17 @@ const SceneMarkerCardDetails = PatchComponent(
             </Link>
           }
         />
+        {props.marker.performers.length > 0 && (
+          <div className="scene-marker-card__performers">
+            {props.marker.performers.map((performer) => (
+              <PerformerLink
+                key={performer.id}
+                performer={performer}
+                linkType="marker_performer"
+              />
+            ))}
+          </div>
+        )}
       </div>
     );
   }

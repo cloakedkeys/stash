@@ -275,8 +275,10 @@ input SceneMarkerFilterType {
   tags: HierarchicalMultiCriterionInput
   "Filter to only include scene markers attached to a scene with these tags"
   scene_tags: HierarchicalMultiCriterionInput
-  "Filter to only include scene markers with these performers"
+  "Filter to only include scene markers whose scene has these performers"
   performers: MultiCriterionInput
+  "Filter to only include scene markers that have these performers of their own"
+  marker_performers: MultiCriterionInput
   "Filter to only include scene markers from these scenes"
   scenes: MultiCriterionInput
   "Filter by duration (in seconds)"

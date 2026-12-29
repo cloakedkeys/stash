@@ -6,7 +6,7 @@ import * as yup from "yup";
 import * as GQL from "src/core/generated-graphql";
 import {
   useSceneMarkerCreate,
-  useSceneMarkerUpdate,
+  useUpdateSceneMarker,
   useSceneMarkerDestroy,
 } from "src/core/StashService";
 import { DurationInput } from "src/components/Shared/DurationInput";
@@ -20,27 +20,49 @@ import isEqual from "lodash-es/isEqual";
 import { formikUtils } from "src/utils/form";
 import { yupFormikValidate } from "src/utils/yup";
 import { Tag, TagSelect } from "src/components/Tags/TagSelect";
+import {
+  Performer,
+  PerformerSelect,
+} from "src/components/Performers/PerformerSelect";
+
+type MarkerPerformer = GQL.SceneMarkerDataFragment["performers"][number];
+
+// toSelectPerformer fills in what the performer select shows but the marker
+// doesn't load.
+function toSelectPerformer(p: MarkerPerformer): Performer {
+  return {
+    ...p,
+    alias_list: [],
+    image_path: null,
+    birthdate: null,
+    death_date: null,
+  };
+}
 
 interface ISceneMarkerForm {
   sceneID: string;
   marker?: GQL.SceneMarkerDataFragment;
+  // the scene's performers, listed first in the performer select
+  scenePerformers?: Performer[];
   onClose: () => void;
 }
 
 export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
   sceneID,
   marker,
+  scenePerformers,
   onClose,
 }) => {
   const intl = useIntl();
 
   const [sceneMarkerCreate] = useSceneMarkerCreate();
-  const [sceneMarkerUpdate] = useSceneMarkerUpdate();
+  const [sceneMarkerUpdate] = useUpdateSceneMarker();
   const [sceneMarkerDestroy] = useSceneMarkerDestroy();
   const Toast = useToast();
 
   const [primaryTag, setPrimaryTag] = useState<Tag>();
   const [tags, setTags] = useState<Tag[]>([]);
+  const [performers, setPerformers] = useState<Performer[]>([]);
 
   const isNew = marker === undefined;
 
@@ -61,6 +83,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
       ),
     primary_tag_id: yup.string().required(),
     tag_ids: yup.array(yup.string().required()).defined(),
+    performer_ids: yup.array(yup.string().required()).defined(),
   });
 
   // useMemo to only run getPlayerPosition when the input marker actually changes
@@ -85,6 +108,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
           end_seconds: endSeconds,
           primary_tag_id: "",
           tag_ids: [],
+          performer_ids: [],
         };
       }
     }
@@ -95,6 +119,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
       end_seconds: marker?.end_seconds ?? null,
       primary_tag_id: marker?.primary_tag.id ?? "",
       tag_ids: marker?.tags.map((tag) => tag.id) ?? [],
+      performer_ids: marker?.performers.map((p) => p.id) ?? [],
     };
   }, [marker]);
 
@@ -119,6 +144,18 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
       items.map((item) => item.id)
     );
   }
+
+  function onSetPerformers(items: Performer[]) {
+    setPerformers(items);
+    formik.setFieldValue(
+      "performer_ids",
+      items.map((item) => item.id)
+    );
+  }
+
+  useEffect(() => {
+    setPerformers(marker?.performers.map(toSelectPerformer) ?? []);
+  }, [marker?.performers]);
 
   useEffect(() => {
     setPrimaryTag(
@@ -152,11 +189,13 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
       } else {
         await sceneMarkerUpdate({
           variables: {
-            id: marker.id,
-            scene_id: sceneID,
-            ...input,
-            // undefined means setting to null, not omitting the field
-            end_seconds: input.end_seconds ?? null,
+            input: {
+              id: marker.id,
+              scene_id: sceneID,
+              ...input,
+              // undefined means setting to null, not omitting the field
+              end_seconds: input.end_seconds ?? null,
+            },
           },
         });
       }
@@ -292,6 +331,20 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
     return renderField("tag_ids", title, control, fullWidthProps);
   }
 
+  function renderPerformersField() {
+    const title = intl.formatMessage({ id: "performers" });
+    const control = (
+      <PerformerSelect
+        isMulti
+        onSelect={onSetPerformers}
+        values={performers}
+        firstPerformers={scenePerformers}
+      />
+    );
+
+    return renderField("performer_ids", title, control, fullWidthProps);
+  }
+
   return (
     <Form noValidate onSubmit={formik.handleSubmit}>
       <div className="form-container px-3">
@@ -300,6 +353,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
         {renderTimeField()}
         {renderEndTimeField()}
         {renderTagsField()}
+        {renderPerformersField()}
       </div>
       <div className="buttons-container px-3">
         <div className="d-flex">
