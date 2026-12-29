@@ -1809,6 +1809,15 @@
   "performer_age": "Performer Age",
   "performer_count": "Performer Count",
   "performer_count_all": "Performer Count (All)",
+  "performer_credit": {
+    "as": "as {name}",
+    "credited_as": "Credited as",
+    "edit": "Credit of {name}",
+    "main": "Main role",
+    "main_role": "main role",
+    "role": "Role",
+    "tags": "Tags for this performer"
+  },
   "performer_favorite": "Performer Favourited",
   "performer_image": "Performer Image",
   "performer_picture": {

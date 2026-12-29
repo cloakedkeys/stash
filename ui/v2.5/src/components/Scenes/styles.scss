@@ -553,6 +553,30 @@ input[type="range"].blue-slider {
   }
 }
 
+.scene-performer-credits {
+  margin-top: 0.25rem;
+
+  .scene-performer-credit-toggle {
+    color: inherit;
+    padding: 0.125rem 0;
+    text-align: left;
+
+    .fa-icon {
+      margin-right: 0.5rem;
+    }
+  }
+
+  .scene-performer-credit-summary {
+    color: $text-muted;
+    margin-left: 0.5rem;
+  }
+
+  .scene-performer-credit-fields {
+    margin-bottom: 0.5rem;
+    padding-left: 1.5rem;
+  }
+}
+
 #scene-edit-details {
   .rating-stars {
     font-size: 1.3em;

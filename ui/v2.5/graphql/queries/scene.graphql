@@ -176,3 +176,7 @@ query FindScenePaths($id: ID!) {
     }
   }
 }
+
+query ScenePerformerRoles {
+  scenePerformerRoles
+}

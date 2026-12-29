@@ -8,6 +8,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"gopkg.in/guregu/null.v4"
 
+	"github.com/stashapp/stash/pkg/librarylimit"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/sliceutil"
 )
@@ -142,6 +143,30 @@ func (qb *SceneStore) GetManyPerformerCredits(ctx context.Context, ids []int) ([
 			c.TagIDs = tags[key{id, c.PerformerID}]
 			ret[i][j] = c
 		}
+	}
+	return ret, nil
+}
+
+func (qb *SceneStore) GetPerformerRoles(ctx context.Context) ([]string, error) {
+	table := scenesPerformersJoinTable
+	scenes := goqu.T(sceneTable)
+	role := table.Col("role")
+	q := dialect.From(table).InnerJoin(scenes, goqu.On(scenes.Col(idColumn).Eq(table.Col(sceneIDColumn)))).
+		Select(role).Where(role.IsNotNull()).GroupBy(role).
+		Order(goqu.COUNT("*").Desc(), role.Asc())
+	q = librarylimit.Apply(ctx, q, librarylimit.Scenes)
+
+	ret := []string{}
+	const single = false
+	if err := queryFunc(ctx, q, single, func(rows *sqlx.Rows) error {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return err
+		}
+		ret = append(ret, v)
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("getting scene performer roles: %w", err)
 	}
 	return ret, nil
 }

@@ -64,6 +64,9 @@ export const SceneDetailPanel: React.FC<ISceneDetailProps> = (props) => {
         key={performer.id}
         performer={performer}
         ageFromDate={ageFromDate}
+        credit={props.scene.performer_credits?.find(
+          (c) => c.performer.id === performer.id
+        )}
       />
     ));
 
