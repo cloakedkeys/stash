@@ -25,6 +25,20 @@ type ScenePerformerCredit struct {
 	TagIDs []int `json:"tag_ids"`
 }
 
+// PerformerCreditCriterionInput matches scenes where a single performer's
+// credit meets every part of it.
+type PerformerCreditCriterionInput struct {
+	// one of these performers...
+	PerformerIds []string `json:"performer_ids"`
+	// ...has all of these tags on their credit
+	TagIds []string `json:"tag_ids"`
+	// a tag on the scene itself counts too
+	IncludeSceneTags *bool                 `json:"include_scene_tags"`
+	Role             *StringCriterionInput `json:"role"`
+	CreditedAs       *StringCriterionInput `json:"credited_as"`
+	Main             *bool                 `json:"main"`
+}
+
 type ScenePerformerCreditInput struct {
 	PerformerID string   `json:"performer_id"`
 	CreditedAs  *string  `json:"credited_as"`

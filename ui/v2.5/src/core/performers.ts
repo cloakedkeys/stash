@@ -4,9 +4,48 @@ import { ListFilterModel } from "src/models/list-filter/filter";
 import { stringToGender } from "src/utils/gender";
 import { filterData } from "src/utils/data";
 import { stringToCircumcised } from "src/utils/circumcised";
+import { TagsCriterion } from "src/models/list-filter/criteria/tags";
+import { PerformerCreditCriterion } from "src/models/list-filter/criteria/performer-credit";
+
+// creditTags turns the scene list's tag condition into one on the performer's
+// credit: the tags must be on what the performer was in the scene, or on the
+// scene itself. Only a condition that needs all its tags, with no excluded
+// tags and no sub-tags, can be turned; any other is left as it is.
+export function creditTags(filter: ListFilterModel, performerID: string) {
+  const index = filter.criteria.findIndex(
+    (c) => c.criterionOption.type === "tags" && !c.filterGroup
+  );
+  if (index < 0) return filter;
+
+  const tags = filter.criteria[index] as TagsCriterion;
+  const ids = tags.value.items.map((t) => t.id);
+  const all =
+    tags.modifier === GQL.CriterionModifier.IncludesAll ||
+    (tags.modifier === GQL.CriterionModifier.Includes && ids.length === 1);
+  if (
+    !ids.length ||
+    !all ||
+    tags.orEmpty ||
+    tags.value.excluded.length > 0 ||
+    (tags.value.depth ?? 0) !== 0
+  ) {
+    return filter;
+  }
+
+  const credit = new PerformerCreditCriterion();
+  credit.value = {
+    performer_ids: [performerID],
+    tag_ids: ids,
+    include_scene_tags: true,
+  };
+  filter.criteria.splice(index, 1, credit);
+  return filter;
+}
 
 export const usePerformerFilterHook = (
-  performer: GQL.PerformerDataFragment
+  performer: GQL.PerformerDataFragment,
+  // the tag filter is to apply to the performer, not to the scene
+  tagsApplyToPerformer = false
 ) => {
   return (filter: ListFilterModel) => {
     const performerValue = {
@@ -42,6 +81,10 @@ export const usePerformerFilterHook = (
       performerCriterion.value.items = [performerValue];
       performerCriterion.modifier = GQL.CriterionModifier.IncludesAll;
       filter.criteria.push(performerCriterion);
+    }
+
+    if (tagsApplyToPerformer) {
+      return creditTags(filter, performer.id);
     }
 
     return filter;
