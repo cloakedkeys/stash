@@ -19,9 +19,9 @@ SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELE
 -- images_count DESC
 SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM images AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
 -- latest_scene ASC
-SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) ASC, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
 -- latest_scene DESC
-SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) DESC, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) DESC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
 -- name ASC
 SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.name COLLATE "natural_ci" ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
 -- name DESC
@@ -325,7 +325,7 @@ SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studi
 -- images_count DESC, then id
 SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT COUNT(*) FROM images AS sort WHERE sort.studio_id = studios.id) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
 -- latest_scene DESC, then id
-SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) DESC, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
+SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY (SELECT MAX(date) FROM (SELECT date FROM scenes s WHERE s.studio_id = studios.id)) DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
 -- name DESC, then id
 SELECT studios.id FROM studios GROUP BY studios.id, studios.name  ORDER BY studios.name COLLATE natural_ci_tied DESC NULLS LAST, studios.id ASC NULLS LAST, COALESCE(studios.name, CAST(studios.id as text)) COLLATE "natural_ci" ASC
 -- favorite DESC, then id

@@ -86,9 +86,9 @@ func validateIsMissing(isMissing string, allowed []string) error {
 
 func getSortDirection(direction string) string {
 	if direction != "ASC" && direction != "DESC" {
-		return "ASC"
+		return "ASC NULLS LAST"
 	} else {
-		return direction
+		return direction + " NULLS LAST"
 	}
 }
 

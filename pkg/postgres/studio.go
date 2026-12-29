@@ -781,7 +781,7 @@ var selectStudioLatestSceneSQL = utils.StrFormat(
 
 func (qb *StudioStore) sortByLatestScene(direction string) string {
 	// need to get the latest date from scenes
-	return " ORDER BY (" + selectStudioLatestSceneSQL + ") " + direction
+	return " ORDER BY (" + selectStudioLatestSceneSQL + ") " + getSortDirection(direction)
 }
 
 // UNION drops a studio already found, so a loop of parent studios ends (#2217)
@@ -901,7 +901,7 @@ var selectStudioLatestAudioSQL = utils.StrFormat(
 
 func (qb *StudioStore) sortByLatestAudio(direction string) string {
 	// need to get the latest date from audios
-	return " ORDER BY (" + selectStudioLatestAudioSQL + ") " + direction
+	return " ORDER BY (" + selectStudioLatestAudioSQL + ") " + getSortDirection(direction)
 }
 
 var studioSortOptions = sortOptions{

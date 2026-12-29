@@ -1277,7 +1277,8 @@ func (qb *AudioStore) audioSortKey(ctx context.Context, query *queryBuilder, sor
 	case "title":
 		addFileTable()
 		addFolderTable()
-		return " ORDER BY COALESCE(audios.title, files.basename) COLLATE NATURAL_CI " + direction + ", folders.path COLLATE NATURAL_CI " + direction
+		dir := getSortDirection(direction)
+		return " ORDER BY COALESCE(audios.title, files.basename) COLLATE NATURAL_CI " + dir + ", folders.path COLLATE NATURAL_CI " + dir
 	case "play_count":
 		return getUserCountSort(audioTable, audiosPlayDatesTable, audioIDColumn, currentUserID(ctx), direction)
 	case "last_played_at":

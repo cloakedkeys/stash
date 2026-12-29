@@ -1,63 +1,63 @@
 -- created_at ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.created_at ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.created_at ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- created_at DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.created_at DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.created_at DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- favorite ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT tags_user_data.favorite FROM tags_user_data WHERE tags_user_data.tag_id = tags.id AND tags_user_data.user_id = 0) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT tags_user_data.favorite FROM tags_user_data WHERE tags_user_data.tag_id = tags.id AND tags_user_data.user_id = 0) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- favorite DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT tags_user_data.favorite FROM tags_user_data WHERE tags_user_data.tag_id = tags.id AND tags_user_data.user_id = 0) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT tags_user_data.favorite FROM tags_user_data WHERE tags_user_data.tag_id = tags.id AND tags_user_data.user_id = 0) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- galleries_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.tag_id = tags.id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.tag_id = tags.id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- galleries_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.tag_id = tags.id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- groups_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- groups_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- id ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- id DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.id DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.id DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- images_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM images_tags AS sort WHERE sort.tag_id = tags.id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM images_tags AS sort WHERE sort.tag_id = tags.id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- images_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM images_tags AS sort WHERE sort.tag_id = tags.id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM images_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- movies_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- movies_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- rating ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.rating ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.rating ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- rating DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.rating DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.rating DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- studios_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.tag_id = tags.id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.tag_id = tags.id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- studios_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.tag_id = tags.id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- name ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE NATURAL_CI ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE NATURAL_CI ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- name DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE NATURAL_CI DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE NATURAL_CI DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- organized ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.organized ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.organized ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- organized DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.organized DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.organized DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- performers_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM performers_tags AS sort WHERE sort.tag_id = tags.id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM performers_tags AS sort WHERE sort.tag_id = tags.id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- performers_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM performers_tags AS sort WHERE sort.tag_id = tags.id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM performers_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- random_12345 ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY mod((tags.id + 12345) * (tags.id + 12345) * 52959209 + (tags.id + 12345) * 1047483763, 2147483647) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY mod((tags.id + 12345) * (tags.id + 12345) * 52959209 + (tags.id + 12345) * 1047483763, 2147483647) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- random_12345 DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY mod((tags.id + 12345) * (tags.id + 12345) * 52959209 + (tags.id + 12345) * 1047483763, 2147483647) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY mod((tags.id + 12345) * (tags.id + 12345) * 52959209 + (tags.id + 12345) * 1047483763, 2147483647) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scene_markers_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scene_markers_tags WHERE tags.id = scene_markers_tags.tag_id)+(SELECT COUNT(*) FROM scene_markers WHERE tags.id = scene_markers.primary_tag_id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scene_markers_tags WHERE tags.id = scene_markers_tags.tag_id)+(SELECT COUNT(*) FROM scene_markers WHERE tags.id = scene_markers.primary_tag_id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scene_markers_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scene_markers_tags WHERE tags.id = scene_markers_tags.tag_id)+(SELECT COUNT(*) FROM scene_markers WHERE tags.id = scene_markers.primary_tag_id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scene_markers_tags WHERE tags.id = scene_markers_tags.tag_id)+(SELECT COUNT(*) FROM scene_markers WHERE tags.id = scene_markers.primary_tag_id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scenes_tags AS sort WHERE sort.tag_id = tags.id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scenes_tags AS sort WHERE sort.tag_id = tags.id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scenes_tags AS sort WHERE sort.tag_id = tags.id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scenes_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_count_all ASC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		WITH RECURSIVE sub_tags AS (
@@ -68,7 +68,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		)
 		SELECT COUNT(DISTINCT scene_id) FROM scenes_tags
 		WHERE tag_id IN (SELECT id FROM sub_tags)
-	) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_count_all DESC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		WITH RECURSIVE sub_tags AS (
@@ -79,7 +79,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		)
 		SELECT COUNT(DISTINCT scene_id) FROM scenes_tags
 		WHERE tag_id IN (SELECT id FROM sub_tags)
-	) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_duration ASC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END), 0)
@@ -88,7 +88,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
 		LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id
 		WHERE scenes_tags.tag_id = tags.id
-	) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_duration DESC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END), 0)
@@ -97,7 +97,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
 		LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id
 		WHERE scenes_tags.tag_id = tags.id
-	) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_size ASC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(files.size), 0)
@@ -106,7 +106,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
 		LEFT JOIN files ON files.id = scenes_files.file_id
 		WHERE scenes_tags.tag_id = tags.id
-	) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_size DESC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(files.size), 0)
@@ -115,11 +115,11 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
 		LEFT JOIN files ON files.id = scenes_files.file_id
 		WHERE scenes_tags.tag_id = tags.id
-	) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_count ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.tag_id = tags.id) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.tag_id = tags.id) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_count DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.tag_id = tags.id) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_duration ASC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(audio_files.duration), 0)
@@ -128,7 +128,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
 		LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id
 		WHERE audios_tags.tag_id = tags.id
-	) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_duration DESC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(audio_files.duration), 0)
@@ -137,7 +137,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
 		LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id
 		WHERE audios_tags.tag_id = tags.id
-	) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_size ASC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(files.size), 0)
@@ -146,7 +146,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
 		LEFT JOIN files ON files.id = audios_files.file_id
 		WHERE audios_tags.tag_id = tags.id
-	) ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_size DESC
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(files.size), 0)
@@ -155,41 +155,41 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
 		LEFT JOIN files ON files.id = audios_files.file_id
 		WHERE audios_tags.tag_id = tags.id
-	) DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- updated_at ASC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.updated_at ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.updated_at ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- updated_at DESC
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.updated_at DESC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.updated_at DESC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- no sort
-SELECT DISTINCT tags.id FROM tags ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE NATURAL_CI ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE NATURAL_CI ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- created_at DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.created_at DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.created_at DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- favorite DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT tags_user_data.favorite FROM tags_user_data WHERE tags_user_data.tag_id = tags.id AND tags_user_data.user_id = 0) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT tags_user_data.favorite FROM tags_user_data WHERE tags_user_data.tag_id = tags.id AND tags_user_data.user_id = 0) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- galleries_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.tag_id = tags.id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- groups_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- id DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.id DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.id DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- images_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM images_tags AS sort WHERE sort.tag_id = tags.id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM images_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- movies_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM groups_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- rating DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.rating DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.rating DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- studios_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.tag_id = tags.id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM studios_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- name DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE NATURAL_CI_TIED DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY COALESCE(tags.sort_name, tags.name) COLLATE NATURAL_CI_TIED DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- organized DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.organized DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.organized DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- performers_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM performers_tags AS sort WHERE sort.tag_id = tags.id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM performers_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scene_markers_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scene_markers_tags WHERE tags.id = scene_markers_tags.tag_id)+(SELECT COUNT(*) FROM scene_markers WHERE tags.id = scene_markers.primary_tag_id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scene_markers_tags WHERE tags.id = scene_markers_tags.tag_id)+(SELECT COUNT(*) FROM scene_markers WHERE tags.id = scene_markers.primary_tag_id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scenes_tags AS sort WHERE sort.tag_id = tags.id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM scenes_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_count_all DESC, then id
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		WITH RECURSIVE sub_tags AS (
@@ -200,7 +200,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		)
 		SELECT COUNT(DISTINCT scene_id) FROM scenes_tags
 		WHERE tag_id IN (SELECT id FROM sub_tags)
-	) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_duration DESC, then id
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(CASE WHEN COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) < 0 THEN 0 ELSE COALESCE(scenes_files.end_time, video_files.duration) - COALESCE(scenes_files.start_time, 0) END), 0)
@@ -209,7 +209,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
 		LEFT JOIN video_files ON video_files.file_id = scenes_files.file_id
 		WHERE scenes_tags.tag_id = tags.id
-	) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- scenes_size DESC, then id
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(files.size), 0)
@@ -218,9 +218,9 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN scenes_files ON scenes_files.scene_id = scenes.id
 		LEFT JOIN files ON files.id = scenes_files.file_id
 		WHERE scenes_tags.tag_id = tags.id
-	) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_count DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.tag_id = tags.id) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.tag_id = tags.id) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_duration DESC, then id
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(audio_files.duration), 0)
@@ -229,7 +229,7 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
 		LEFT JOIN audio_files ON audio_files.file_id = audios_files.file_id
 		WHERE audios_tags.tag_id = tags.id
-	) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- audios_size DESC, then id
 SELECT DISTINCT tags.id FROM tags ORDER BY (
 		SELECT COALESCE(SUM(files.size), 0)
@@ -238,6 +238,6 @@ SELECT DISTINCT tags.id FROM tags ORDER BY (
 		LEFT JOIN audios_files ON audios_files.audio_id = audios.id
 		LEFT JOIN files ON files.id = audios_files.file_id
 		WHERE audios_tags.tag_id = tags.id
-	) DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+	) DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
 -- updated_at DESC, then id
-SELECT DISTINCT tags.id FROM tags ORDER BY tags.updated_at DESC, tags.id ASC, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT tags.id FROM tags ORDER BY tags.updated_at DESC NULLS LAST, tags.id ASC NULLS LAST, COALESCE(tags.sort_name, tags.name, tags.id) COLLATE NATURAL_CI ASC

@@ -439,7 +439,7 @@ func (qb *SceneMarkerStore) sceneMarkerSortKey(query *queryBuilder, sort, direct
 		return getSort(sort, direction, sceneTable)
 	case "title":
 		query.joinSort(tagTable, "", "scene_markers.primary_tag_id = tags.id")
-		return " ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE NATURAL_CI " + direction
+		return " ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE NATURAL_CI " + getSortDirection(direction)
 	case "duration":
 		sort = "(scene_markers.end_seconds - scene_markers.seconds)"
 		return getSort(sort, direction, sceneMarkerTable)

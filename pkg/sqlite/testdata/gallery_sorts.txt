@@ -1,102 +1,102 @@
 -- created_at ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.created_at ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.created_at ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- created_at DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.created_at DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.created_at DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- date ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.date ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.date ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- date DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.date DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.date DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- file_count ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- file_count DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- file_mod_time ASC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- file_mod_time DESC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- id ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- id DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.id DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.id DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- images_count ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- images_count DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- o_counter ASC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.o_counter ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.o_counter ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- o_counter DESC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.o_counter DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.o_counter DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- organized ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.organized ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.organized ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- organized DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.organized DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.organized DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- path ASC
 SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- path DESC
 SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- performer_age ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COALESCE(MIN(JulianDay(galleries.date) - JulianDay(performers.birthdate)), 9223372036854775807) FROM performers as performers INNER JOIN performers_galleries AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COALESCE(MIN(JulianDay(galleries.date) - JulianDay(performers.birthdate)), 9223372036854775807) FROM performers as performers INNER JOIN performers_galleries AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- performer_age DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COALESCE(MAX(JulianDay(galleries.date) - JulianDay(performers.birthdate)), -9223372036854775808) FROM performers as performers INNER JOIN performers_galleries AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COALESCE(MAX(JulianDay(galleries.date) - JulianDay(performers.birthdate)), -9223372036854775808) FROM performers as performers INNER JOIN performers_galleries AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- performer_count ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- performer_count DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- random_12345 ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY mod((galleries.id + 12345) * (galleries.id + 12345) * 52959209 + (galleries.id + 12345) * 1047483763, 2147483647) ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY mod((galleries.id + 12345) * (galleries.id + 12345) * 52959209 + (galleries.id + 12345) * 1047483763, 2147483647) ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- random_12345 DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY mod((galleries.id + 12345) * (galleries.id + 12345) * 52959209 + (galleries.id + 12345) * 1047483763, 2147483647) DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY mod((galleries.id + 12345) * (galleries.id + 12345) * 52959209 + (galleries.id + 12345) * 1047483763, 2147483647) DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- rating ASC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.rating ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.rating ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- rating DESC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.rating DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.rating DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- favorite ASC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY COALESCE(galleries_user_data.favorite, 0) ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY COALESCE(galleries_user_data.favorite, 0) ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- favorite DESC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY COALESCE(galleries_user_data.favorite, 0) DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY COALESCE(galleries_user_data.favorite, 0) DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- tag_count ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- tag_count DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- title ASC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE NATURAL_CI ASC, file_folder.path COLLATE NATURAL_CI ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE NATURAL_CI ASC NULLS LAST, file_folder.path COLLATE NATURAL_CI ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- title DESC
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE NATURAL_CI DESC, file_folder.path COLLATE NATURAL_CI DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE NATURAL_CI DESC NULLS LAST, file_folder.path COLLATE NATURAL_CI DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- updated_at ASC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.updated_at ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.updated_at ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- updated_at DESC
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.updated_at DESC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.updated_at DESC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- no sort
 SELECT DISTINCT galleries.id FROM galleries
 -- created_at DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.created_at DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.created_at DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- date DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.date DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.date DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- file_count DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_files AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- file_mod_time DESC, then id
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id ORDER BY files.mod_time DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- id DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.id DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.id DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- images_count DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_images AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- o_counter DESC, then id
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.o_counter DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.o_counter DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- organized DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.organized DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.organized DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- path DESC, then id
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI_TIED DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(folders.path, '') || COALESCE(file_folder.path, '') || COALESCE(files.basename, '') COLLATE NATURAL_CI_TIED DESC, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- performer_age DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COALESCE(MAX(JulianDay(galleries.date) - JulianDay(performers.birthdate)), -9223372036854775808) FROM performers as performers INNER JOIN performers_galleries AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COALESCE(MAX(JulianDay(galleries.date) - JulianDay(performers.birthdate)), -9223372036854775808) FROM performers as performers INNER JOIN performers_galleries AS aggregation WHERE performers.id = aggregation.performer_id AND aggregation.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- performer_count DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM performers_galleries AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- rating DESC, then id
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.rating DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY galleries_user_data.rating DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- favorite DESC, then id
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY COALESCE(galleries_user_data.favorite, 0) DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_user_data ON galleries_user_data.gallery_id = galleries.id AND galleries_user_data.user_id = 0 ORDER BY COALESCE(galleries_user_data.favorite, 0) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- tag_count DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY (SELECT COUNT(*) FROM galleries_tags AS sort WHERE sort.gallery_id = galleries.id) DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- title DESC, then id
-SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE NATURAL_CI_TIED DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries LEFT JOIN galleries_files ON galleries_files.gallery_id = galleries.id LEFT JOIN files ON galleries_files.file_id = files.id LEFT JOIN folders ON folders.id = galleries.folder_id LEFT JOIN folders AS file_folder ON files.parent_folder_id = file_folder.id ORDER BY COALESCE(galleries.title, files.basename, basename(COALESCE(folders.path, ''))) COLLATE NATURAL_CI_TIED DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
 -- updated_at DESC, then id
-SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.updated_at DESC, galleries.id ASC, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC
+SELECT DISTINCT galleries.id FROM galleries ORDER BY galleries.updated_at DESC NULLS LAST, galleries.id ASC NULLS LAST, COALESCE(galleries.title, galleries.id) COLLATE NATURAL_CI ASC

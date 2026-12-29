@@ -1172,7 +1172,8 @@ func (qb *GalleryStore) gallerySortKey(ctx context.Context, query *queryBuilder,
 		addFileTable()
 		addFolderTable()
 		query.addGroupBy("galleries.title", "files.basename", "folders.path", "file_folder.path")
-		return " ORDER BY COALESCE(galleries.title, files.basename, " + getBasenameSQL("COALESCE(folders.path, '')") + ") COLLATE \"natural_ci\" " + direction + ", file_folder.path COLLATE \"natural_ci\" " + direction
+		dir := getSortDirection(direction)
+		return " ORDER BY COALESCE(galleries.title, files.basename, " + getBasenameSQL("COALESCE(folders.path, '')") + ") COLLATE \"natural_ci\" " + dir + ", file_folder.path COLLATE \"natural_ci\" " + dir
 	case "favorite":
 		galleryUserData.joinSort(ctx, query)
 		return " ORDER BY " + galleryUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)

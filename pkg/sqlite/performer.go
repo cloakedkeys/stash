@@ -831,7 +831,7 @@ var selectPerformerLastOAtSQL = utils.StrFormat(
 
 func (qb *PerformerStore) sortByLastOAt(ctx context.Context, direction string) string {
 	// need to get the o_dates from scenes
-	return " ORDER BY (" + fmt.Sprintf(selectPerformerLastOAtSQL, currentUserID(ctx)) + ") " + direction
+	return " ORDER BY (" + fmt.Sprintf(selectPerformerLastOAtSQL, currentUserID(ctx)) + ") " + getSortDirection(direction)
 }
 
 // used for sorting on performer latest scene
@@ -853,7 +853,7 @@ var selectPerformerLatestSceneSQL = utils.StrFormat(
 
 func (qb *PerformerStore) sortByLatestScene(direction string) string {
 	// need to get the latest date from scenes
-	return " ORDER BY (" + selectPerformerLatestSceneSQL + ") " + direction
+	return " ORDER BY (" + selectPerformerLatestSceneSQL + ") " + getSortDirection(direction)
 }
 
 // used for sorting on performer last view_date.
@@ -878,7 +878,7 @@ var selectPerformerLastPlayedAtSQL = utils.StrFormat(
 
 func (qb *PerformerStore) sortByLastPlayedAt(ctx context.Context, direction string) string {
 	// need to get the view_dates from scenes
-	return " ORDER BY (" + fmt.Sprintf(selectPerformerLastPlayedAtSQL, currentUserID(ctx)) + ") " + direction
+	return " ORDER BY (" + fmt.Sprintf(selectPerformerLastPlayedAtSQL, currentUserID(ctx)) + ") " + getSortDirection(direction)
 }
 
 // used for sorting by total scene duration
@@ -936,7 +936,7 @@ var selectPerformerLatestAudioSQL = utils.StrFormat(
 
 func (qb *PerformerStore) sortByLatestAudio(direction string) string {
 	// need to get the latest date from audios
-	return " ORDER BY (" + selectPerformerLatestAudioSQL + ") " + direction
+	return " ORDER BY (" + selectPerformerLatestAudioSQL + ") " + getSortDirection(direction)
 }
 
 // used for sorting by total audio duration
