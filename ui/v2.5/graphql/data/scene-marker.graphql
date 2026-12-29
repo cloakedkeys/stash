@@ -6,6 +6,8 @@ fragment SceneMarkerData on SceneMarker {
   stream
   preview
   screenshot
+  rating100
+  o_counter
 
   scene {
     ...SceneMarkerSceneData

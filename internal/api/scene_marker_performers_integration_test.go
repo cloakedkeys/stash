@@ -258,3 +258,90 @@ func TestSceneMarkerPerformersLibraryLimitOnDatabase(t *testing.T) {
 	require.JSONEq(t, f(`{"data":{"findScene":{"scene_markers":[{"id":"%d","performers":[{"id":"%d"},{"id":"%d"}]},{"id":"%d","performers":[{"id":"%d"}]}]}}}`,
 		visibleBothID, pVisible.ID, pHidden.ID, visibleHiddenOnlyID, pHidden.ID), body)
 }
+
+// A marker's rating and O-count are each user's own. Rating through the marker
+// update needs MODIFY, as with scenes; sceneMarkerUserDataUpdate and the O
+// mutations need only READ. Runs on SQLite, or PostgreSQL when PGSQL_TEST is
+// set.
+func TestSceneMarkerUserDataOnDatabase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := openUserDataTestDatabase(ctx, t)
+
+	editor := models.User{Username: "editor", Roles: models.Roles{models.RoleEnumModify}}
+	viewer := models.User{Username: "viewer", Roles: models.Roles{models.RoleEnumRead}}
+	sc := models.Scene{Title: "A scene"}
+	tg := models.Tag{Name: "A tag"}
+	require.NoError(t, txn.WithTxn(ctx, db, func(ctx context.Context) error {
+		require.NoError(t, db.User().Create(ctx, &editor, ""))
+		require.NoError(t, db.User().Create(ctx, &viewer, ""))
+		require.NoError(t, db.Scene().Create(ctx, &sc, nil))
+		require.NoError(t, db.Tag().Create(ctx, &models.CreateTagInput{Tag: &tg}))
+		return nil
+	}))
+
+	p := paths.NewPaths(t.TempDir(), "")
+	previous := newSceneFileDeleter
+	newSceneFileDeleter = func() *scene.FileDeleter {
+		return &scene.FileDeleter{Deleter: file.NewDeleter(), FileNamingAlgo: models.HashAlgorithmOshash, Paths: &p}
+	}
+	t.Cleanup(func() { newSceneFileDeleter = previous })
+
+	repo := db.Repository()
+	r := &Resolver{
+		repository:   repo,
+		hookExecutor: &mockHookExecutor{},
+		sceneService: &scene.Service{File: repo.File, Repository: repo.Scene, MarkerRepository: repo.SceneMarker, Paths: &p},
+	}
+	srv := newTestGraphQLServer(r)
+	srv.AroundFields(r.LibraryLimitMiddleware)
+	gql := loaders.Middleware{Repository: repo}.Middleware(srv)
+	request := func(u models.User, query string) string {
+		t.Helper()
+		return customFieldsRequest(t, gql, u, query, "{}")
+	}
+	f := fmt.Sprintf
+
+	body := request(editor, f(`mutation { sceneMarkerCreate(input:{title:"m",seconds:1,scene_id:"%d",primary_tag_id:"%d",rating100:80}) { id rating100 o_counter } }`, sc.ID, tg.ID))
+	require.Contains(t, body, `"rating100":80,"o_counter":0`, body)
+	var markerID int
+	require.NoError(t, txn.WithReadTxn(ctx, db, func(ctx context.Context) error {
+		markers, err := db.SceneMarker().FindBySceneID(ctx, sc.ID)
+		require.Len(t, markers, 1)
+		markerID = markers[0].ID
+		return err
+	}))
+	read := func(u models.User) string {
+		t.Helper()
+		return request(u, f(`query { findSceneMarker: findSceneMarkers(ids:["%d"]) { scene_markers { rating100 o_counter } } }`, markerID))
+	}
+
+	// the viewer can't edit the marker, but rates it for themselves
+	body = request(viewer, f(`mutation { sceneMarkerUpdate(input:{id:"%d",rating100:10}) { id } }`, markerID))
+	require.Contains(t, body, "errors", body)
+	body = request(viewer, f(`mutation { sceneMarkerUserDataUpdate(input:{id:"%d",rating100:30}) { rating100 } }`, markerID))
+	require.JSONEq(t, `{"data":{"sceneMarkerUserDataUpdate":{"rating100":30}}}`, body)
+	require.Contains(t, read(viewer), `"rating100":30`)
+	require.Contains(t, read(editor), `"rating100":80`)
+
+	// the editor's update changes only the editor's rating
+	body = request(editor, f(`mutation { sceneMarkerUpdate(input:{id:"%d",rating100:null}) { rating100 } }`, markerID))
+	require.JSONEq(t, `{"data":{"sceneMarkerUpdate":{"rating100":null}}}`, body)
+	require.Contains(t, read(viewer), `"rating100":30`)
+
+	// O-count, never below zero
+	o := func(u models.User, mutation string) string {
+		t.Helper()
+		return request(u, f(`mutation { %s(id:"%d") }`, mutation, markerID))
+	}
+	require.JSONEq(t, `{"data":{"sceneMarkerDecrementO":0}}`, o(viewer, "sceneMarkerDecrementO"))
+	require.JSONEq(t, `{"data":{"sceneMarkerIncrementO":1}}`, o(viewer, "sceneMarkerIncrementO"))
+	require.JSONEq(t, `{"data":{"sceneMarkerIncrementO":2}}`, o(viewer, "sceneMarkerIncrementO"))
+	require.JSONEq(t, `{"data":{"sceneMarkerIncrementO":1}}`, o(editor, "sceneMarkerIncrementO"))
+	require.Contains(t, read(viewer), `"o_counter":2`)
+	require.JSONEq(t, `{"data":{"sceneMarkerResetO":0}}`, o(viewer, "sceneMarkerResetO"))
+	require.Contains(t, read(editor), `"o_counter":1`)
+
+	body = request(viewer, `mutation { sceneMarkerIncrementO(id:"999") }`)
+	require.Contains(t, body, `"message":"scene marker with id 999 not found"`)
+}

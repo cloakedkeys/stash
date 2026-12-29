@@ -17,6 +17,10 @@ type SceneMarker struct {
 
 	// PerformerIDs are the performers in the marker, apart from the performers of its scene.
 	PerformerIDs RelatedIDs `json:"performer_ids"`
+
+	// The current user's rating, in the 1-100 scale, and O-count of the marker.
+	Rating   *int `json:"rating"`
+	OCounter int  `json:"o_counter"`
 }
 
 func NewSceneMarker() SceneMarker {
@@ -43,9 +47,11 @@ type SceneMarkerPartial struct {
 	PrimaryTagID OptionalInt
 	TagIDs       *UpdateIDs
 	PerformerIDs *UpdateIDs
-	SceneID      OptionalInt
-	CreatedAt    OptionalTime
-	UpdatedAt    OptionalTime
+	// the current user's rating, in the 1-100 scale
+	Rating    OptionalInt
+	SceneID   OptionalInt
+	CreatedAt OptionalTime
+	UpdatedAt OptionalTime
 }
 
 func NewSceneMarkerPartial() SceneMarkerPartial {

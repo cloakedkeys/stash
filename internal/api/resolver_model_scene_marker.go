@@ -57,6 +57,10 @@ func (r *sceneMarkerResolver) Performers(ctx context.Context, obj *models.SceneM
 	return withoutNil(ret), firstError(errs)
 }
 
+func (r *sceneMarkerResolver) Rating100(ctx context.Context, obj *models.SceneMarker) (*int, error) {
+	return obj.Rating, nil
+}
+
 func (r *sceneMarkerResolver) Stream(ctx context.Context, obj *models.SceneMarker) (string, error) {
 	baseURL, _ := ctx.Value(BaseURLCtxKey).(string)
 	return urlbuilders.NewSceneMarkerURLBuilder(baseURL, obj).GetStreamURL(), nil

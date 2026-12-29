@@ -862,6 +862,8 @@ func (r *mutationResolver) SceneMarkerCreate(ctx context.Context, input SceneMar
 	newMarker.Seconds = input.Seconds
 	newMarker.PrimaryTagID = primaryTagID
 	newMarker.SceneID = sceneID
+	// the current user's own
+	newMarker.Rating = input.Rating100
 
 	if input.EndSeconds != nil {
 		if err := validateSceneMarkerEndSeconds(newMarker.Seconds, *input.EndSeconds); err != nil {
@@ -954,6 +956,8 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 	updatedMarker := models.NewSceneMarkerPartial()
 
 	updatedMarker.Title = translator.optionalString(input.Title, "title")
+	// the current user's own, as with a scene's rating
+	updatedMarker.Rating = translator.optionalInt(input.Rating100, "rating100")
 	updatedMarker.Seconds = translator.optionalFloat64(input.Seconds, "seconds")
 	updatedMarker.EndSeconds = translator.optionalFloat64(input.EndSeconds, "end_seconds")
 	updatedMarker.SceneID, err = translator.optionalIntFromString(input.SceneID, "scene_id")

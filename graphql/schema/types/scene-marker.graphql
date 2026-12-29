@@ -10,6 +10,10 @@ type SceneMarker {
   tags: [Tag!]!
   "The performers in the marker, apart from the performers of its scene"
   performers: [Performer!]!
+  "The current user's rating, 1 to 100"
+  rating100: Int
+  "The current user's O-count"
+  o_counter: Int!
   created_at: Time!
   updated_at: Time!
 
@@ -31,6 +35,8 @@ input SceneMarkerCreateInput {
   primary_tag_id: ID!
   tag_ids: [ID!]
   performer_ids: [ID!]
+  "The current user's rating, 1 to 100"
+  rating100: Int
 }
 
 input SceneMarkerUpdateInput {
@@ -45,6 +51,8 @@ input SceneMarkerUpdateInput {
   tag_ids: [ID!]
   "Replaces the marker's performers. Left out, they stay as they are."
   performer_ids: [ID!]
+  "The current user's rating, 1 to 100"
+  rating100: Int
 }
 
 input BulkSceneMarkerUpdateInput {
@@ -52,6 +60,13 @@ input BulkSceneMarkerUpdateInput {
   title: String
   primary_tag_id: ID
   tag_ids: BulkUpdateIds
+}
+
+"The current user's own rating for a marker"
+input SceneMarkerUserRatingInput {
+  id: ID!
+  # rating expressed as 1-100
+  rating100: Int
 }
 
 type FindSceneMarkersResultType {

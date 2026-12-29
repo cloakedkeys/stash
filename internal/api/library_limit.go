@@ -76,41 +76,45 @@ var limitedAccountMutations = map[string]bool{
 
 // limitedObjectMutations change what belongs to the account on one object, which it must be able to see.
 var limitedObjectMutations = map[string]librarylimit.Kind{
-	"sceneIncrementO":          librarylimit.Scenes,
-	"sceneDecrementO":          librarylimit.Scenes,
-	"sceneAddO":                librarylimit.Scenes,
-	"sceneDeleteO":             librarylimit.Scenes,
-	"sceneResetO":              librarylimit.Scenes,
-	"sceneSaveActivity":        librarylimit.Scenes,
-	"sceneResetActivity":       librarylimit.Scenes,
-	"sceneIncrementPlayCount":  librarylimit.Scenes,
-	"sceneAddPlay":             librarylimit.Scenes,
-	"sceneDeletePlay":          librarylimit.Scenes,
-	"sceneResetPlayCount":      librarylimit.Scenes,
-	"sceneUserDataUpdate":      librarylimit.Scenes,
-	"audioAddO":                librarylimit.Audios,
-	"audioDeleteO":             librarylimit.Audios,
-	"audioResetO":              librarylimit.Audios,
-	"audioSaveActivity":        librarylimit.Audios,
-	"audioResetActivity":       librarylimit.Audios,
-	"audioAddPlay":             librarylimit.Audios,
-	"audioDeletePlay":          librarylimit.Audios,
-	"audioResetPlayCount":      librarylimit.Audios,
-	"audioUserDataUpdate":      librarylimit.Audios,
-	"storyUserDataUpdate":      librarylimit.Stories,
-	"imageIncrementO":          librarylimit.Images,
-	"imageDecrementO":          librarylimit.Images,
-	"imageResetO":              librarylimit.Images,
-	"imageUserDataUpdate":      librarylimit.Images,
-	"galleryIncrementO":        librarylimit.Galleries,
-	"galleryDecrementO":        librarylimit.Galleries,
-	"galleryResetO":            librarylimit.Galleries,
-	"galleryUserDataUpdate":    librarylimit.Galleries,
-	"groupUserDataUpdate":      librarylimit.Groups,
-	"performerUserDataUpdate":  librarylimit.Performers,
-	"studioUserDataUpdate":     librarylimit.Studios,
-	"tagUserDataUpdate":        librarylimit.Tags,
-	"voiceActorUserDataUpdate": librarylimit.VoiceActors,
+	"sceneIncrementO":           librarylimit.Scenes,
+	"sceneDecrementO":           librarylimit.Scenes,
+	"sceneAddO":                 librarylimit.Scenes,
+	"sceneDeleteO":              librarylimit.Scenes,
+	"sceneResetO":               librarylimit.Scenes,
+	"sceneSaveActivity":         librarylimit.Scenes,
+	"sceneResetActivity":        librarylimit.Scenes,
+	"sceneIncrementPlayCount":   librarylimit.Scenes,
+	"sceneAddPlay":              librarylimit.Scenes,
+	"sceneDeletePlay":           librarylimit.Scenes,
+	"sceneResetPlayCount":       librarylimit.Scenes,
+	"sceneUserDataUpdate":       librarylimit.Scenes,
+	"sceneMarkerIncrementO":     librarylimit.SceneMarkers,
+	"sceneMarkerDecrementO":     librarylimit.SceneMarkers,
+	"sceneMarkerResetO":         librarylimit.SceneMarkers,
+	"sceneMarkerUserDataUpdate": librarylimit.SceneMarkers,
+	"audioAddO":                 librarylimit.Audios,
+	"audioDeleteO":              librarylimit.Audios,
+	"audioResetO":               librarylimit.Audios,
+	"audioSaveActivity":         librarylimit.Audios,
+	"audioResetActivity":        librarylimit.Audios,
+	"audioAddPlay":              librarylimit.Audios,
+	"audioDeletePlay":           librarylimit.Audios,
+	"audioResetPlayCount":       librarylimit.Audios,
+	"audioUserDataUpdate":       librarylimit.Audios,
+	"storyUserDataUpdate":       librarylimit.Stories,
+	"imageIncrementO":           librarylimit.Images,
+	"imageDecrementO":           librarylimit.Images,
+	"imageResetO":               librarylimit.Images,
+	"imageUserDataUpdate":       librarylimit.Images,
+	"galleryIncrementO":         librarylimit.Galleries,
+	"galleryDecrementO":         librarylimit.Galleries,
+	"galleryResetO":             librarylimit.Galleries,
+	"galleryUserDataUpdate":     librarylimit.Galleries,
+	"groupUserDataUpdate":       librarylimit.Groups,
+	"performerUserDataUpdate":   librarylimit.Performers,
+	"studioUserDataUpdate":      librarylimit.Studios,
+	"tagUserDataUpdate":         librarylimit.Tags,
+	"voiceActorUserDataUpdate":  librarylimit.VoiceActors,
 }
 
 // limitedFolderFields would list folders outside the limit.
@@ -188,6 +192,8 @@ func limitedMutationObjectID(args map[string]any) (int, bool) {
 			s = input.ID
 		case StoryUserRatingInput:
 			s = input.ID
+		case SceneMarkerUserRatingInput:
+			s = input.ID
 		default:
 			return 0, false
 		}
@@ -204,6 +210,10 @@ func (r *Resolver) limitedObjectVisible(ctx context.Context, kind librarylimit.K
 		case librarylimit.Scenes:
 			var o *models.Scene
 			o, err = r.repository.Scene.Find(ctx, id)
+			visible = o != nil
+		case librarylimit.SceneMarkers:
+			var o *models.SceneMarker
+			o, err = r.repository.SceneMarker.Find(ctx, id)
 			visible = o != nil
 		case librarylimit.Audios:
 			var o *models.Audio

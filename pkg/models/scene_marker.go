@@ -11,6 +11,10 @@ type SceneMarkerFilterType struct {
 	Performers *MultiCriterionInput `json:"performers"`
 	// Filter to only include scene markers that have these performers of their own
 	MarkerPerformers *MultiCriterionInput `json:"marker_performers"`
+	// Filter by the current user's rating, in the 1-100 scale
+	Rating100 *IntCriterionInput `json:"rating100"`
+	// Filter by the current user's O-count
+	OCounter *IntCriterionInput `json:"o_counter"`
 	// Filter to only include scene markers from these scenes
 	Scenes *MultiCriterionInput `json:"scenes"`
 	// Filter by duration (in seconds)

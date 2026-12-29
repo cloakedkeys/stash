@@ -5,9 +5,11 @@ import {
 import { MarkersScenesCriterionOption } from "./criteria/scenes";
 import { SceneTagsCriterionOption, TagsCriterionOption } from "./criteria/tags";
 import { ListFilterOptions } from "./filter-options";
+import { RatingCriterionOption } from "./criteria/rating";
 import { CriterionType, DisplayMode } from "./types";
 import {
   createDateCriterionOption,
+  createMandatoryNumberCriterionOption,
   createMandatoryTimestampCriterionOption,
   createNullDurationCriterionOption,
   createSubFilterCriterionOption,
@@ -22,7 +24,16 @@ const sortByOptions = [
   "scene_id",
   "random",
   "scenes_updated_at",
-].map(ListFilterOptions.createSortBy);
+  "rating",
+]
+  .map(ListFilterOptions.createSortBy)
+  .concat([
+    {
+      messageID: "o_count",
+      value: "o_counter",
+      sfwMessageID: "o_count_sfw",
+    },
+  ]);
 const displayModeOptions = [DisplayMode.Grid, DisplayMode.Wall];
 
 // Criteria of the marker's scene (#1548), sent in scene_filter. The scene
@@ -76,6 +87,10 @@ const criterionOptions = [
   SceneTagsCriterionOption,
   ScenePerformersCriterionOption,
   MarkerPerformersCriterionOption,
+  RatingCriterionOption,
+  createMandatoryNumberCriterionOption("o_counter", "o_count", {
+    sfwMessageID: "o_count_sfw",
+  }),
   createNullDurationCriterionOption("duration"),
   createMandatoryTimestampCriterionOption("created_at"),
   createMandatoryTimestampCriterionOption("updated_at"),

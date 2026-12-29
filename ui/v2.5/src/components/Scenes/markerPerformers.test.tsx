@@ -14,8 +14,12 @@ vi.mock("src/core/createClient", () => ({ createClient: () => ({}) }));
 // the preview needs a browser
 vi.mock("./SceneCard", () => ({ ScenePreview: () => null }));
 vi.mock("src/hooks/Config", () => ({
-  useConfigurationContext: () => ({ configuration: undefined }),
+  useConfigurationContext: () => ({
+    configuration: { interface: {}, ui: {} },
+  }),
 }));
+// the rating and O-count need the server
+vi.mock("./SceneMarkerUserData", () => ({ SceneMarkerUserData: () => null }));
 
 const marker = {
   __typename: "SceneMarker",

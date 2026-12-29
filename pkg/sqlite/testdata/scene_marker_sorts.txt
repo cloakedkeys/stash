@@ -34,6 +34,14 @@ SELECT DISTINCT scene_markers.id FROM scene_markers ORDER BY scene_markers.updat
 SELECT DISTINCT scene_markers.id FROM scene_markers ORDER BY (scene_markers.end_seconds - scene_markers.seconds) ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
 -- duration DESC
 SELECT DISTINCT scene_markers.id FROM scene_markers ORDER BY (scene_markers.end_seconds - scene_markers.seconds) DESC, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- rating ASC
+SELECT DISTINCT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 ORDER BY scene_markers_user_data.rating ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- rating DESC
+SELECT DISTINCT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 ORDER BY scene_markers_user_data.rating DESC, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- o_counter ASC
+SELECT DISTINCT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 ORDER BY COALESCE(scene_markers_user_data.o_counter, 0) ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- o_counter DESC
+SELECT DISTINCT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 ORDER BY COALESCE(scene_markers_user_data.o_counter, 0) DESC, scene_markers.scene_id ASC, scene_markers.seconds ASC
 -- no sort
 SELECT DISTINCT scene_markers.id FROM scene_markers LEFT JOIN tags ON scene_markers.primary_tag_id = tags.id ORDER BY COALESCE(NULLIF(scene_markers.title,''), tags.name) COLLATE NATURAL_CI ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
 -- created_at DESC, then id
@@ -52,3 +60,7 @@ SELECT DISTINCT scene_markers.id FROM scene_markers ORDER BY scene_markers.secon
 SELECT DISTINCT scene_markers.id FROM scene_markers ORDER BY scene_markers.updated_at DESC, scene_markers.id ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
 -- duration DESC, then id
 SELECT DISTINCT scene_markers.id FROM scene_markers ORDER BY (scene_markers.end_seconds - scene_markers.seconds) DESC, scene_markers.id ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- rating DESC, then id
+SELECT DISTINCT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 ORDER BY scene_markers_user_data.rating DESC, scene_markers.id ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
+-- o_counter DESC, then id
+SELECT DISTINCT scene_markers.id FROM scene_markers LEFT JOIN scene_markers_user_data ON scene_markers_user_data.scene_marker_id = scene_markers.id AND scene_markers_user_data.user_id = 0 ORDER BY COALESCE(scene_markers_user_data.o_counter, 0) DESC, scene_markers.id ASC, scene_markers.scene_id ASC, scene_markers.seconds ASC
