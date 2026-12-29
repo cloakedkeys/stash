@@ -729,7 +729,7 @@ exportItems:
 			continue
 		}
 
-		newSceneJSON.Markers, err = scene.GetSceneMarkersJSON(ctx, sceneMarkerReader, tagReader, s)
+		newSceneJSON.Markers, err = scene.GetSceneMarkersJSON(ctx, sceneMarkerReader, tagReader, performerReader, s)
 		if err != nil {
 			logger.Errorf("[scenes] <%s> error getting scene markers JSON: %v", sceneHash, err)
 			continue
@@ -775,6 +775,13 @@ exportItems:
 			t.groups.IDs = sliceutil.AppendUniques(t.groups.IDs, groupIDs)
 
 			t.performers.IDs = sliceutil.AppendUniques(t.performers.IDs, performer.GetIDs(performers))
+
+			markerPerformerIDs, err := scene.GetDependentMarkerPerformerIDs(ctx, sceneMarkerReader, s)
+			if err != nil {
+				logger.Errorf("[scenes] <%s> error getting scene marker performers: %v", sceneHash, err)
+				continue
+			}
+			t.performers.IDs = sliceutil.AppendUniques(t.performers.IDs, markerPerformerIDs)
 		}
 
 		basename := filepath.Base(s.Path)

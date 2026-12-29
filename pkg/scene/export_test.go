@@ -505,6 +505,9 @@ var getSceneMarkersJSONScenarios = []sceneMarkersTestScenario{
 					validTagName1,
 					validTagName2,
 				},
+				Performers: []string{markerPerformerName},
+				Rating:     markerRating,
+				OCounter:   markerOCounter,
 				CreatedAt: json.JSONTime{
 					Time: createTime,
 				},
@@ -551,12 +554,23 @@ var getSceneMarkersJSONScenarios = []sceneMarkersTestScenario{
 	},
 }
 
+const (
+	markerPerformerID   = 31
+	markerPerformerName = "markerPerformer"
+	markerRating        = 60
+	markerOCounter      = 2
+)
+
+var validMarkerRating = markerRating
+
 var validMarkers = []*models.SceneMarker{
 	{
 		ID:           validMarkerID1,
 		Title:        markerTitle1,
 		PrimaryTagID: validTagID1,
 		Seconds:      markerSeconds1,
+		Rating:       &validMarkerRating,
+		OCounter:     markerOCounter,
 		CreatedAt:    createTime,
 		UpdatedAt:    updateTime,
 	},
@@ -619,9 +633,15 @@ func TestGetSceneMarkersJSON(t *testing.T) {
 	}, nil)
 	db.Tag.On("FindBySceneMarkerID", testCtx, invalidMarkerID2).Return(nil, tagErr).Once()
 
+	db.SceneMarker.On("GetPerformerIDs", testCtx, validMarkerID1).Return([]int{markerPerformerID}, nil)
+	db.SceneMarker.On("GetPerformerIDs", testCtx, validMarkerID2).Return(nil, nil)
+	db.Performer.On("FindMany", testCtx, []int{markerPerformerID}).Return([]*models.Performer{
+		{ID: markerPerformerID, Name: markerPerformerName},
+	}, nil)
+
 	for i, s := range getSceneMarkersJSONScenarios {
 		scene := s.input
-		json, err := GetSceneMarkersJSON(testCtx, db.SceneMarker, db.Tag, &scene)
+		json, err := GetSceneMarkersJSON(testCtx, db.SceneMarker, db.Tag, db.Performer, &scene)
 
 		switch {
 		case !s.err && err != nil:

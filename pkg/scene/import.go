@@ -306,39 +306,9 @@ func (i *Importer) populateGalleries(ctx context.Context) error {
 
 func (i *Importer) populatePerformers(ctx context.Context) error {
 	if len(i.Input.Performers) > 0 {
-		names := i.Input.Performers
-		performers, err := i.PerformerWriter.FindByNames(ctx, names, false)
+		performers, err := importPerformers(ctx, i.PerformerWriter, i.Input.Performers, i.MissingRefBehaviour, "scene")
 		if err != nil {
 			return err
-		}
-
-		var pluckedNames []string
-		for _, performer := range performers {
-			if performer.Name == "" {
-				continue
-			}
-			pluckedNames = append(pluckedNames, performer.Name)
-		}
-
-		missingPerformers := sliceutil.Filter(names, func(name string) bool {
-			return !slices.Contains(pluckedNames, name)
-		})
-
-		if len(missingPerformers) > 0 {
-			if i.MissingRefBehaviour == models.ImportMissingRefEnumFail {
-				return fmt.Errorf("scene performers [%s] not found", strings.Join(missingPerformers, ", "))
-			}
-
-			if i.MissingRefBehaviour == models.ImportMissingRefEnumCreate {
-				createdPerformers, err := i.createPerformers(ctx, missingPerformers)
-				if err != nil {
-					return fmt.Errorf("error creating scene performers: %v", err)
-				}
-
-				performers = append(performers, createdPerformers...)
-			}
-
-			// ignore if MissingRefBehaviour set to Ignore
 		}
 
 		for _, p := range performers {
@@ -349,13 +319,54 @@ func (i *Importer) populatePerformers(ctx context.Context) error {
 	return nil
 }
 
-func (i *Importer) createPerformers(ctx context.Context, names []string) ([]*models.Performer, error) {
+// importPerformers finds the performers by name, and creates or leaves out
+// the missing ones as missingRefBehaviour says. kind names what they are
+// performers of in errors.
+func importPerformers(ctx context.Context, performerWriter models.PerformerFinderCreator, names []string, missingRefBehaviour models.ImportMissingRefEnum, kind string) ([]*models.Performer, error) {
+	performers, err := performerWriter.FindByNames(ctx, names, false)
+	if err != nil {
+		return nil, err
+	}
+
+	var pluckedNames []string
+	for _, performer := range performers {
+		if performer.Name == "" {
+			continue
+		}
+		pluckedNames = append(pluckedNames, performer.Name)
+	}
+
+	missingPerformers := sliceutil.Filter(names, func(name string) bool {
+		return !slices.Contains(pluckedNames, name)
+	})
+
+	if len(missingPerformers) > 0 {
+		if missingRefBehaviour == models.ImportMissingRefEnumFail {
+			return nil, fmt.Errorf("%s performers [%s] not found", kind, strings.Join(missingPerformers, ", "))
+		}
+
+		if missingRefBehaviour == models.ImportMissingRefEnumCreate {
+			createdPerformers, err := createPerformers(ctx, performerWriter, missingPerformers)
+			if err != nil {
+				return nil, fmt.Errorf("error creating %s performers: %v", kind, err)
+			}
+
+			performers = append(performers, createdPerformers...)
+		}
+
+		// ignore if MissingRefBehaviour set to Ignore
+	}
+
+	return performers, nil
+}
+
+func createPerformers(ctx context.Context, performerWriter models.PerformerCreator, names []string) ([]*models.Performer, error) {
 	var ret []*models.Performer
 	for _, name := range names {
 		newPerformer := models.NewPerformer()
 		newPerformer.Name = name
 
-		err := i.PerformerWriter.Create(ctx, &models.CreatePerformerInput{
+		err := performerWriter.Create(ctx, &models.CreatePerformerInput{
 			Performer: &newPerformer,
 		})
 		if err != nil {

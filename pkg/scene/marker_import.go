@@ -18,6 +18,7 @@ type MarkerImporter struct {
 	SceneID             int
 	ReaderWriter        MarkerCreatorUpdater
 	TagWriter           models.TagFinderCreator
+	PerformerWriter     models.PerformerFinderCreator
 	Input               jsonschema.SceneMarker
 	MissingRefBehaviour models.ImportMissingRefEnum
 
@@ -47,6 +48,33 @@ func (i *MarkerImporter) PreImport(ctx context.Context) error {
 		return err
 	}
 
+	if err := i.populatePerformers(ctx); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// populatePerformers finds the marker's own performers by name. An export
+// made before markers had performers has none, and an overwritten marker
+// then keeps its own, as it keeps its tags.
+func (i *MarkerImporter) populatePerformers(ctx context.Context) error {
+	if len(i.Input.Performers) == 0 {
+		return nil
+	}
+
+	performers, err := importPerformers(ctx, i.PerformerWriter, i.Input.Performers, i.MissingRefBehaviour, "scene marker")
+	if err != nil {
+		return err
+	}
+
+	if len(performers) > 0 {
+		ids := make([]int, len(performers))
+		for n, p := range performers {
+			ids[n] = p.ID
+		}
+		i.marker.PerformerIDs = models.NewRelatedIDs(ids)
+	}
 	return nil
 }
 
@@ -84,6 +112,20 @@ func (i *MarkerImporter) PostImport(ctx context.Context, id int) error {
 		}
 		if err := i.ReaderWriter.UpdateTags(ctx, id, tagIDs); err != nil {
 			return fmt.Errorf("failed to associate tags: %v", err)
+		}
+	}
+
+	// the importing user's own, as for scenes
+	if i.Input.Rating != 0 || i.Input.OCounter != 0 {
+		var partial models.SceneMarkerPartial
+		if i.Input.Rating != 0 {
+			partial.Rating = models.NewOptionalInt(i.Input.Rating)
+		}
+		if i.Input.OCounter != 0 {
+			partial.OCounter = models.NewOptionalInt(i.Input.OCounter)
+		}
+		if _, err := i.ReaderWriter.UpdatePartial(ctx, id, partial); err != nil {
+			return fmt.Errorf("setting rating and o-count: %w", err)
 		}
 	}
 

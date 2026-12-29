@@ -21,6 +21,12 @@ type ExportGetter interface {
 	GetCover(ctx context.Context, sceneID int) ([]byte, error)
 }
 
+// MarkerFinder finds a scene's markers and their own performers.
+type MarkerFinder interface {
+	models.SceneMarkerFinder
+	models.PerformerIDLoader
+}
+
 type TagFinder interface {
 	models.TagGetter
 	FindBySceneID(ctx context.Context, sceneID int) ([]*models.Tag, error)
@@ -222,7 +228,7 @@ func GetDependentGroupIDs(ctx context.Context, scene *models.Scene) ([]int, erro
 
 // GetSceneMarkersJSON returns a slice of SceneMarker JSON representation
 // objects corresponding to the provided scene's markers.
-func GetSceneMarkersJSON(ctx context.Context, markerReader models.SceneMarkerFinder, tagReader TagFinder, scene *models.Scene) ([]jsonschema.SceneMarker, error) {
+func GetSceneMarkersJSON(ctx context.Context, markerReader MarkerFinder, tagReader TagFinder, performerReader models.PerformerGetter, scene *models.Scene) ([]jsonschema.SceneMarker, error) {
 	sceneMarkers, err := markerReader.FindBySceneID(ctx, scene.ID)
 	if err != nil {
 		return nil, fmt.Errorf("error getting scene markers: %v", err)
@@ -254,10 +260,49 @@ func GetSceneMarkersJSON(ctx context.Context, markerReader models.SceneMarkerFin
 			sceneMarkerJSON.EndSeconds = getDecimalString(*sceneMarker.EndSeconds)
 		}
 
+		performerIDs, err := markerReader.GetPerformerIDs(ctx, sceneMarker.ID)
+		if err != nil {
+			return nil, fmt.Errorf("getting scene marker performers: %w", err)
+		}
+		if len(performerIDs) > 0 {
+			performers, err := performerReader.FindMany(ctx, performerIDs)
+			if err != nil {
+				return nil, fmt.Errorf("getting scene marker performers: %w", err)
+			}
+			for _, p := range performers {
+				sceneMarkerJSON.Performers = append(sceneMarkerJSON.Performers, p.Name)
+			}
+		}
+
+		if sceneMarker.Rating != nil {
+			sceneMarkerJSON.Rating = *sceneMarker.Rating
+		}
+		sceneMarkerJSON.OCounter = sceneMarker.OCounter
+
 		results = append(results, sceneMarkerJSON)
 	}
 
 	return results, nil
+}
+
+// GetDependentMarkerPerformerIDs returns the own performers of the scene's
+// markers, to export with them.
+func GetDependentMarkerPerformerIDs(ctx context.Context, markerReader MarkerFinder, scene *models.Scene) ([]int, error) {
+	markers, err := markerReader.FindBySceneID(ctx, scene.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	var ret []int
+	for _, m := range markers {
+		ids, err := markerReader.GetPerformerIDs(ctx, m.ID)
+		if err != nil {
+			return nil, err
+		}
+		ret = sliceutil.AppendUniques(ret, ids)
+	}
+
+	return ret, nil
 }
 
 func getDecimalString(num float64) string {

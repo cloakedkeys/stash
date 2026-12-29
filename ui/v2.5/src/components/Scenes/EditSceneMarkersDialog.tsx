@@ -6,12 +6,13 @@ import {
   mutateBulkSceneMarkerUpdateIDs,
   useBulkSceneMarkerUpdate,
 } from "src/core/StashService";
-import { useIdsOnlyEdit } from "../List/idsOnlyEdit";
+import { BulkUpdateRating, useIdsOnlyEdit } from "../List/idsOnlyEdit";
 import * as GQL from "src/core/generated-graphql";
 import { ModalComponent } from "../Shared/Modal";
 import { useToast } from "src/hooks/Toast";
 import { MultiSet } from "../Shared/MultiSet";
 import {
+  getAggregatePerformerIds,
   getAggregateState,
   getAggregateStateObject,
   omitUnchanged,
@@ -28,7 +29,7 @@ interface IListOperationProps {
   idsOnly?: boolean;
 }
 
-const scenemarkerFields = ["title"];
+const scenemarkerFields = ["title", "rating100"];
 
 // what the current values are worked out from when only ids are loaded
 const noItems: never[] = [];
@@ -47,6 +48,9 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
     });
 
   const [tagIds, setTagIds] = useState<GQL.BulkUpdateIds>({
+    mode: GQL.BulkUpdateIdMode.Add,
+  });
+  const [performerIds, setPerformerIds] = useState<GQL.BulkUpdateIds>({
     mode: GQL.BulkUpdateIdMode.Add,
   });
 
@@ -99,7 +103,11 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
       first = false;
     });
 
-    return { state: updateState, tagIds: updateTagIds };
+    return {
+      state: updateState,
+      tagIds: updateTagIds,
+      performerIds: getAggregatePerformerIds(state),
+    };
   }, [loaded]);
 
   // update initial state from aggregate
@@ -118,7 +126,15 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
         "primary_tag_id",
       ]),
       tag_ids: tagIds,
+      performer_ids: performerIds,
     };
+
+    // the star control can't unset, so a rating is only sent when it was set
+    // or all the markers had the same one; it is the current user's own
+    sceneMarkerInput.rating100 = edit.ratingInput(
+      updateInput.rating100,
+      aggregateState.state.rating100
+    );
 
     return sceneMarkerInput;
   }
@@ -181,6 +197,23 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
             />
           </BulkUpdateFormGroup>
 
+          <BulkUpdateFormGroup name="rating">
+            <BulkUpdateRating
+              value={updateInput.rating100}
+              idsOnly={idsOnly}
+              changed={edit.ratingChanged}
+              disabled={isUpdating}
+              onSetRating={(value) => {
+                setUpdateField({ rating100: value });
+                edit.setRatingChanged(true);
+              }}
+              onUnset={() => {
+                setUpdateField({ rating100: undefined });
+                edit.setRatingChanged(false);
+              }}
+            />
+          </BulkUpdateFormGroup>
+
           <BulkUpdateFormGroup name="primary-tag" messageId="primary_tag">
             <TagSelect
               forType={GQL.TagObjectType.SceneMarker}
@@ -208,6 +241,24 @@ export const EditSceneMarkersDialog: React.FC<IListOperationProps> = (
               menuPortalTarget={document.body}
             />
             {edit.setWarning(tagIds.mode, "tags")}
+          </BulkUpdateFormGroup>
+
+          <BulkUpdateFormGroup name="performers" inline={false}>
+            <MultiSet
+              type={"performers"}
+              disabled={isUpdating}
+              onUpdate={(itemIDs) => {
+                setPerformerIds((c) => ({ ...c, ids: itemIDs }));
+              }}
+              onSetMode={(newMode) => {
+                setPerformerIds((c) => ({ ...c, mode: newMode }));
+              }}
+              ids={performerIds.ids ?? []}
+              existingIds={aggregateState.performerIds}
+              mode={performerIds.mode}
+              menuPortalTarget={document.body}
+            />
+            {edit.setWarning(performerIds.mode, "performers")}
           </BulkUpdateFormGroup>
         </Form>
       </ModalComponent>

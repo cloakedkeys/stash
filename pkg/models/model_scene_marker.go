@@ -47,8 +47,9 @@ type SceneMarkerPartial struct {
 	PrimaryTagID OptionalInt
 	TagIDs       *UpdateIDs
 	PerformerIDs *UpdateIDs
-	// the current user's rating, in the 1-100 scale
+	// the current user's rating, in the 1-100 scale, and O-count
 	Rating    OptionalInt
+	OCounter  OptionalInt
 	SceneID   OptionalInt
 	CreatedAt OptionalTime
 	UpdatedAt OptionalTime
