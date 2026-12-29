@@ -31,11 +31,12 @@ func (e SubGroupNotExistError) MissingSubGroup() string {
 }
 
 type Importer struct {
-	ReaderWriter        ImporterReaderWriter
-	StudioWriter        models.StudioFinderCreator
-	TagWriter           models.TagFinderCreator
-	Input               jsonschema.Group
-	MissingRefBehaviour models.ImportMissingRefEnum
+	ReaderWriter          ImporterReaderWriter
+	StudioWriter          models.StudioFinderCreator
+	TagWriter             models.TagFinderCreator
+	Input                 jsonschema.Group
+	MissingRefBehaviour   models.ImportMissingRefEnum
+	FailOnMissingSubGroup bool
 
 	group          models.Group
 	frontImageData []byte
@@ -279,6 +280,18 @@ func (i *Importer) FindExistingID(ctx context.Context) (*int, error) {
 // ones when asked to. It runs only when the group is created or updated, so
 // nothing is made for one that is skipped as a duplicate.
 func (i *Importer) populateRefs(ctx context.Context) error {
+	if i.FailOnMissingSubGroup {
+		for _, subGroup := range i.Input.SubGroups {
+			group, err := i.ReaderWriter.FindByName(ctx, subGroup.Group, false)
+			if err != nil {
+				return fmt.Errorf("error finding parent by name: %v", err)
+			}
+			if group == nil {
+				return SubGroupNotExistError{missingSubGroup: subGroup.Group}
+			}
+		}
+	}
+
 	if err := i.populateStudio(ctx); err != nil {
 		return err
 	}
@@ -328,7 +341,7 @@ func (i *Importer) getSubGroups(ctx context.Context) ([]models.GroupIDDescriptio
 		}
 
 		if group == nil {
-			if i.MissingRefBehaviour == models.ImportMissingRefEnumFail {
+			if i.FailOnMissingSubGroup || i.MissingRefBehaviour == models.ImportMissingRefEnumFail {
 				return nil, SubGroupNotExistError{missingSubGroup: subGroup.Group}
 			}
 

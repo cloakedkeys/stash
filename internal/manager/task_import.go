@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/99designs/gqlgen/graphql"
@@ -295,12 +296,25 @@ func (t *ImportTask) ImportStudios(ctx context.Context) {
 		}
 	}
 
-	// create the leftover studios, warning for missing parents
+	// create the leftover studios, starting with those whose missing parent is
+	// not itself a waiting studio
 	if len(pendingParent) > 0 {
 		logger.Warnf("[studios] importing studios with missing parents")
 
+		waitingNames := make(map[string]bool)
 		for _, s := range pendingParent {
-			for _, orphanStudioJSON := range s {
+			for _, st := range s {
+				waitingNames[st.Name] = true
+			}
+		}
+
+		for len(pendingParent) > 0 {
+			parentName, _ := nextPendingKey(pendingParent, waitingNames)
+			orphans := pendingParent[parentName]
+			delete(pendingParent, parentName)
+
+			for _, orphanStudioJSON := range orphans {
+				delete(waitingNames, orphanStudioJSON.Name)
 				if err := r.WithTxn(ctx, func(ctx context.Context) error {
 					return t.importStudio(ctx, orphanStudioJSON, nil)
 				}); err != nil {
@@ -322,28 +336,23 @@ func (t *ImportTask) importStudio(ctx context.Context, studioJSON *jsonschema.St
 		TagWriter:           r.Tag,
 		Input:               *studioJSON,
 		MissingRefBehaviour: t.MissingRefBehaviour,
-	}
-
-	// first phase: return error if parent does not exist
-	if pendingParent != nil {
-		importer.MissingRefBehaviour = models.ImportMissingRefEnumFail
+		FailOnMissingParent: pendingParent != nil,
 	}
 
 	if err := performImport(ctx, importer, t.DuplicateBehaviour); err != nil {
 		return err
 	}
 
-	// now create the studios pending this studios creation
-	s := pendingParent[studioJSON.Name]
-	for _, childStudioJSON := range s {
-		// map is nil since we're not checking parent studios at this point
-		if err := t.importStudio(ctx, childStudioJSON, nil); err != nil {
-			return fmt.Errorf("failed to create child studio <%s>: %v", childStudioJSON.Name, err)
+	if pendingParent != nil {
+		// now create the studios pending this studio's creation
+		s := pendingParent[studioJSON.Name]
+		delete(pendingParent, studioJSON.Name)
+		for _, childStudioJSON := range s {
+			if err := t.importStudio(ctx, childStudioJSON, pendingParent); err != nil {
+				return fmt.Errorf("failed to create child studio <%s>: %v", childStudioJSON.Name, err)
+			}
 		}
 	}
-
-	// delete the entry from the map so that we know its not left over
-	delete(pendingParent, studioJSON.Name)
 
 	return nil
 }
@@ -375,7 +384,7 @@ func (t *ImportTask) ImportGroups(ctx context.Context) {
 		logger.Progressf("[groups] %d of %d", index, len(files))
 
 		if err := r.WithTxn(ctx, func(ctx context.Context) error {
-			return t.importGroup(ctx, groupJSON, pendingSubs, false)
+			return t.importGroup(ctx, groupJSON, pendingSubs)
 		}); err != nil {
 			var subError group.SubGroupNotExistError
 			if errors.As(err, &subError) {
@@ -389,10 +398,28 @@ func (t *ImportTask) ImportGroups(ctx context.Context) {
 		}
 	}
 
+	waitingNames := make(map[string]bool)
 	for _, s := range pendingSubs {
-		for _, orphanGroupJSON := range s {
+		for _, g := range s {
+			waitingNames[g.Name] = true
+		}
+	}
+
+	for len(pendingSubs) > 0 {
+		subName, inCycle := nextPendingKey(pendingSubs, waitingNames)
+		orphans := pendingSubs[subName]
+		delete(pendingSubs, subName)
+
+		for _, orphanGroupJSON := range orphans {
+			if !inCycle {
+				if waitOn := firstWaitingSubGroup(orphanGroupJSON, waitingNames); waitOn != "" {
+					pendingSubs[waitOn] = append(pendingSubs[waitOn], orphanGroupJSON)
+					continue
+				}
+			}
+			delete(waitingNames, orphanGroupJSON.Name)
 			if err := r.WithTxn(ctx, func(ctx context.Context) error {
-				return t.importGroup(ctx, orphanGroupJSON, nil, true)
+				return t.importGroup(ctx, orphanGroupJSON, nil)
 			}); err != nil {
 				logger.Errorf("[groups] <%s> failed to create: %v", orphanGroupJSON.Name, err)
 				continue
@@ -403,40 +430,64 @@ func (t *ImportTask) ImportGroups(ctx context.Context) {
 	logger.Info("[groups] import complete")
 }
 
-func (t *ImportTask) importGroup(ctx context.Context, groupJSON *jsonschema.Group, pendingSub map[string][]*jsonschema.Group, fail bool) error {
+// nextPendingKey picks a missing name from pending that isn't itself one of
+// the waiting items, so items in the export are created before anything links
+// to them. If all remaining items form a cycle, it picks the first name.
+func nextPendingKey[T any](pending map[string][]T, waitingNames map[string]bool) (key string, inCycle bool) {
+	keys := make([]string, 0, len(pending))
+	for k := range pending {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		if !waitingNames[k] {
+			return k, false
+		}
+	}
+	return keys[0], true
+}
+
+func firstWaitingSubGroup(g *jsonschema.Group, waitingNames map[string]bool) string {
+	for _, sub := range g.SubGroups {
+		if sub.Group != g.Name && waitingNames[sub.Group] {
+			return sub.Group
+		}
+	}
+	return ""
+}
+
+func (t *ImportTask) importGroup(ctx context.Context, groupJSON *jsonschema.Group, pendingSub map[string][]*jsonschema.Group) error {
 	r := t.repository
 
 	importer := &group.Importer{
-		ReaderWriter:        r.Group,
-		StudioWriter:        r.Studio,
-		TagWriter:           r.Tag,
-		Input:               *groupJSON,
-		MissingRefBehaviour: t.MissingRefBehaviour,
-	}
-
-	// first phase: return error if parent does not exist
-	if !fail {
-		importer.MissingRefBehaviour = models.ImportMissingRefEnumFail
+		ReaderWriter:          r.Group,
+		StudioWriter:          r.Studio,
+		TagWriter:             r.Tag,
+		Input:                 *groupJSON,
+		MissingRefBehaviour:   t.MissingRefBehaviour,
+		FailOnMissingSubGroup: pendingSub != nil,
 	}
 
 	if err := performImport(ctx, importer, t.DuplicateBehaviour); err != nil {
 		return err
 	}
 
-	for _, containingGroupJSON := range pendingSub[groupJSON.Name] {
-		if err := t.importGroup(ctx, containingGroupJSON, pendingSub, fail); err != nil {
-			var subError group.SubGroupNotExistError
-			if errors.As(err, &subError) {
-				missingSub := subError.MissingSubGroup()
-				pendingSub[missingSub] = append(pendingSub[missingSub], containingGroupJSON)
-				continue
-			}
+	if pendingSub != nil {
+		waiting := pendingSub[groupJSON.Name]
+		delete(pendingSub, groupJSON.Name)
+		for _, containingGroupJSON := range waiting {
+			if err := t.importGroup(ctx, containingGroupJSON, pendingSub); err != nil {
+				var subError group.SubGroupNotExistError
+				if errors.As(err, &subError) {
+					missingSub := subError.MissingSubGroup()
+					pendingSub[missingSub] = append(pendingSub[missingSub], containingGroupJSON)
+					continue
+				}
 
-			return fmt.Errorf("failed to create containing group <%s>: %v", containingGroupJSON.Name, err)
+				return fmt.Errorf("failed to create containing group <%s>: %v", containingGroupJSON.Name, err)
+			}
 		}
 	}
-
-	delete(pendingSub, groupJSON.Name)
 
 	return nil
 }

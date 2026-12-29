@@ -10,6 +10,7 @@ import (
 	"github.com/stashapp/stash/pkg/models/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 const invalidImage = "aW1hZ2VCeXRlcw&&"
@@ -401,6 +402,52 @@ func TestUpdate(t *testing.T) {
 	err = i.Update(testCtx, errImageID)
 	assert.NotNil(t, err)
 
+	db.AssertExpectations(t)
+}
+
+func TestImporterFailOnMissingSubGroup(t *testing.T) {
+	db := mocks.NewDatabase()
+
+	i := Importer{
+		ReaderWriter:          db.Group,
+		StudioWriter:          db.Studio,
+		TagWriter:             db.Tag,
+		MissingRefBehaviour:   models.ImportMissingRefEnumCreate,
+		FailOnMissingSubGroup: true,
+		Input: jsonschema.Group{
+			Name:      movieName,
+			Studio:    missingStudioName,
+			Tags:      []string{missingTagName},
+			SubGroups: []jsonschema.SubGroupDescription{{Group: "laterSubGroup"}},
+		},
+	}
+
+	// Missing sub-group returns SubGroupNotExistError before creating studio or tag.
+	db.Group.On("FindByName", testCtx, "laterSubGroup", false).Return(nil, nil).Once()
+	err := importRefs(&i)
+	var subErr SubGroupNotExistError
+	require.ErrorAs(t, err, &subErr)
+	assert.Equal(t, "laterSubGroup", subErr.MissingSubGroup())
+	db.Studio.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
+	db.Tag.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
+
+	// Once the sub-group exists, missing studio and tag are created.
+	db.Group.On("FindByName", testCtx, "laterSubGroup", false).Return(&models.Group{ID: existingMovieID}, nil).Once()
+	db.Studio.On("FindByName", testCtx, missingStudioName, false).Return(nil, nil).Once()
+	db.Studio.On("Create", testCtx, mock.AnythingOfType("*models.CreateStudioInput")).Run(func(args mock.Arguments) {
+		s := args.Get(1).(*models.CreateStudioInput)
+		s.Studio.ID = existingStudioID
+	}).Return(nil).Once()
+	db.Tag.On("FindByNames", testCtx, []string{missingTagName}, false).Return(nil, nil).Once()
+	db.Tag.On("Create", testCtx, mock.AnythingOfType("*models.CreateTagInput")).Run(func(args mock.Arguments) {
+		tg := args.Get(1).(*models.CreateTagInput)
+		tg.Tag.ID = existingTagID
+	}).Return(nil).Once()
+
+	require.NoError(t, importRefs(&i))
+	require.NotNil(t, i.group.StudioID)
+	assert.Equal(t, existingStudioID, *i.group.StudioID)
+	assert.Equal(t, []int{existingTagID}, i.group.TagIDs.List())
 	db.AssertExpectations(t)
 }
 
