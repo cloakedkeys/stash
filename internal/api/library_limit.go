@@ -30,6 +30,7 @@ var limitedQueries = map[string]bool{
 	"sceneStreams":          true,
 	"findSceneMarkers":      true,
 	"sceneMarkerTags":       true,
+	"scenePerformerRoles":   true,
 	"findAudio":             true,
 	"findAudios":            true,
 	"findStory":             true,
