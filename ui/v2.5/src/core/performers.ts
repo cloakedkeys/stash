@@ -25,6 +25,7 @@ export function creditTags(filter: ListFilterModel, performerID: string) {
   if (
     !ids.length ||
     !all ||
+    tags.orEmpty ||
     tags.value.excluded.length > 0 ||
     (tags.value.depth ?? 0) !== 0
   ) {

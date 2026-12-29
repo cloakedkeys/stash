@@ -1,6 +1,7 @@
 import React, { ReactNode, useMemo } from "react";
 import {
   CriterionModifier,
+  FindTagsForSelectQueryVariables,
   TagDataFragment,
   TagFilterType,
   useFindTagsForSelectQuery,
@@ -21,6 +22,7 @@ import {
   TagsCriterionOption,
 } from "src/models/list-filter/criteria/tags";
 import { FormattedMessage } from "react-intl";
+import { View } from "../views";
 
 interface ITagsFilter {
   criterion: TagsCriterion;
@@ -31,10 +33,16 @@ interface IHasModifier {
   modifier: CriterionModifier;
 }
 
-function queryVariables(query: string, f?: ListFilterModel) {
+export function queryVariables(
+  query: string,
+  f?: ListFilterModel,
+  view?: View
+): FindTagsForSelectQueryVariables {
   const tagFilter: TagFilterType = {};
 
-  if (f) {
+  // TagFilterType.scenes_filter joins tags only through scenes_tags, omitting
+  // tags placed only on a performer's credit (performers_scenes_tags).
+  if (f && view !== View.PerformerScenes) {
     const filterOutput = f.makeFilter();
 
     // if tag modifier is includes, take it out of the filter
@@ -89,6 +97,23 @@ function useTagQueryFilter(props: IUseQueryHookProps) {
   return { results, loading };
 }
 
+function usePerformerScenesTagQueryFilter(props: IUseQueryHookProps) {
+  const { q: query, filter: f, skip, filterHook } = props;
+  const appliedFilter = filterHook && f ? filterHook(f.clone()) : f;
+
+  const { data, loading } = useFindTagsForSelectQuery({
+    variables: queryVariables(query, appliedFilter, View.PerformerScenes),
+    skip,
+  });
+
+  const results = useMemo(
+    () => sortResults(query, data?.findTags.tags ?? []),
+    [data, query]
+  );
+
+  return { results, loading };
+}
+
 function useTagQuery(query: string, skip?: boolean) {
   return useTagQueryFilter({ q: query, skip: !!skip });
 }
@@ -110,6 +135,7 @@ export const SidebarTagsFilter: React.FC<{
   setFilter: (f: ListFilterModel) => void;
   filterHook?: (f: ListFilterModel) => ListFilterModel;
   sectionID?: string;
+  view?: View;
 }> = ({
   title = <FormattedMessage id="tags" />,
   option = TagsCriterionOption,
@@ -117,13 +143,17 @@ export const SidebarTagsFilter: React.FC<{
   setFilter,
   filterHook,
   sectionID = "tags",
+  view,
 }) => {
   const state = useLabeledIdFilterState({
     filter,
     setFilter,
     filterHook,
     option,
-    useQuery: useTagQueryFilter,
+    useQuery:
+      view === View.PerformerScenes
+        ? usePerformerScenesTagQueryFilter
+        : useTagQueryFilter,
     hierarchical: true,
     includeSubMessageID: "sub_tags",
   });

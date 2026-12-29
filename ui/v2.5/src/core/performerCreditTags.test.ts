@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as GQL from "src/core/generated-graphql";
+import { queryVariables as tagFilterQueryVariables } from "src/components/List/Filters/TagsFilter";
+import { View } from "src/components/List/views";
 import { TagsCriterion } from "src/models/list-filter/criteria/tags";
 import { ListFilterModel } from "src/models/list-filter/filter";
 import { creditTags, usePerformerFilterHook } from "./performers";
@@ -79,5 +81,40 @@ describe("performer page: tags apply to this performer", () => {
       "9"
     ).makeFilter();
     expect(output.performer_credit).toBeUndefined();
+  });
+
+  it("leaves a tag condition with 'or is empty' untouched", () => {
+    const filter = sceneFilter(GQL.CriterionModifier.IncludesAll, ["1"]);
+    filter.criteria[0].orEmpty = true;
+    const expected: Output = filter.clone().makeFilter();
+    const output: Output = creditTags(filter, "9").makeFilter();
+    expect(output.performer_credit).toBeUndefined();
+    expect(output.ALL_OF).toHaveLength(1);
+    expect(output).toEqual(expected);
+  });
+
+  it("does not narrow the performer scenes sidebar tags list to scene-only tags", () => {
+    const offFilter = usePerformerFilterHook(
+      performer,
+      false
+    )(new ListFilterModel(GQL.FilterMode.Scenes));
+    expect(
+      tagFilterQueryVariables("Blonde", offFilter, View.PerformerScenes)
+        .tag_filter
+    ).toEqual({});
+
+    const onFilter = usePerformerFilterHook(
+      performer,
+      true
+    )(sceneFilter(GQL.CriterionModifier.IncludesAll, ["1"]));
+    expect(
+      tagFilterQueryVariables("Blonde", onFilter, View.PerformerScenes)
+        .tag_filter
+    ).toEqual({});
+
+    // Regular scene list views remain scoped to tags on matching scenes
+    expect(
+      tagFilterQueryVariables("Blonde", offFilter, View.Scenes).tag_filter
+    ).toHaveProperty("scenes_filter");
   });
 });
