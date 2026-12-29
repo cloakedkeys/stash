@@ -1504,7 +1504,7 @@ func (qb *SceneStore) sceneSortKey(ctx context.Context, query *queryBuilder, sor
 		)
 
 		query.addGroupBy("fingerprints_phash.type", "fingerprints_phash.fingerprint", "files.size")
-		return " ORDER BY " + phashColumn("fingerprints_phash") + " " + direction + ", files.size DESC"
+		return " ORDER BY " + phashColumn("fingerprints_phash") + " " + getSortDirection(direction) + ", files.size DESC NULLS LAST"
 	case "bitrate":
 		sort = "bit_rate"
 		addVideoFileTable()
@@ -1543,7 +1543,8 @@ func (qb *SceneStore) sceneSortKey(ctx context.Context, query *queryBuilder, sor
 		addFileTable()
 		addFolderTable()
 		query.addGroupBy("scenes.title", "files.basename", "folders.path")
-		return " ORDER BY COALESCE(scenes.title, files.basename) COLLATE \"natural_ci\" " + direction + ", folders.path COLLATE \"natural_ci\" " + direction
+		dir := getSortDirection(direction)
+		return " ORDER BY COALESCE(scenes.title, files.basename) COLLATE \"natural_ci\" " + dir + ", folders.path COLLATE \"natural_ci\" " + dir
 	case "play_count":
 		return getUserCountSort(sceneTable, scenesViewDatesTable, sceneIDColumn, currentUserID(ctx), direction)
 	case "last_played_at":

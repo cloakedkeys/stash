@@ -1476,7 +1476,7 @@ func (qb *SceneStore) sceneSortKey(ctx context.Context, query *queryBuilder, sor
 			},
 		)
 
-		return " ORDER BY fingerprints_phash.fingerprint " + direction + ", files.size DESC"
+		return " ORDER BY fingerprints_phash.fingerprint " + getSortDirection(direction) + ", files.size DESC NULLS LAST"
 	case "bitrate":
 		sort = "bit_rate"
 		addVideoFileTable()
@@ -1504,7 +1504,8 @@ func (qb *SceneStore) sceneSortKey(ctx context.Context, query *queryBuilder, sor
 	case "title":
 		addFileTable()
 		addFolderTable()
-		return " ORDER BY COALESCE(scenes.title, files.basename) COLLATE NATURAL_CI " + direction + ", folders.path COLLATE NATURAL_CI " + direction
+		dir := getSortDirection(direction)
+		return " ORDER BY COALESCE(scenes.title, files.basename) COLLATE NATURAL_CI " + dir + ", folders.path COLLATE NATURAL_CI " + dir
 	case "play_count":
 		return getUserCountSort(sceneTable, scenesViewDatesTable, sceneIDColumn, currentUserID(ctx), direction)
 	case "last_played_at":
@@ -1548,7 +1549,7 @@ func (qb *SceneStore) sceneSortKey(ctx context.Context, query *queryBuilder, sor
 		return getSort(sort, direction, scenesUserDataTable)
 	case "watch_later_at":
 		sceneUserData.joinSort(ctx, query)
-		return " ORDER BY " + sceneUserData.column(sort) + " " + getSortDirection(direction) + " NULLS LAST"
+		return getSort(sort, direction, scenesUserDataTable)
 	case "resume_time", "play_duration":
 		sceneUserData.joinSort(ctx, query)
 		return " ORDER BY " + sceneUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)

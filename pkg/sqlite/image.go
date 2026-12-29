@@ -1200,7 +1200,7 @@ func (qb *ImageStore) imageSortKey(ctx context.Context, q *queryBuilder, sort, d
 			table:    imageFileTable,
 			onClause: "images_files.file_id = image_files.file_id",
 		})
-		return " ORDER BY MIN(image_files.width, image_files.height) " + direction
+		return " ORDER BY MIN(image_files.width, image_files.height) " + getSortDirection(direction)
 	case "favorite":
 		imageUserData.joinSort(ctx, q)
 		return " ORDER BY " + imageUserData.columnOrDefault(sort, "0") + " " + getSortDirection(direction)
@@ -1213,7 +1213,8 @@ func (qb *ImageStore) imageSortKey(ctx context.Context, q *queryBuilder, sort, d
 	case "title":
 		addFilesJoin()
 		addFolderJoin()
-		return " ORDER BY COALESCE(images.title, files.basename) COLLATE NATURAL_CI " + direction + ", folders.path COLLATE NATURAL_CI " + direction
+		dir := getSortDirection(direction)
+		return " ORDER BY COALESCE(images.title, files.basename) COLLATE NATURAL_CI " + dir + ", folders.path COLLATE NATURAL_CI " + dir
 	case "performer_age":
 		// Looking at the youngest performer by default
 		aggregation := "MIN"

@@ -1223,7 +1223,7 @@ func (qb *ImageStore) imageSortKey(ctx context.Context, q *queryBuilder, sort, d
 			onClause: "images_files.file_id = image_files.file_id",
 		})
 		q.addGroupBy("image_files.width", "image_files.height")
-		return " ORDER BY LEAST(image_files.width, image_files.height) " + direction
+		return " ORDER BY LEAST(image_files.width, image_files.height) " + getSortDirection(direction)
 	case "favorite":
 		imageUserData.joinSort(ctx, q)
 		return " ORDER BY " + imageUserData.columnOrDefault(sort, "false") + " " + getSortDirection(direction)
@@ -1239,7 +1239,8 @@ func (qb *ImageStore) imageSortKey(ctx context.Context, q *queryBuilder, sort, d
 		addFilesJoin()
 		addFolderJoin()
 		q.addGroupBy("files.basename", "folders.path")
-		return " ORDER BY COALESCE(images.title, files.basename) COLLATE \"natural_ci\" " + direction + ", folders.path COLLATE \"natural_ci\" " + direction
+		dir := getSortDirection(direction)
+		return " ORDER BY COALESCE(images.title, files.basename) COLLATE \"natural_ci\" " + dir + ", folders.path COLLATE \"natural_ci\" " + dir
 	case "performer_age":
 		// Looking at the youngest performer by default
 		aggregation := "MIN"

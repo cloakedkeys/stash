@@ -99,9 +99,9 @@ SELECT audios.id FROM audios GROUP BY audios.id, audios.title  ORDER BY (SELECT 
 -- tag_count DESC
 SELECT audios.id FROM audios GROUP BY audios.id, audios.title  ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.audio_id = audios.id) DESC NULLS LAST, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
 -- title ASC
-SELECT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id GROUP BY audios.id, folders.path, files.basename, audios.title  ORDER BY COALESCE(audios.title, files.basename) COLLATE "natural_ci" ASC, folders.path COLLATE "natural_ci" ASC, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
+SELECT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id GROUP BY audios.id, folders.path, files.basename, audios.title  ORDER BY COALESCE(audios.title, files.basename) COLLATE "natural_ci" ASC NULLS LAST, folders.path COLLATE "natural_ci" ASC NULLS LAST, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
 -- title DESC
-SELECT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id GROUP BY audios.id, folders.path, files.basename, audios.title  ORDER BY COALESCE(audios.title, files.basename) COLLATE "natural_ci" DESC, folders.path COLLATE "natural_ci" DESC, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
+SELECT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id GROUP BY audios.id, folders.path, files.basename, audios.title  ORDER BY COALESCE(audios.title, files.basename) COLLATE "natural_ci" DESC NULLS LAST, folders.path COLLATE "natural_ci" DESC NULLS LAST, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
 -- updated_at ASC
 SELECT audios.id FROM audios GROUP BY audios.id, audios.updated_at, audios.title  ORDER BY audios.updated_at ASC NULLS LAST, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
 -- updated_at DESC
@@ -161,7 +161,7 @@ SELECT audios.id FROM audios LEFT JOIN studios ON audios.studio_id = studios.id 
 -- tag_count DESC, then id
 SELECT audios.id FROM audios GROUP BY audios.id, audios.title  ORDER BY (SELECT COUNT(*) FROM audios_tags AS sort WHERE sort.audio_id = audios.id) DESC NULLS LAST, audios.id ASC NULLS LAST, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
 -- title DESC, then id
-SELECT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id GROUP BY audios.id, folders.path, files.basename, audios.title  ORDER BY COALESCE(audios.title, files.basename) COLLATE natural_ci_tied DESC, audios.id ASC NULLS LAST, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
+SELECT audios.id FROM audios LEFT JOIN audios_files ON audios_files.audio_id = audios.id LEFT JOIN files ON audios_files.file_id = files.id LEFT JOIN folders ON files.parent_folder_id = folders.id GROUP BY audios.id, folders.path, files.basename, audios.title  ORDER BY COALESCE(audios.title, files.basename) COLLATE natural_ci_tied DESC NULLS LAST, audios.id ASC NULLS LAST, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
 -- updated_at DESC, then id
 SELECT audios.id FROM audios GROUP BY audios.id, audios.updated_at, audios.title  ORDER BY audios.updated_at DESC NULLS LAST, audios.id ASC NULLS LAST, COALESCE(audios.title, CAST(audios.id AS text)) COLLATE "natural_ci" ASC
 -- performer_age DESC, then id

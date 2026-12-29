@@ -905,7 +905,7 @@ func (qb *GroupStore) FindInAncestors(ctx context.Context, ascestorIDs []int, id
 
 func (qb *GroupStore) sortByOCounter(ctx context.Context, direction string) string {
 	// need to sum the o_counter from scenes and images
-	return " ORDER BY (" + fmt.Sprintf(selectGroupOCountSQL, currentUserID(ctx)) + ") " + direction
+	return " ORDER BY (" + fmt.Sprintf(selectGroupOCountSQL, currentUserID(ctx)) + ") " + getSortDirection(direction)
 }
 
 func (qb *GroupStore) GetAliases(ctx context.Context, groupId int) ([]string, error) {
