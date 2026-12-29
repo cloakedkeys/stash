@@ -54,6 +54,8 @@ func seedAnonymiserData(t *testing.T) func() {
 		story models.Story
 		voice models.VoiceActor
 		scene models.Scene
+		actor models.Performer
+		tag   models.Tag
 	)
 
 	require.NoError(t, withTxn(func(ctx context.Context) error {
@@ -121,6 +123,22 @@ func seedAnonymiserData(t *testing.T) func() {
 		if err := db.Scene().RejectStashBoxMatch(ctx, scene.ID, "https://secret-box.example/", "secret-box-id"); err != nil {
 			return err
 		}
+		actor = models.NewPerformer()
+		actor.Name = "Credited performer"
+		if err := db.Performer().Create(ctx, &models.CreatePerformerInput{Performer: &actor}); err != nil {
+			return err
+		}
+		tag = models.NewTag()
+		tag.Name = "Credit tag"
+		if err := db.Tag().Create(ctx, &models.CreateTagInput{Tag: &tag}); err != nil {
+			return err
+		}
+		creditedAs, role := "secret-credited-as", "secret-credit-role"
+		if err := db.Scene().SetPerformerCredits(ctx, scene.ID, []models.ScenePerformerCredit{
+			{PerformerID: actor.ID, CreditedAs: &creditedAs, Role: &role, TagIDs: []int{tag.ID}},
+		}); err != nil {
+			return err
+		}
 		return db.VoiceActor().Create(ctx, &voice)
 	}))
 
@@ -136,6 +154,12 @@ func seedAnonymiserData(t *testing.T) func() {
 				return err
 			}
 			if err := db.Scene().Destroy(ctx, scene.ID); err != nil {
+				return err
+			}
+			if err := db.Performer().Destroy(ctx, actor.ID); err != nil {
+				return err
+			}
+			if err := db.Tag().Destroy(ctx, tag.ID); err != nil {
 				return err
 			}
 			return db.User().Destroy(ctx, user.ID)
@@ -276,12 +300,13 @@ func TestAnonymiser_Anonymise(t *testing.T) {
 		"secret-story-title", "secret-story-author", "secret-story-website",
 		"secret-story-details", "secret-story-tagline", "https://secret-story.example/",
 		"https://secret-box.example/", "secret-box-id",
+		"secret-credited-as", "secret-credit-role",
 	}))
 
 	// the structure must survive, or the result is no use for diagnosing anything
 	assert.Equal(t, wantUsers, countRows(t, f.Name(), "users"))
 	assert.Equal(t, wantAudios, countRows(t, f.Name(), "audios"))
-	for _, table := range []string{"users", "user_roles", "audios", "audio_urls", "audio_custom_fields", "stories", "story_urls", "voice_actors", "scenes", "performers", "tags"} {
+	for _, table := range []string{"users", "user_roles", "audios", "audio_urls", "audio_custom_fields", "stories", "story_urls", "voice_actors", "scenes", "performers", "tags", "performers_scenes", "performers_scenes_tags"} {
 		assert.NotZero(t, countRows(t, f.Name(), table), "%s should still have rows", table)
 	}
 	for _, table := range []string{"user_ui_config", "audios_o_dates", "audios_play_dates", "scenes_o_dates", "scenes_view_dates"} {

@@ -130,6 +130,7 @@ func (db *Anonymiser) fetchAll(ctx context.Context) error {
 		goqu.I(performersGalleriesTable),
 		goqu.I(performersImagesTable),
 		goqu.I(performersScenesTable),
+		goqu.I(performersScenesTagsTable),
 		goqu.I(performersTagsTable),
 		goqu.I(savedFilterTable),
 		goqu.I(sceneMarkerTable),

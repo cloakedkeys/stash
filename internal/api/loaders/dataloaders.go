@@ -17,6 +17,7 @@
 //go:generate go run github.com/vektah/dataloaden FileIDsRelatedIDsLoader github.com/stashapp/stash/pkg/models.FileID []int
 //go:generate go run github.com/vektah/dataloaden RelatedIDsLoader int []int
 //go:generate go run github.com/vektah/dataloaden StashBoxRejectionsLoader int []github.com/stashapp/stash/pkg/models.StashBoxRejection
+//go:generate go run github.com/vektah/dataloaden ScenePerformerCreditsLoader int []github.com/stashapp/stash/pkg/models.ScenePerformerCredit
 //go:generate go run github.com/vektah/dataloaden CustomFieldsLoader int github.com/stashapp/stash/pkg/models.CustomFieldMap
 //go:generate go run github.com/vektah/dataloaden RelatedCountLoader int int
 //go:generate go run github.com/vektah/dataloaden RelatedTimeSliceLoader int []time.Time
@@ -55,6 +56,7 @@ type Loaders struct {
 	SceneCustomFields       *CustomFieldsLoader
 	SceneNotDuplicateOf     *RelatedIDsLoader
 	SceneStashBoxRejections *StashBoxRejectionsLoader
+	ScenePerformerCredits   *ScenePerformerCreditsLoader
 
 	SceneMarkerPerformerIDs *RelatedIDsLoader
 
@@ -116,6 +118,11 @@ func (m Middleware) Middleware(next http.Handler) http.Handler {
 				wait:     wait,
 				maxBatch: maxBatch,
 				fetch:    m.fetchSceneStashBoxRejections(ctx),
+			},
+			ScenePerformerCredits: &ScenePerformerCreditsLoader{
+				wait:     wait,
+				maxBatch: maxBatch,
+				fetch:    m.fetchScenePerformerCredits(ctx),
 			},
 			SceneNotDuplicateOf: &RelatedIDsLoader{
 				wait:     wait,
@@ -404,6 +411,17 @@ func (m Middleware) fetchSceneStashBoxRejections(ctx context.Context) func(keys 
 		err := m.Repository.WithDB(ctx, func(ctx context.Context) error {
 			var err error
 			ret, err = m.Repository.Scene.GetManyStashBoxRejections(ctx, keys)
+			return err
+		})
+		return ret, toErrorSlice(err)
+	}
+}
+
+func (m Middleware) fetchScenePerformerCredits(ctx context.Context) func(keys []int) ([][]models.ScenePerformerCredit, []error) {
+	return func(keys []int) (ret [][]models.ScenePerformerCredit, errs []error) {
+		err := m.Repository.WithDB(ctx, func(ctx context.Context) error {
+			var err error
+			ret, err = m.Repository.Scene.GetManyPerformerCredits(ctx, keys)
 			return err
 		})
 		return ret, toErrorSlice(err)

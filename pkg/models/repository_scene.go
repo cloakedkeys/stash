@@ -98,6 +98,7 @@ type SceneReader interface {
 	SceneFinder
 	SceneDuplicateRejectionReader
 	SceneStashBoxRejectionReader
+	ScenePerformerCreditReader
 	SceneQueryer
 	SceneCounter
 
@@ -145,6 +146,7 @@ type SceneWriter interface {
 	SceneDestroyer
 	SceneDuplicateRejecter
 	SceneStashBoxRejecter
+	ScenePerformerCreditWriter
 
 	AddFileID(ctx context.Context, id int, fileID FileID) error
 	AddGalleryIDs(ctx context.Context, sceneID int, galleryIDs []int) error

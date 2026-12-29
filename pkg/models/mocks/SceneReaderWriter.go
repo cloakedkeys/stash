@@ -1134,6 +1134,29 @@ func (_m *SceneReaderWriter) GetManyStashBoxRejections(ctx context.Context, ids 
 	return r0, r1
 }
 
+// GetManyPerformerCredits provides a mock function with given fields: ctx, sceneIDs
+func (_m *SceneReaderWriter) GetManyPerformerCredits(ctx context.Context, sceneIDs []int) ([][]models.ScenePerformerCredit, error) {
+	ret := _m.Called(ctx, sceneIDs)
+
+	var r0 [][]models.ScenePerformerCredit
+	if rf, ok := ret.Get(0).(func(context.Context, []int) [][]models.ScenePerformerCredit); ok {
+		r0 = rf(ctx, sceneIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([][]models.ScenePerformerCredit)
+		}
+	}
+
+	var r1 error
+	if rf, ok := ret.Get(1).(func(context.Context, []int) error); ok {
+		r1 = rf(ctx, sceneIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // GetManyViewCount provides a mock function with given fields: ctx, ids
 func (_m *SceneReaderWriter) GetManyViewCount(ctx context.Context, ids []int) ([]int, error) {
 	ret := _m.Called(ctx, ids)
@@ -1599,6 +1622,20 @@ func (_m *SceneReaderWriter) RejectStashBoxMatch(ctx context.Context, sceneID in
 	var r0 error
 	if rf, ok := ret.Get(0).(func(context.Context, int, string, string) error); ok {
 		r0 = rf(ctx, sceneID, endpoint, stashID)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
+// SetPerformerCredits provides a mock function with given fields: ctx, sceneID, credits
+func (_m *SceneReaderWriter) SetPerformerCredits(ctx context.Context, sceneID int, credits []models.ScenePerformerCredit) error {
+	ret := _m.Called(ctx, sceneID, credits)
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, int, []models.ScenePerformerCredit) error); ok {
+		r0 = rf(ctx, sceneID, credits)
 	} else {
 		r0 = ret.Error(0)
 	}
