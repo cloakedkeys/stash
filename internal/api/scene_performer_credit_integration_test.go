@@ -273,4 +273,3 @@ func TestScenePerformerCreditTagsWithLibraryLimitOnDatabase(t *testing.T) {
 	body = customFieldsRequest(t, f.gql, reader, fmt.Sprintf(`{ findScene(id:"%d") { performer_credits { tags { name } } } }`, f.sceneID), "{}")
 	require.JSONEq(t, `{"data":{"findScene":{"performer_credits":[{"tags":[{"name":"Tall"}]}]}}}`, body)
 }
-
